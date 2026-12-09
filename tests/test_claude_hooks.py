@@ -92,6 +92,20 @@ def test_commit_message_with_flag_like_text_is_not_misread():
     assert d.block is None and d.run_checks
 
 
+def test_nobody_commits_or_opens_a_pr_from_a_release_branch():
+    # release/X.Y.x are long-lived targets: work happens on fix/ branches that merge into them.
+    assert blocked('git commit -m "x"', branch="release/0.1.x")
+    assert blocked("gh pr create --title t", branch="release/0.1.x")
+    assert blocked("git switch release/0.1.x && git commit -m x", branch="fix/x")
+    assert not blocked("git switch -c fix/backport && git commit -m x", branch="release/0.1.x")
+
+
+def test_a_release_branch_can_be_created_from_a_tag_and_pushed():
+    assert not blocked("git push origin v0.1.0:refs/heads/release/0.1.x", branch="main")
+    assert not blocked("git push -u origin release/0.1.x", branch="fix/x")
+    assert blocked("git push origin fix/x:main", branch="fix/x")  # main stays protected
+
+
 def test_branch_switches_within_a_command_chain_are_followed():
     assert blocked("git switch main && git commit -m x")
     assert blocked("git checkout main && git push")
@@ -127,6 +141,14 @@ def test_rebase_only_blocked_when_branch_was_pushed():
         ("git checkout -b fix/", True),
         ("git switch -c fix/UPPER", True),
         ("git switch existing-branch", False),
+        # patch branches for older releases: release/MAJOR.MINOR.x
+        ("git switch -c release/0.1.x", False),
+        ("git checkout -b release/12.34.x v0.1.0", False),
+        ("git switch -c release/0.1", True),
+        ("git switch -c release/0.1.y", True),
+        ("git switch -c release/0.1.x-extra", True),
+        ("git switch -c Release/0.1.x", True),
+        ("git switch -c release/latest", True),
     ],
 )
 def test_branch_names_are_checked_on_creation(command, bad):

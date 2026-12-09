@@ -21,13 +21,26 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # full history, to check the tagged commit is on main
 
-      - name: The tagged commit must be on main
+      - name: The tagged commit must be on main or this version's release branch
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "Tagged commit $GITHUB_SHA is not on main; releases are cut from main only" >&2
+          version="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor _ <<< "$version"
+          if ! [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]]; then
+            echo "Cannot read MAJOR.MINOR from tag $GITHUB_REF_NAME" >&2
             exit 1
           fi
+          git fetch --no-tags origin main
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            exit 0
+          fi
+          # A patch for an older release is cut from release/MAJOR.MINOR.x (and only that one).
+          branch="release/$major.$minor.x"
+          if git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null \
+            && git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
+            exit 0
+          fi
+          echo "Tagged commit $GITHUB_SHA is on neither main nor $branch" >&2
+          exit 1
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
