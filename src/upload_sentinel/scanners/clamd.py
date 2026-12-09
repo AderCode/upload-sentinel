@@ -14,14 +14,12 @@ import socket
 import struct
 import time
 
+from upload_sentinel.scanners.errors import ScanError
+
 CHUNK_SIZE = 64 * 1024
 MAX_REPLY = 4096
 _PREFIX = "stream: "
 _FOUND = " FOUND"
-
-
-class ScanError(Exception):
-    """The engine could not give a trustworthy verdict."""
 
 
 def _printable(raw: bytes, limit: int = 200) -> str:
