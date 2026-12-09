@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,11 +51,15 @@ class UploadInput:
     ) -> UploadInput:
         """Read a file from disk, loading at most ``max_bytes`` of it."""
         p = Path(path)
-        size = p.stat().st_size
         if max_bytes is None:
             max_bytes = int(_spec.rules()["limits"]["default_max_inspect_bytes"])
         with open(p, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
             data = f.read(max_bytes)
+            # If we stopped at the cap, look for more. A file that grew after its size was
+            # measured must not look complete, or content checks would vouch for a cut-off file.
+            more = f.read(1) if len(data) >= max_bytes else b""
+        size = max(size, len(data) + (1 if more else 0))
         return cls(filename=p.name, data=data, content_type=content_type, size=size)
 
 
