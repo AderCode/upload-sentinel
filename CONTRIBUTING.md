@@ -35,7 +35,7 @@ We use a trunk-based flow (often called GitHub flow): one long-lived branch, `ma
   | Prefix | Use for |
   | --- | --- |
   | `feat/` | a new check, option or capability |
-  | `fix/` | a bug fix, including a validation bypass |
+  | `fix/` | a bug fix (a validation bypass is reported and fixed privately first) |
   | `docs/` | documentation only |
   | `test/` | tests or conformance vectors only |
   | `refactor/` | behaviour-preserving restructuring |
@@ -90,6 +90,16 @@ AI assistants are welcome here and we encourage you to use them: for drafting co
 - **Keep it small.** AI makes large changes cheap, which is exactly why the size limits above apply to it in full.
 - **Respond to review yourself.** Don't paste review comments into a tool and push whatever comes back without reading it.
 - **No unreviewed bulk submissions.** Automated or drive-by pull requests and issues that the sender has not read will be closed.
+
+### Claude Code
+
+This repository is set up and optimised for [Claude Code](https://claude.com/claude-code), and we recommend it. Everything a session needs is committed under `.claude/`:
+
+- **`.claude/CLAUDE.md`** gives the agent the project's commands, layout and rules, so it starts every session knowing them.
+- **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit, a size limit on pull requests, and reminders to update the spec and conformance vectors.
+- **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors) and `/split-pr` (break a large branch into small pull requests).
+
+The hooks only guard the agent; they do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.
 
 You do not need to disclose that you used an AI tool, but saying so in the description (and what you checked by hand) helps reviewers know where to look.
 

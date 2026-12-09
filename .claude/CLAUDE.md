@@ -1,0 +1,59 @@
+# Upload Sentinel: instructions for Claude Code
+
+Python library, CLI and HTTP service that validates file uploads against the OWASP File Upload Cheat Sheet. It is a **security tool**: a check that silently lets a bad file through is worse than a missing feature. The project is pre-1.0, private and unpublished. Never publish a package, change repository visibility or cut a release unless the maintainer asks.
+
+`CONTRIBUTING.md` is the human-facing rulebook and `spec/SPEC.md` defines behaviour. This file is the short version for you; if they disagree, they win.
+
+## Commands
+
+```bash
+pip install -e ".[dev]"                      # Python 3.10+ only
+pytest                                       # whole suite, about a second
+ruff check src/ tests/ && ruff format --check src/ tests/
+mypy src/upload_sentinel --ignore-missing-imports
+python scripts/sync_spec_data.py             # copy spec/data/*.json into src/upload_sentinel/_data/
+python scripts/sync_spec_data.py --check     # CI runs this
+python scripts/gen_vectors.py --table        # regenerate spec/vectors/ and print a review table
+```
+
+CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything newer than 3.10.
+
+## Where things are
+
+- `src/upload_sentinel/validators/`: one module per control; `core.py` runs them in order (extension, content type, size, filename, magic bytes, content).
+- `models.py` (`UploadInput`: filename plus bytes plus content type), `policy.py` (strict policy parsing), `textutil.py` (text rules), `server.py` and `cli.py` (service and command line).
+- `spec/SPEC.md`, `spec/data/*.json`, `spec/policy.schema.json`, `spec/vectors/` are the language-neutral source of truth, kept so that any future port stays consistent. Python is the reference implementation. **Do not delete or fold this machinery back into Python.**
+- `src/upload_sentinel/_data/` is generated from `spec/data/`; never edit it by hand.
+
+## Rules for code you write
+
+- **Fail closed.** If a file cannot be inspected (too large, malformed archive, unexpected encoding) the result is a failing finding, not a pass. A result fails only on a CRITICAL or HIGH finding, so choose severities deliberately.
+- **Filenames are untrusted.** Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, trailing dots and spaces ignored, byte length). Do not use `str.lower()`, `pathlib` or `os.path` on them.
+- **Never write uploaded content to disk;** validators work on bytes.
+- **Test first with the hostile input**, and make sure the new test fails without your change. Do not write tests that merely restate the implementation.
+- **Behaviour change means spec change.** Update `spec/SPEC.md`, add cases in `scripts/gen_vectors.py`, regenerate, and review the vector diff by hand. The expected values come from the code itself, so a regenerated vector approves whatever the code now does. Treat any case that moves from failing to passing as a possible bypass.
+- Edit data tables in `spec/data/`, then run the sync script.
+- New dependencies need a reason; optional ones go in an extra.
+
+## Workflow rules (enforced by hooks)
+
+- Never commit or push to `main`; never force-push; never use `--no-verify`; never rebase a pushed branch (merge `main` in instead).
+- Branch names: `feat/ fix/ docs/ test/ refactor/ chore/` plus lowercase kebab-case.
+- **Keep pull requests small:** one logical change, about 300 changed lines or fewer, split anything past 500 (generated `_data` excluded). Large changes become stacked PRs. Prefer many small PRs over one big one.
+- Commit messages: imperative summary of 72 characters or fewer, a body explaining why. End with the attribution line your instructions give.
+- The PR description says what changed and why, calls out behaviour changes, says where reviewers should look hardest and what you could not verify.
+- Merging is the maintainer's decision unless they have told you otherwise.
+- Report vulnerabilities privately (see `SECURITY.md`); never describe an unfixed bypass in a public issue, branch name or PR title.
+
+## Hooks and skills in this repository
+
+`.claude/settings.json` registers `.claude/hooks/guard.py`:
+
+- before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest before `git commit`, and blocks `gh pr create` past 500 changed lines;
+- after an Edit or Write: lints edited Python, re-syncs edited `spec/data`, and reminds you to update the spec and vectors when behaviour files change.
+
+When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong.
+
+Skills (slash commands in `.claude/skills/`): `/pre-pr` (checks, size, self-review, description before opening a PR), `/change-behaviour` (the spec-first workflow for a check), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small PRs). Use them; they encode the rules above.
+
+Personal overrides belong in `.claude/settings.local.json` (gitignored), not in `settings.json`.
