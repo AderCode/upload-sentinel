@@ -13,6 +13,7 @@ from upload_sentinel.validators.extension import ExtensionValidator
 from upload_sentinel.validators.file_size import FileSizeValidator, parse_size
 from upload_sentinel.validators.filename import FilenameValidator
 from upload_sentinel.validators.magic_bytes import MagicBytesValidator
+from upload_sentinel.validators.malware import MalwareValidator, Scanner
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -51,6 +52,7 @@ class UploadSentinel:
         check_null_bytes: bool = True,
         check_content: bool = True,
         rewrite_images: bool = False,
+        scan_malware: Scanner | None = None,
     ) -> None:
         self._validators: list[
             ExtensionValidator
@@ -59,6 +61,7 @@ class UploadSentinel:
             | FilenameValidator
             | MagicBytesValidator
             | ContentValidator
+            | MalwareValidator
         ] = []
 
         # Extension validation (OWASP: Extension Validation)
@@ -98,6 +101,10 @@ class UploadSentinel:
         # Content validation (OWASP: File Content Validation)
         if check_content or rewrite_images:
             self._validators.append(ContentValidator(rewrite_images=rewrite_images))
+
+        # Malware scanning (opt-in: only when an engine is supplied; always last)
+        if scan_malware is not None:
+            self._validators.append(MalwareValidator(scan_malware))
 
     @classmethod
     def from_policy(cls, policy_path: str | Path | Policy) -> UploadSentinel:

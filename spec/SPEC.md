@@ -161,6 +161,21 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 
 **Polyglot** (always, last): if the first `header_read_bytes` bytes start with `GIF` and contain `PK\x03\x04`: `polyglot_detection` failed (critical).
 
+### 4.7 Malware (optional)
+Not part of the default pipeline and not configurable through the policy file in this version: an implementation runs it only when the integrator supplies a **scanner** (an engine that takes the whole file's bytes and returns the names of the signatures or rules that matched, an empty list meaning none). It runs **last**, after the Content group, and never writes the file to disk.
+
+| Situation | Findings (nothing else from this group) |
+|---|---|
+| Input is truncated | `malware_not_scanned` failed (high); the scanner is **not** called |
+| Scanner raises, times out or cannot be reached | `malware_scan_failed` failed (high) |
+| Scanner returns anything other than a list of strings | `malware_scan_failed` failed (high) |
+| Non-empty list (even `[""]`) | `malware_detected` failed (critical) |
+| Empty list | `malware_scan` passed (info) |
+
+Rules: fail closed, so only an empty list from the scanner passes. Signature names come from the engine and are untrusted: when shown in a message, anything outside printable ASCII is replaced with `?`, each name is cut at 100 characters, an empty name is shown as `(unnamed)`, and at most 10 names are listed followed by "and N more". Scanners enforce their own timeouts. A clean result means "this engine matched nothing", never "the file is safe".
+
+Because the scanner is supplied by the integrator and not named in a policy, this group has no conformance vectors yet; they arrive with the policy keys. Ports test the table above with a fake scanner.
+
 ## 5. Conformance vectors
 
 `spec/vectors/<suite>.json`:
@@ -194,4 +209,4 @@ regeneration by eye** — the corpus is only as right as that review.
 - ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
 - Image rewriting needs an imaging library and is optional; it is outside the vectors.
-- Magic bytes, content scans and MIME maps are best-effort defence in depth, not malware detection.
+- Magic bytes, content scans and MIME maps are best-effort defence in depth, not malware detection. The optional malware check (§4.7) delegates to an engine the integrator chooses and inherits that engine's blind spots.
