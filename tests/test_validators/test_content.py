@@ -375,6 +375,48 @@ class TestFalsePositives:
         data[extra + 4 : extra + 12] = (999).to_bytes(8, "little")  # uncompressed size
         assert self._failed(data) == ["archive_integrity"]
 
+    def test_a_directory_offset_the_end_record_does_not_confirm_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello"), ("b.txt", b"world")]))
+        zf = zipfile.ZipFile(io.BytesIO(bytes(data)))
+        assert not self._failed(data)
+        shift = 7
+        # a reader that trusts the declared offset looks `shift` bytes further on, while
+        # python corrects for it: shift every stored entry offset and the declared offset
+        pos = zf.start_dir
+        for _ in zf.infolist():
+            n, m, k = struct.unpack("<HHH", data[pos + 28 : pos + 34])
+            old = struct.unpack("<I", data[pos + 42 : pos + 46])[0]
+            data[pos + 42 : pos + 46] = struct.pack("<I", old + shift)
+            pos += 46 + n + m + k
+        eocd = data.rfind(b"PK\x05\x06")
+        old = struct.unpack("<I", data[eocd + 16 : eocd + 20])[0]
+        data[eocd + 16 : eocd + 20] = struct.pack("<I", old + shift)
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt", "b.txt"]
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_an_entry_count_the_end_record_does_not_confirm_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        eocd = data.rfind(b"PK\x05\x06")
+        data[eocd + 8 : eocd + 12] = struct.pack("<HH", 5, 5)  # claims five entries
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt"]
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_multi_disk_end_record_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        eocd = data.rfind(b"PK\x05\x06")
+        data[eocd + 4 : eocd + 6] = struct.pack("<H", 1)  # this disk is number 1
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_an_unexpected_error_in_the_structure_checks_fails_closed(self, monkeypatch):
+        from upload_sentinel.validators import content
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("unexpected")
+
+        monkeypatch.setattr(content, "_entries_are_contiguous", boom)
+        data = self._plain_zip([("a.txt", b"hello")])
+        assert self._failed(data) == ["archive_integrity"]
+
     def test_archives_with_data_descriptors_and_zip64_still_pass(self):
         class NoSeek(io.RawIOBase):
             def __init__(self):

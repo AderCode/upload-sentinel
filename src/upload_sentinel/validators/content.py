@@ -54,19 +54,32 @@ _EOCD_SIGNATURE = b"PK\x05\x06"
 _EOCD_SIZE = 22
 
 
-def _is_canonical_zip(data: bytes, entries: list[zipfile.ZipInfo]) -> bool:
-    """True if the end record is the last thing in the data and the entries start at offset 0.
+def _is_canonical_zip(data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> bool:
+    """True if the end record is the last thing in the data, confirms what was parsed, and the
+    entries start at offset 0.
 
-    The last end-of-central-directory record must be followed by exactly its declared comment,
-    and the first entry (after any prefix correction the reader applied) must sit at offset 0;
-    an archive with no entries must be just its end record plus comment.
+    The last end-of-central-directory record must be followed by exactly its declared comment.
+    Python corrects for data before the archive (its "concat"), so the directory offset the end
+    record *declares* must equal where the directory was really found, the declared entry
+    counts must equal the parsed entries, and there must be one disk; otherwise a reader that
+    trusts the declared values reads a different directory. Archives that use ZIP64 markers in
+    these fields skip the declared-value comparisons. The first entry (after the reader's
+    correction) must sit at offset 0; an archive with no entries must be just its end record
+    plus comment.
     """
     eocd = data.rfind(_EOCD_SIGNATURE)
     if eocd < 0 or eocd + _EOCD_SIZE > len(data):
         return False
-    comment_length = int.from_bytes(data[eocd + 20 : eocd + 22], "little")
+    disk, cd_disk, on_disk, total, _size_cd, offset_cd, comment_length = struct.unpack(
+        "<4H2LH", data[eocd + 4 : eocd + _EOCD_SIZE]
+    )
     if eocd + _EOCD_SIZE + comment_length != len(data):
         return False
+    if _ZIP64_MARKER not in (offset_cd, _size_cd) and 0xFFFF not in (disk, cd_disk, on_disk, total):
+        if (disk, cd_disk) != (0, 0) or on_disk != total or total != len(entries):
+            return False
+        if offset_cd != zf.start_dir:
+            return False
     if entries:
         return min(e.header_offset for e in entries) == 0
     return eocd == 0
@@ -252,7 +265,13 @@ class ContentValidator:
         # Data before the first entry or after the end record lets two readers see two different
         # archives: a reader that takes the last end record (Python, unzip) and one that walks
         # the entries in file order. A real document or archive has neither.
-        if not _is_canonical_zip(data, entries) or not _entries_are_contiguous(data, zf, entries):
+        try:
+            canonical = _is_canonical_zip(data, zf, entries) and _entries_are_contiguous(
+                data, zf, entries
+            )
+        except Exception:  # an unexpected shape is never a pass
+            canonical = False
+        if not canonical:
             return [
                 _fail(
                     "archive_integrity",
