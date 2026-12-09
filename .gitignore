@@ -27,6 +27,9 @@ htmlcov/
 # Claude Code personal settings
 .claude/settings.local.json
 
+# Hypothesis example database
+.hypothesis/
+
 # OS
 .DS_Store
 Thumbs.db
