@@ -7,7 +7,9 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
-Nothing has been released yet. The first release will be 0.1.0.
+## [0.1.0] - 2026-12-09
+
+First release (alpha).
 
 ### Added
 
@@ -42,3 +44,6 @@ Nothing has been released yet. The first release will be 0.1.0.
 - Requires Python 3.10 or newer.
 - Content checks are on by default.
 - Validators take an `UploadInput` (filename, bytes, content type) instead of a path.
+
+[Unreleased]: https://github.com/AderCode/upload-sentinel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/AderCode/upload-sentinel/releases/tag/v0.1.0
