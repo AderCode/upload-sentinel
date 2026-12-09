@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import os
+import struct
 import zipfile
 
 from upload_sentinel.models import UploadInput
@@ -241,6 +243,211 @@ class TestFalsePositives:
         for name, data in self._hidden_archive_cases().items():
             findings = ContentValidator().validate(UploadInput("a.zip", data))
             assert [f.check for f in findings if not f.passed] == ["archive_integrity"], name
+
+    @staticmethod
+    def _rebuild_directory(data, keep, extra_before_directory=b"", duplicate_first=False):
+        """Rewrite a zip so its central directory lists only the first `keep` entries.
+
+        Local entries that are no longer listed stay in the file body: a reader that walks
+        local headers still sees them, a central-directory reader does not.
+        """
+        zf = zipfile.ZipFile(io.BytesIO(data))
+        records, pos = [], zf.start_dir
+        for _ in zf.infolist():
+            n, m, k = struct.unpack("<HHH", data[pos + 28 : pos + 34])
+            size = 46 + n + m + k
+            records.append(data[pos : pos + size])
+            pos += size
+        listed = records[:keep]
+        if duplicate_first:
+            listed = [records[0], records[0]]
+        directory = b"".join(listed)
+        body = data[: zf.start_dir] + extra_before_directory
+        eocd = struct.pack(
+            "<4s4H2LH", b"PK\x05\x06", 0, 0, len(listed), len(listed), len(directory), len(body), 0
+        )
+        return body + directory + eocd
+
+    def _validate_zip(self, data):
+        return ContentValidator().validate(UploadInput("a.zip", data))
+
+    def test_an_entry_the_directory_does_not_list_is_not_accepted(self):
+        data = self._plain_zip([("a.txt", b"hi"), ("evil.php", b"<?php ?>")])
+        crafted = self._rebuild_directory(data, keep=1)
+        # a central-directory reader sees only a.txt ...
+        assert zipfile.ZipFile(io.BytesIO(crafted)).namelist() == ["a.txt"]
+        # ... so the validator must not call this archive fine
+        assert [f.check for f in self._validate_zip(crafted) if not f.passed] == [
+            "archive_integrity"
+        ]
+
+    def test_bytes_between_the_last_entry_and_the_directory_are_not_accepted(self):
+        data = self._plain_zip([("a.txt", b"hi")])
+        crafted = self._rebuild_directory(data, keep=1, extra_before_directory=b"PK\x03\x04junk")
+        assert [f.check for f in self._validate_zip(crafted) if not f.passed] == [
+            "archive_integrity"
+        ]
+
+    def test_two_directory_records_for_one_entry_are_not_accepted(self):
+        data = self._plain_zip([("a.txt", b"hi")])
+        crafted = self._rebuild_directory(data, keep=1, duplicate_first=True)
+        assert [f.check for f in self._validate_zip(crafted) if not f.passed] == [
+            "archive_integrity"
+        ]
+
+    def test_a_local_name_that_differs_from_the_directory_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hi")]))
+        data[30:35] = b"b.php"  # the local header says b.php, the directory says a.txt
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt"]
+        assert [f.check for f in self._validate_zip(bytes(data)) if not f.passed] == [
+            "archive_integrity"
+        ]
+
+    def test_local_sizes_that_differ_from_the_directory_are_not_accepted(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+            zf.writestr("a.txt", b"hello")
+        data = bytearray(buf.getvalue())
+        data[22:26] = (4).to_bytes(4, "little")  # local compressed size 4, directory says 5
+        assert [f.check for f in self._validate_zip(bytes(data)) if not f.passed] == [
+            "archive_integrity"
+        ]
+
+    def _failed(self, data):
+        return [f.check for f in self._validate_zip(bytes(data)) if not f.passed]
+
+    @staticmethod
+    def _streamed_zip():
+        class NoSeek(io.RawIOBase):
+            def __init__(self):
+                self.buf = bytearray()
+
+            def writable(self):
+                return True
+
+            def write(self, b):
+                self.buf += b
+                return len(b)
+
+        stream = NoSeek()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("a.txt", b"hello" * 1000)
+        return bytes(stream.buf)
+
+    def test_junk_after_a_data_descriptor_is_not_accepted(self):
+        data = self._streamed_zip()
+        assert not self._failed(data)
+        # 5 junk bytes: the descriptor (12 to 24 bytes) plus 5 matches no allowed size
+        crafted = self._rebuild_directory(data, keep=1, extra_before_directory=b"junk!")
+        assert self._failed(crafted) == ["archive_integrity"]
+
+    def test_a_local_header_with_different_flags_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        data[6] |= 0x08  # local header claims a data descriptor, the directory does not
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_local_header_with_a_different_method_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        assert data[8] == 0  # stored
+        data[8] = 8  # local header says deflate
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_missing_local_header_signature_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        data[0:4] = b"XXXX"
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_lying_local_zip64_size_is_not_accepted(self):
+        big = io.BytesIO()
+        with (
+            zipfile.ZipFile(big, "w", zipfile.ZIP_STORED) as zf,
+            zf.open("big.txt", "w", force_zip64=True) as f,
+        ):
+            f.write(b"data" * 100)
+        data = bytearray(big.getvalue())
+        # whatever the Python version wrote, make both local sizes the ZIP64 marker so the
+        # real sizes must come from the local ZIP64 extra field
+        data[18:26] = b"\xff" * 8
+        assert not self._failed(data)
+        name_len = struct.unpack("<H", data[26:28])[0]
+        extra = 30 + name_len
+        assert struct.unpack("<H", data[extra : extra + 2])[0] == 1  # ZIP64 extra field
+        data[extra + 4 : extra + 12] = (999).to_bytes(8, "little")  # uncompressed size
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_directory_offset_the_end_record_does_not_confirm_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello"), ("b.txt", b"world")]))
+        zf = zipfile.ZipFile(io.BytesIO(bytes(data)))
+        assert not self._failed(data)
+        shift = 7
+        # a reader that trusts the declared offset looks `shift` bytes further on, while
+        # python corrects for it: shift every stored entry offset and the declared offset
+        pos = zf.start_dir
+        for _ in zf.infolist():
+            n, m, k = struct.unpack("<HHH", data[pos + 28 : pos + 34])
+            old = struct.unpack("<I", data[pos + 42 : pos + 46])[0]
+            data[pos + 42 : pos + 46] = struct.pack("<I", old + shift)
+            pos += 46 + n + m + k
+        eocd = data.rfind(b"PK\x05\x06")
+        old = struct.unpack("<I", data[eocd + 16 : eocd + 20])[0]
+        data[eocd + 16 : eocd + 20] = struct.pack("<I", old + shift)
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt", "b.txt"]
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_an_entry_count_the_end_record_does_not_confirm_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        eocd = data.rfind(b"PK\x05\x06")
+        data[eocd + 8 : eocd + 12] = struct.pack("<HH", 5, 5)  # claims five entries
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt"]
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_multi_disk_end_record_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        eocd = data.rfind(b"PK\x05\x06")
+        data[eocd + 4 : eocd + 6] = struct.pack("<H", 1)  # this disk is number 1
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_an_unexpected_error_in_the_structure_checks_fails_closed(self, monkeypatch):
+        from upload_sentinel.validators import content
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("unexpected")
+
+        monkeypatch.setattr(content, "_entries_are_contiguous", boom)
+        data = self._plain_zip([("a.txt", b"hello")])
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_archives_with_data_descriptors_and_zip64_still_pass(self):
+        class NoSeek(io.RawIOBase):
+            def __init__(self):
+                self.buf = bytearray()
+
+            def writable(self):
+                return True
+
+            def write(self, b):
+                self.buf += b
+                return len(b)
+
+        stream = NoSeek()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("a.txt", b"hello" * 1000)
+            zf.writestr("b.txt", b"x")
+        big = io.BytesIO()
+        with zipfile.ZipFile(big, "w", zipfile.ZIP_DEFLATED) as zf:
+            with zf.open("big.txt", "w", force_zip64=True) as f:
+                f.write(b"data" * 1000)
+            zf.writestr("n.txt", b"n")
+        stored = io.BytesIO()
+        with zipfile.ZipFile(stored, "w", zipfile.ZIP_STORED) as zf:
+            zf.writestr("d/", b"")
+            zf.writestr("f.bin", os.urandom(5000))
+        for name, data in {
+            "descriptors": bytes(stream.buf),
+            "zip64": big.getvalue(),
+            "stored": stored.getvalue(),
+        }.items():
+            assert not [f for f in self._validate_zip(data) if not f.passed], name
 
     def test_a_plain_archive_comment_and_nested_zips_are_fine(self):
         inner = self._plain_zip([("in.txt", b"x")])
