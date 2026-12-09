@@ -28,10 +28,10 @@ Most file upload implementations check one or two things — maybe the extension
 |---|---|---|
 | Extension Validation | Allowlist/blocklist, double extension detection, null-byte injection | ✅ Automated |
 | Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
-| File Signature Validation | Magic bytes verification for 40+ file types | ✅ Automated |
+| File Signature Validation | Magic bytes verification for 35+ file extensions | ✅ Automated |
 | Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
-| File Content Validation | SVG script detection, image polyglots, archive bomb detection, Zip Slip, embedded code | ✅ Automated |
-| Upload and Download Limits | File size enforcement with human-readable config | ✅ Automated |
+| File Content Validation | SVG script patterns, image polyglot patterns, ZIP bomb and Zip Slip checks (entry names and declared sizes) | ✅ Automated, with [limits](#limitations) |
+| Upload and Download Limits | File size enforcement with human-readable config (when `max_file_size` is set) | ✅ Automated |
 | File Storage Location | Guidance only (architectural decision) | 📋 Documented |
 | User Permissions | Guidance only (application-level) | 📋 Documented |
 | Filesystem Permissions | Guidance only (OS-level) | 📋 Documented |
@@ -316,10 +316,11 @@ Here's what Upload Sentinel detects in practice:
 Upload Sentinel is one layer of defence, not a complete one. Know what it does not do:
 
 - **It is not a malware scanner.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Add an antivirus engine where your risk calls for it.
-- **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says. An allowlist plus the magic-byte check keeps a mismatched file from slipping through, so use both rather than a blocklist alone.
-- **Only ZIP-based archives are inspected, and only one level deep.** Nested archives are not opened, and other formats (`.tar`, `.gz`, `.7z`, `.rar`) are not parsed, so allow them only if you handle them yourself.
-- **Archive sizes are the sizes the archive declares,** and a malicious archive can lie. Never extract based on these checks alone; enforce limits while extracting.
-- **Files larger than the inspection limit fail closed.** If a file is too big to inspect (100 MB by default), the result is a HIGH `content_not_inspected` finding rather than a pass.
+- **SVG and image scans are pattern matching, not parsing.** They look for a short list of known-bad byte patterns (for example `<script`, `onload=`, `javascript:`, `<?php`). A crafted file can evade them, for instance with other event attributes, `<foreignObject>`, unusual whitespace or encodings, so a clean result is not proof of a safe file. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
+- **Signature checks only cover known types.** Magic bytes are verified for the 35+ extensions that have a signature. For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, or inspect the content yourself.
+- **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
+- **Archive checks read the entry list, never the contents.** For ZIP-based archives only the entry names, declared sizes and entry count are examined, one level deep. A renamed executable inside a ZIP, nested archives, Office macros and embedded objects, and PDF JavaScript are not detected, and other formats (`.tar`, `.gz`, `.7z`, `.rar`) are not parsed at all. Use a document sanitiser or antivirus for those. Sizes are what the archive declares and can lie, so never extract on the strength of these checks alone.
+- **Size limits are opt-in.** There is no size check unless you set `max_file_size`. When you validate a file on disk with `validate(path)`, content is inspected only up to that limit (100 MB if none is set), and a larger file fails closed with a HIGH `content_not_inspected` finding. `validate_bytes` is given the whole buffer, so cap the request size yourself before you read an upload into memory.
 - **Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this guidance but cannot enforce it.
 - **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`).
 
