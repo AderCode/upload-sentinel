@@ -34,7 +34,8 @@ class ClamdScanner:
 
     ``address`` is ``host:port`` (for example ``127.0.0.1:3310`` or ``[::1]:3310``) or the path
     of a Unix socket (``/var/run/clamav/clamd.ctl``). ``timeout`` is the budget in seconds for the
-    **whole** scan (connect, send and reply), not for each call. clamd refuses files larger than
+    **whole** scan (connect, send and reply), not for each call. Resolving a host *name* is the one
+    step it cannot bound, so prefer an IP address. clamd refuses files larger than
     its own ``StreamMaxLength``; that arrives as an ``ERROR`` reply and is a scan failure.
     """
 
@@ -71,7 +72,7 @@ class ClamdScanner:
             return left
 
         try:
-            sock = self._connect(remaining())
+            sock = self._connect(remaining)
         except OSError as exc:
             raise ScanError(f"cannot reach clamd: {type(exc).__name__}") from exc
         with sock:
@@ -92,17 +93,31 @@ class ClamdScanner:
                 raise ScanError(f"connection closed while sending{detail}") from exc
             return self._parse(self._read_reply(sock, remaining))
 
-    def _connect(self, timeout: float) -> socket.socket:
+    def _connect(self, remaining) -> socket.socket:  # type: ignore[no-untyped-def]
         if self._unix is not None:
             sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                sock.settimeout(timeout)
+                sock.settimeout(remaining())
                 sock.connect(self._unix)
             except OSError:
                 sock.close()
                 raise
             return sock
-        return socket.create_connection((self._host, self._port), timeout=timeout)
+        # Try each resolved address with only what is left of the budget (create_connection
+        # would give every address the full timeout). Name resolution itself is not bounded.
+        last: OSError = OSError("no address to connect to")
+        for family, kind, proto, _, addr in socket.getaddrinfo(
+            self._host, self._port, type=socket.SOCK_STREAM
+        ):
+            sock = socket.socket(family, kind, proto)
+            try:
+                sock.settimeout(remaining())
+                sock.connect(addr)
+                return sock
+            except OSError as exc:
+                sock.close()
+                last = exc
+        raise last
 
     def _read_reply(self, sock: socket.socket, remaining, quiet: bool = False) -> str:  # type: ignore[no-untyped-def]
         buf = b""
@@ -125,7 +140,10 @@ class ClamdScanner:
             if quiet:
                 return _printable(buf)
             raise
-        return buf.split(b"\0", 1)[0].decode("latin-1")
+        reply, _, trailing = buf.partition(b"\0")
+        if trailing:
+            raise ScanError("clamd sent data after the end of its reply")
+        return reply.decode("latin-1")
 
     @staticmethod
     def _parse(reply: str) -> list[str]:
