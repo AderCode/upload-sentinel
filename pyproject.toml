@@ -51,12 +51,16 @@ dev = [
     "httpx>=0.27",
     "jsonschema>=4.18",
     "hypothesis>=6.100",
+    "yara-python>=4.5",
 ]
 rich = [
     "rich>=13.0",
 ]
 image = [
     "Pillow>=10.0",
+]
+yara = [
+    "yara-python>=4.5",
 ]
 serve = [
     "fastapi>=0.110",
