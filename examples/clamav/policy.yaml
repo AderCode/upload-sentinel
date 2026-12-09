@@ -6,7 +6,7 @@ rules:
     allowed: [".pdf", ".png", ".jpg", ".jpeg", ".txt"]
 
   file_size:
-    # Keep this at or below clamd's StreamMaxLength (25M by default). A bigger file would be
+    # Keep this at or below clamd's StreamMaxLength (check clamd.conf; 25M in common builds). A bigger file would be
     # refused by clamd and fail the upload as malware_scan_failed.
     max: "20MB"
 

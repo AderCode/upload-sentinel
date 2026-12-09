@@ -32,6 +32,7 @@ Most file upload implementations check one or two things — maybe the extension
 | Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
 | File Content Validation | SVG script patterns, image polyglot patterns, ZIP bomb and Zip Slip checks (entry names and declared sizes) | ✅ Automated, with [limits](#limitations) |
 | Upload and Download Limits | File size enforcement with human-readable config (when `max_file_size` is set) | ✅ Automated |
+| Antivirus / Sandbox | ClamAV daemon or your YARA rules, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
 | File Storage Location | Guidance only (architectural decision) | 📋 Documented |
 | User Permissions | Guidance only (application-level) | 📋 Documented |
 | Filesystem Permissions | Guidance only (OS-level) | 📋 Documented |
@@ -254,7 +255,7 @@ What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
 - **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon that is down is only noticed per upload.
-- **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (25M by default). YARA rules are trusted configuration; keep them where uploads can never be written.
+- **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (check your `clamd.conf`; it has been 25M in common builds, and the 20MB in the example is below that). YARA rules are trusted configuration; keep them where uploads can never be written.
 - **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 
 Content checks (archives, SVG, image polyglots, HTML) are on by default in the library, policy files and CLI. Disable them with `check_content=False`, `content: {check: false}`, or `--no-content`.
