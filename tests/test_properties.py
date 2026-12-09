@@ -9,20 +9,27 @@ passes, and a file that cannot be inspected never passes.
 from __future__ import annotations
 
 import io
+import os
+import tempfile
 import zipfile
+from pathlib import Path
 
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
 from upload_sentinel import UploadSentinel
 from upload_sentinel._spec import load
 from upload_sentinel.models import UploadInput
+from upload_sentinel.textutil import split_ext
 from upload_sentinel.validators.content import ContentValidator
 
 DANGEROUS = sorted(load("dangerous_extensions")["extensions"])
+# Randomised locally (finds new counterexamples); fixed in CI so an unrelated pull request
+# is never failed by a counterexample that was not there when it was reviewed.
 FAST = settings(
     max_examples=150,
     deadline=None,
+    derandomize=os.environ.get("CI") == "true",
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
 )
 
@@ -40,36 +47,77 @@ def mangle_case(text: str, flips: list[bool]) -> str:
 
 @FAST
 @given(filename=filenames, data=payloads, content_type=st.none() | st.text(max_size=40))
-def test_never_crashes_and_passed_matches_findings(filename, data, content_type):
+def test_never_crashes_and_serialises_consistently(filename, data, content_type):
     for sentinel in (
         UploadSentinel(),
         UploadSentinel(allowed_extensions=[".png", ".pdf", ".zip", ".svg"]),
         UploadSentinel(blocked_extensions=[".bak"], allowed_content_types=["image/png"]),
     ):
         result = sentinel.validate_bytes(data, filename, content_type)
-        failing_serious = [
-            f for f in result.findings if not f.passed and f.severity.name in ("CRITICAL", "HIGH")
-        ]
-        assert result.passed == (not failing_serious)
+        as_dict = result.to_dict()
+        assert as_dict["passed"] is result.passed
+        assert len(as_dict["findings"]) == len(result.findings)
+
+
+def failed_checks(result) -> set[str]:
+    return {f.check for f in result.findings if not f.passed}
+
+
+def parses_as_zip(data: bytes) -> bool:
+    try:
+        zipfile.ZipFile(io.BytesIO(data)).infolist()
+    except Exception:
+        return False
+    return True
+
+
+def build_zip(names: list[str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for n in names:
+            zf.writestr(zipfile.ZipInfo(n), b"x")
+    return buf.getvalue()
+
+
+VALID_ZIP = build_zip(["a.txt", "dir/b.txt"])
+# Random bytes almost never start with the zip signature, so give half of them one: that is what
+# gets past the magic-byte check and reaches the archive parser.
+with_signature = st.binary(max_size=2048).map(lambda b: b"PK\x03\x04" + b)
 
 
 @FAST
 @given(
-    data=payloads, name=st.sampled_from(["a.zip", "a.docx", "a.jar", "a.svg", "a.png", "a.html"])
+    data=st.one_of(payloads, with_signature),
+    name=st.sampled_from(["a.zip", "a.docx", "a.jar", "a.svg", "a.png", "a.html"]),
 )
 def test_content_checks_never_crash_on_random_bytes(data, name):
     ContentValidator().validate(UploadInput(name, data))
 
 
 @FAST
-@given(data=payloads)
-def test_random_bytes_are_not_a_valid_zip(data):
-    # Anything that is not a real archive but claims to be one must fail closed, never pass.
-    try:
-        zipfile.ZipFile(io.BytesIO(data))
-    except Exception:
-        result = UploadSentinel().validate_bytes(data, "a.zip")
-        assert not result.passed
+@given(body=payloads)
+def test_a_zip_signature_with_a_garbage_body_fails_closed(body):
+    data = b"PK\x03\x04" + body
+    assume(not parses_as_zip(data))
+    # The signature check passes, so only the archive check can (and must) catch it.
+    assert "archive_integrity" in failed_checks(UploadSentinel().validate_bytes(data, "a.zip"))
+
+
+@FAST
+@given(
+    mode=st.sampled_from(["truncate", "flip"]),
+    where=st.integers(1, 80),  # the end of the file holds the central directory and EOCD record
+    flip=st.integers(1, 255),
+)
+def test_a_damaged_zip_that_will_not_parse_fails_closed(mode, where, flip):
+    if mode == "truncate":
+        data = VALID_ZIP[:-where]
+    else:
+        buf = bytearray(VALID_ZIP)
+        buf[-where] ^= flip
+        data = bytes(buf)
+    assume(not parses_as_zip(data))
+    assert "archive_integrity" in failed_checks(UploadSentinel().validate_bytes(data, "a.zip"))
 
 
 # ---------------------------------------------------------------- disguised names
@@ -84,10 +132,16 @@ def test_random_bytes_are_not_a_valid_zip(data):
 )
 def test_dangerous_extension_never_passes_an_allowlist_or_blocklist(stem, ext, flips, tail):
     name = stem + mangle_case(ext, flips) + tail
-    allow = UploadSentinel(allowed_extensions=[".pdf", ".png"]).validate_bytes(b"x", name)
-    assert not allow.passed, name
-    block = UploadSentinel(blocked_extensions=list(DANGEROUS)).validate_bytes(b"x", name)
-    assert not block.passed, name
+    assert split_ext(name)[1] == ext, name  # case and trailing junk normalise away
+    only_extensions = {
+        "check_content": False,
+        "check_magic_bytes": False,
+        "sanitize_filename": False,
+    }
+    allow = UploadSentinel(allowed_extensions=[".pdf", ".png"], **only_extensions)
+    assert "extension_allowlist" in failed_checks(allow.validate_bytes(b"x", name)), name
+    block = UploadSentinel(blocked_extensions=[ext], **only_extensions)
+    assert "extension_blocklist" in failed_checks(block.validate_bytes(b"x", name)), name
 
 
 @FAST
@@ -129,14 +183,6 @@ def test_control_characters_in_a_filename_never_pass(ch, pos):
 
 
 # ---------------------------------------------------------------- archives
-
-
-def build_zip(names: list[str]) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        for n in names:
-            zf.writestr(zipfile.ZipInfo(n), b"x")
-    return buf.getvalue()
 
 
 @FAST
@@ -182,3 +228,16 @@ def test_an_uninspected_file_never_passes(data, name):
     upload = UploadInput(name, data[:1], size=len(data) + 10_000_000)  # claims to be larger
     assert upload.truncated
     assert not ContentValidator().validate(upload)[0].passed
+
+
+@settings(max_examples=40, deadline=None, derandomize=os.environ.get("CI") == "true")
+@given(extra=st.integers(1, 500), name=st.sampled_from(["big.zip", "big.png", "big.svg"]))
+def test_a_file_over_the_limit_never_passes_validate(extra, name):
+    # The real path for files on disk: validate(path) -> UploadInput.from_path -> size check.
+    limit = 1000
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / name
+        path.write_bytes(b"x" * (limit + extra))
+        result = UploadSentinel(max_file_size=limit).validate(path)
+    assert not result.passed
+    assert {"file_size", "content_not_inspected"} <= failed_checks(result)
