@@ -10,65 +10,19 @@ OWASP Reference:
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from upload_sentinel.models import ValidationFinding, ValidationSeverity
+from upload_sentinel import _spec
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
+from upload_sentinel.textutil import ascii_lower, basename, split_ext
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 OWASP_REF = "Extension Validation"
 
-# Common dangerous extensions that can execute server-side
-DANGEROUS_EXTENSIONS = {
-    ".php",
-    ".php3",
-    ".php4",
-    ".php5",
-    ".php7",
-    ".phtml",
-    ".pht",
-    ".phps",
-    ".asp",
-    ".aspx",
-    ".asa",
-    ".asax",
-    ".ascx",
-    ".ashx",
-    ".asmx",
-    ".jsp",
-    ".jspx",
-    ".jspa",
-    ".jsw",
-    ".jsv",
-    ".exe",
-    ".bat",
-    ".cmd",
-    ".com",
-    ".msi",
-    ".scr",
-    ".pif",
-    ".cgi",
-    ".pl",
-    ".py",
-    ".rb",
-    ".sh",
-    ".bash",
-    ".svg",  # Can contain JavaScript
-    ".html",
-    ".htm",
-    ".xhtml",  # Can contain JavaScript
-    ".swf",  # Flash
-    ".jar",
-    ".war",
-    ".vbs",
-    ".vbe",
-    ".wsf",
-    ".wsc",
-    ".wsh",
-    ".ps1",
-    ".psm1",
-    ".psd1",  # PowerShell
-    ".hta",
-    ".shtml",
-}
+# Common dangerous extensions that can execute server-side (spec/data/dangerous_extensions.json)
+DANGEROUS_EXTENSIONS = _spec.dangerous_extensions()
 
 
 class ExtensionValidator:
@@ -81,34 +35,33 @@ class ExtensionValidator:
 
     def __init__(
         self,
-        allowed: list[str] | None = None,
-        blocked: list[str] | None = None,
+        allowed: Sequence[str] | None = None,
+        blocked: Sequence[str] | None = None,
         check_double_extensions: bool = True,
         check_null_bytes: bool = True,
     ) -> None:
-        self.allowed = {e.lower() for e in allowed} if allowed else None
-        self.blocked = {e.lower() for e in (blocked or [])} | DANGEROUS_EXTENSIONS
+        self.allowed = {ascii_lower(e) for e in allowed} if allowed else None
+        self.blocked = {ascii_lower(e) for e in (blocked or [])} | DANGEROUS_EXTENSIONS
         self.check_double_extensions = check_double_extensions
         self.check_null_bytes = check_null_bytes
 
-    def validate(self, file_path: str | Path) -> list[ValidationFinding]:
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
-        path = Path(file_path)
-        filename = path.name
+        filename = upload.filename
 
         # Check for null bytes in filename
         if self.check_null_bytes:
             findings.append(self._check_null_bytes(filename))
 
-        # Clean null bytes for subsequent checks
-        clean_name = filename.replace("\x00", "").replace("%00", "")
+        # Clean null bytes for subsequent checks; only the base name has an extension
+        clean_name = basename(filename).replace("\x00", "").replace("%00", "")
 
         # Check for double extensions
         if self.check_double_extensions:
             findings.append(self._check_double_extensions(clean_name))
 
         # Check extension against allowlist/blocklist
-        ext = Path(clean_name).suffix.lower()
+        _, ext = split_ext(clean_name)
 
         if self.allowed is not None:
             # Allowlist mode (recommended by OWASP)
@@ -167,7 +120,11 @@ class ExtensionValidator:
         )
 
     def _check_double_extensions(self, filename: str) -> ValidationFinding:
-        """Detect double extensions (e.g., file.jpg.php, file.php.jpg)."""
+        """Detect double extensions (e.g., file.jpg.php, file.php.jpg).
+
+        The name is split on every ``.`` (keeping empty segments); the first segment
+        is the stem, the rest are extensions.
+        """
         parts = filename.split(".")
         if len(parts) <= 2:
             return ValidationFinding(
@@ -179,7 +136,7 @@ class ExtensionValidator:
             )
 
         # Check if any non-final extension is dangerous
-        extensions = [f".{p.lower()}" for p in parts[1:]]
+        extensions = [f".{ascii_lower(p)}" for p in parts[1:]]
         dangerous_found = [e for e in extensions[:-1] if e in DANGEROUS_EXTENSIONS]
 
         if dangerous_found:

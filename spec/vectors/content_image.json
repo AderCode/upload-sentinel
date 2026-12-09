@@ -1,0 +1,544 @@
+{
+ "suite": "content_image",
+ "cases": [
+  {
+   "id": "content_image/clean_png",
+   "description": "clean image",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_image/php_in_png",
+   "description": "PHP appended to a PNG",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<?php system($_GET['c']); ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/script_in_png",
+   "description": "script tag",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<script>alert(1)</script>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/script_upper",
+   "description": "pattern match is ASCII case-insensitive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<SCRIPT>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/js_uri",
+   "description": "javascript: URI",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffe000104a46494600"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     },
+     {
+      "text": "javascript:alert(1)"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/asp",
+   "description": "ASP/JSP marker",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<% eval %>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/html_in_gif",
+   "description": "html tag",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "text": "GIF89a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     },
+     {
+      "text": "<html><body>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/several_patterns",
+   "description": "each matching pattern yields a finding, in list order",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<script>"
+     },
+     {
+      "text": "<?php"
+     },
+     {
+      "text": "<html>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/bmp_clean",
+   "description": "bmp is an image extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bmp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "BM"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 20
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_image/tiff_php",
+   "description": "tiff is an image extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tiff",
+    "content_type": null,
+    "data": [
+     {
+      "text": "II*\u0000"
+     },
+     {
+      "text": "<?php"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/gifar",
+   "description": "GIF that is also a ZIP/JAR",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "text": "GIF89a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 10
+      }
+     },
+     {
+      "text": "PK\u0003\u0004"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 10
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "polyglot_detection",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/gifar_outside_window",
+   "description": "PK marker beyond the first 512 bytes is not flagged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "text": "GIF89a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 600
+      }
+     },
+     {
+      "text": "PK\u0003\u0004"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_image/polyglot_non_gif",
+   "description": "PK in a non-GIF is not a GIFAR",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "text": "XYZ"
+     },
+     {
+      "text": "PK\u0003\u0004"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  }
+ ]
+}

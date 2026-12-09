@@ -1,0 +1,2826 @@
+{
+ "suite": "filename",
+ "cases": [
+  {
+   "id": "filename/clean",
+   "description": "ordinary name",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "report-2024_final.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/with_space",
+   "description": "space is allowed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "my report.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_unix",
+   "description": "../ prefix",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "../a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_windows",
+   "description": "..\\ prefix",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "..\\a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_deep",
+   "description": "nested traversal",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a/../../b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_encoded",
+   "description": "percent-encoded traversal",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "%2e%2e/a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_encoded_upper",
+   "description": "percent-encoded traversal, uppercase hex",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "%2E%2E%2Fa.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/traversal_dotdot_name",
+   "description": "consecutive dots in a plain name",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a..b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/separator_only",
+   "description": "directory component without ..",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "uploads/a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/absolute_unix",
+   "description": "absolute path",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "/etc/passwd",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/absolute_windows",
+   "description": "absolute windows path",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "C:\\Windows\\a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_lt",
+   "description": "angle bracket",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a<b>.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_pipe",
+   "description": "pipe",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a|b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_colon",
+   "description": "colon",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a:b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_quote",
+   "description": "double quote",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a\"b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_star_q",
+   "description": "wildcards",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a*b?.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dangerous_nul",
+   "description": "NUL byte",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a\u0000b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/newline",
+   "description": "trailing newline is a control character",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf\n",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/newline_inside",
+   "description": "embedded newline",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a\nb.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/tab",
+   "description": "tab is a control character",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a\tb.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/carriage_return",
+   "description": "CRLF (header/log injection)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf\r\nX: y",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/escape_char",
+   "description": "ESC (terminal escape)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a\u001b[2J.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/del_char",
+   "description": "DEL (0x7f)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/c1_control_not_flagged_as_control",
+   "description": "U+0085 is outside the C0/DEL ranges (still not in the safe set)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/unicode_name",
+   "description": "non-ASCII letters are outside the default safe set",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "résumé.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/emoji",
+   "description": "emoji",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "😀.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/length_ok_255",
+   "description": "255 bytes is within the default limit",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/length_256",
+   "description": "256 bytes exceeds the default limit",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/length_bytes_not_chars",
+   "description": "limit counts UTF-8 bytes (128 x 2 = 256)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/length_chars_under",
+   "description": "100 two-byte chars = 200 bytes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/length_custom",
+   "description": "custom max_length counts bytes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "max_length": 10
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "abcdefghijk.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/leading_dot",
+   "description": "hidden file",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": ".hidden.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/leading_hyphen",
+   "description": "leading hyphen",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "-rf.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/leading_space",
+   "description": "leading space",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": " a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/trailing_space_stem",
+   "description": "trailing space before extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a .pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/trailing_space_name",
+   "description": "trailing space after extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/trailing_dot",
+   "description": "trailing dot",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf.",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_con",
+   "description": "reserved device name",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "CON",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_lower_ext",
+   "description": "reserved name, lowercase, with extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "con.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_multi_ext",
+   "description": "reserved name decided before the first dot",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "CON.tar.gz",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_com1_space",
+   "description": "trailing spaces are ignored for reserved names",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "COM1 .txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_not",
+   "description": "console is not reserved",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "console.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_lpt9",
+   "description": "LPT9",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "LPT9.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/empty_name",
+   "description": "empty filename",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "filename_empty",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/custom_chars_ok",
+   "description": "custom allowed_chars",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "allowed_chars": "abcdefghijklmnopqrstuvwxyz."
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "abc.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/custom_chars_bad",
+   "description": "custom allowed_chars rejects other characters",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "allowed_chars": "abcdefghijklmnopqrstuvwxyz."
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "ab1.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/custom_chars_hyphen",
+   "description": "allowed_chars is a literal set (hyphen is not a range)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "allowed_chars": "a-c.pdf"
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a-c.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/sanitize_off",
+   "description": "filename checks can be switched off",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "../a b*.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  }
+ ]
+}

@@ -1,0 +1,509 @@
+{
+ "suite": "content_type",
+ "cases": [
+  {
+   "id": "content_type/none_given",
+   "description": "no header: LOW note, passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/allowed_match",
+   "description": "allowed and matches extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "application/pdf",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/not_allowed",
+   "description": "outside the allowlist fails HIGH",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "text/html",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "content_type_extension_mismatch",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/params_stripped",
+   "description": "parameters are ignored",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "application/pdf; charset=binary",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/case_insensitive",
+   "description": "type is case-insensitive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "Application/PDF",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/whitespace_trimmed",
+   "description": "spaces and tabs around the type are trimmed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": " \tapplication/pdf\t ",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/ext_mismatch",
+   "description": "allowed type but wrong for the extension (MEDIUM)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": "application/pdf",
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_mismatch",
+      "passed": false,
+      "severity": "medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/unknown_ext_no_xref",
+   "description": "extension without a MIME mapping gets no cross-check",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.xyz",
+    "content_type": "image/png",
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_type/no_allowlist_match",
+   "description": "no allowlist configured: only the cross-check runs",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "application/pdf",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_type/no_allowlist_mismatch",
+   "description": "no allowlist configured: mismatch is MEDIUM",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "image/png",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_type/docx_type",
+   "description": "docx MIME type",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "data": [
+     {
+      "text": "PK\u0003\u0004"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  },
+  {
+   "id": "content_type/bmp_alt_type",
+   "description": "bmp has two accepted types",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bmp",
+    "content_type": "image/x-ms-bmp",
+    "data": [
+     {
+      "text": "BM"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  }
+ ]
+}

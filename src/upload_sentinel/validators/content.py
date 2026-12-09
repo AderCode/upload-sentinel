@@ -7,26 +7,46 @@ OWASP Reference:
     "Images: rewrite them (e.g., through randomization), which removes embedded
     malicious content. ZIP files: not recommended, because they can hide many
     file types and attack vectors."
+
+All scanning works on raw bytes with ASCII-only, case-insensitive matching so that the
+result does not depend on a language's text decoding or locale rules (see spec/SPEC.md).
 """
 
 from __future__ import annotations
 
+import io
 import re
 import zipfile
-from pathlib import Path
 
-from upload_sentinel.models import ValidationFinding, ValidationSeverity
+from upload_sentinel import _spec
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
+from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
+from upload_sentinel.validators.extension import DANGEROUS_EXTENSIONS
 
 OWASP_REF = "File Content Validation"
 
+_RULES = _spec.rules()
+_LIMITS = _RULES["limits"]
+
 # Maximum safe decompressed size for archives (100MB default)
-MAX_DECOMPRESS_SIZE = 100 * 1024 * 1024
-MAX_DECOMPRESS_RATIO = 100  # Compression ratio above this is suspicious (zip bomb)
-MAX_ARCHIVE_ENTRIES = 10000  # Max files in an archive
+MAX_DECOMPRESS_SIZE: int = _LIMITS["max_decompress_size"]
+MAX_DECOMPRESS_RATIO: int = _LIMITS["max_decompress_ratio"]  # above this is suspicious (zip bomb)
+MAX_ARCHIVE_ENTRIES: int = _LIMITS["max_archive_entries"]  # Max files in an archive
 
+_ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
+_IMAGE_EXTS = frozenset(_RULES["image_extensions"])
+_SVG_EXTS = frozenset(_RULES["svg_extensions"])
+_HTML_EXTS = frozenset(_RULES["html_extensions"])
 
-# href / xlink:href values in SVG; only in-document fragment refs ("#id") are harmless.
-_SVG_HREF_RE = re.compile(r"""(?:xlink:)?href\s*=\s*["']([^"']*)["']""")
+_IMAGE_PATTERNS = [
+    (p["pattern"].encode("ascii"), p["description"]) for p in _RULES["image_embedded_patterns"]
+]
+_SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES["svg_threats"]]
+
+# href / xlink:href in SVG. Only in-document fragment refs ("#id") are harmless. The
+# whitespace class is spelled out so every regex dialect agrees on it.
+_WS = re.escape(ASCII_WHITESPACE).encode("ascii")
+_SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
 
 def _is_unsafe_entry(name: str) -> bool:
@@ -39,6 +59,19 @@ def _is_unsafe_entry(name: str) -> bool:
     if normalized.startswith("/") or re.match(r"^[a-zA-Z]:", normalized):
         return True
     return ".." in normalized.split("/")
+
+
+def _fail(
+    check: str, severity: ValidationSeverity, message: str, details: str | None = None
+) -> ValidationFinding:
+    return ValidationFinding(
+        check=check,
+        severity=severity,
+        message=message,
+        owasp_reference=OWASP_REF,
+        passed=False,
+        details=details,
+    )
 
 
 class ContentValidator:
@@ -61,227 +94,165 @@ class ContentValidator:
         self.max_decompress_size = max_decompress_size
         self.max_decompress_ratio = max_decompress_ratio
 
-    def validate(self, file_path: str | Path) -> list[ValidationFinding]:
-        findings: list[ValidationFinding] = []
-        path = Path(file_path)
-        ext = path.suffix.lower()
-
-        # Archive-specific checks
-        if ext in {".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".jar", ".war"}:
-            findings.extend(self._check_archive(path))
-
-        # Image-specific checks
-        if ext in {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tiff", ".tif"}:
-            findings.extend(self._check_image(path))
-
-        # SVG-specific checks (can contain JavaScript)
-        if ext == ".svg":
-            findings.extend(self._check_svg(path))
-
-        # HTML-specific checks
-        if ext in {".html", ".htm", ".xhtml"}:
-            findings.extend(self._check_html(path))
-
-        # General polyglot detection
-        findings.extend(self._check_polyglot(path))
-
-        return findings
-
-    def _check_archive(self, path: Path) -> list[ValidationFinding]:
-        """Check archives for zip bombs and dangerous contents."""
-        findings: list[ValidationFinding] = []
-
-        if not zipfile.is_zipfile(path):
-            return findings
-
-        try:
-            with zipfile.ZipFile(path, "r") as zf:
-                entries = zf.infolist()
-
-                # Check entry count
-                if len(entries) > MAX_ARCHIVE_ENTRIES:
-                    findings.append(
-                        ValidationFinding(
-                            check="archive_entry_count",
-                            severity=ValidationSeverity.HIGH,
-                            message=(
-                                f"Archive contains {len(entries)} entries "
-                                f"(max: {MAX_ARCHIVE_ENTRIES})"
-                            ),
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                            details="Excessive file count in archives can be a DoS vector.",
-                        )
-                    )
-
-                # Check for zip bomb (decompression ratio)
-                compressed_size = path.stat().st_size
-                total_uncompressed = sum(e.file_size for e in entries)
-
-                if compressed_size > 0:
-                    ratio = total_uncompressed / compressed_size
-                    if ratio > self.max_decompress_ratio:
-                        findings.append(
-                            ValidationFinding(
-                                check="archive_bomb",
-                                severity=ValidationSeverity.CRITICAL,
-                                message=(
-                                    f"Possible zip bomb detected! Compression ratio: {ratio:.0f}:1 "
-                                    f"(max: {self.max_decompress_ratio}:1). "
-                                    f"Compressed: {compressed_size} bytes, "
-                                    f"Uncompressed: {total_uncompressed} bytes"
-                                ),
-                                owasp_reference=OWASP_REF,
-                                passed=False,
-                            )
-                        )
-                    else:
-                        findings.append(
-                            ValidationFinding(
-                                check="archive_bomb",
-                                severity=ValidationSeverity.INFO,
-                                message=(
-                                    f"Archive compression ratio OK: {ratio:.1f}:1 "
-                                    f"(max: {self.max_decompress_ratio}:1)"
-                                ),
-                                owasp_reference=OWASP_REF,
-                                passed=True,
-                            )
-                        )
-
-                # Check total uncompressed size
-                if total_uncompressed > self.max_decompress_size:
-                    findings.append(
-                        ValidationFinding(
-                            check="archive_size",
-                            severity=ValidationSeverity.HIGH,
-                            message=(
-                                f"Archive uncompressed size ({total_uncompressed} bytes) "
-                                f"exceeds limit ({self.max_decompress_size} bytes)"
-                            ),
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                        )
-                    )
-
-                # Check for dangerous file types in archive
-                from upload_sentinel.validators.extension import DANGEROUS_EXTENSIONS
-
-                dangerous_entries = [
-                    e.filename
-                    for e in entries
-                    if Path(e.filename).suffix.lower() in DANGEROUS_EXTENSIONS
-                ]
-                if dangerous_entries:
-                    findings.append(
-                        ValidationFinding(
-                            check="archive_dangerous_contents",
-                            severity=ValidationSeverity.HIGH,
-                            message=(
-                                f"Archive contains files with dangerous extensions: "
-                                f"{dangerous_entries[:5]}"
-                                + (
-                                    f" (and {len(dangerous_entries) - 5} more)"
-                                    if len(dangerous_entries) > 5
-                                    else ""
-                                )
-                            ),
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                        )
-                    )
-
-                # Check for path traversal in archive entries
-                traversal_entries = [e.filename for e in entries if _is_unsafe_entry(e.filename)]
-                if traversal_entries:
-                    findings.append(
-                        ValidationFinding(
-                            check="archive_path_traversal",
-                            severity=ValidationSeverity.CRITICAL,
-                            message=(
-                                f"Archive contains path traversal entries: {traversal_entries[:5]}"
-                            ),
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                            details=(
-                                "Zip Slip vulnerability — archive entries attempt to write "
-                                "outside the target directory."
-                            ),
-                        )
-                    )
-
-        except zipfile.BadZipFile:
-            findings.append(
-                ValidationFinding(
-                    check="archive_integrity",
-                    severity=ValidationSeverity.HIGH,
-                    message="File has a ZIP extension but is not a valid ZIP archive",
-                    owasp_reference=OWASP_REF,
-                    passed=False,
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]:
+        # Fail closed: never wave through a file we could not inspect in full.
+        if upload.truncated:
+            return [
+                _fail(
+                    "content_not_inspected",
+                    ValidationSeverity.HIGH,
+                    f"File ({upload.size} bytes) is too large to inspect; content checks skipped",
+                    "Only part of the file was loaded, so it cannot be vouched for.",
                 )
-            )
-
-        return findings
-
-    def _check_image(self, path: Path) -> list[ValidationFinding]:
-        """Check images for embedded content and optionally rewrite."""
-        findings: list[ValidationFinding] = []
-
-        try:
-            with open(path, "rb") as f:
-                content = f.read()
-
-            # Check for embedded scripts/HTML in image files
-            suspicious_patterns = [
-                (b"<script", "JavaScript <script> tag"),
-                (b"javascript:", "JavaScript URI"),
-                (b"<?php", "PHP code"),
-                (b"<%", "ASP/JSP code"),
-                (b"<html", "HTML content"),
             ]
 
-            for pattern, desc in suspicious_patterns:
-                if (
-                    pattern in content.lower()
-                    if isinstance(pattern, bytes)
-                    else pattern.encode() in content
-                ):
-                    findings.append(
-                        ValidationFinding(
-                            check="image_embedded_content",
-                            severity=ValidationSeverity.HIGH,
-                            message=f"Suspicious content detected in image: {desc}",
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                            details=(
-                                "Image file contains embedded code that could execute in "
-                                "certain contexts."
-                            ),
-                        )
-                    )
+        findings: list[ValidationFinding] = []
+        _, ext = split_ext(basename(upload.filename))
+        data = upload.data
 
-            if self.rewrite_images:
-                findings.append(self._rewrite_image(path))
+        if ext in _ARCHIVE_EXTS:
+            findings.extend(self._check_archive(data))
+        if ext in _IMAGE_EXTS:
+            findings.extend(self._check_image(data))
+        if ext in _SVG_EXTS:
+            findings.extend(self._check_svg(data))
+        if ext in _HTML_EXTS:
+            findings.extend(self._check_html())
 
-        except OSError as e:
+        # General polyglot detection
+        findings.extend(self._check_polyglot(data))
+
+        return findings
+
+    def _check_archive(self, data: bytes) -> list[ValidationFinding]:
+        """Check archives for zip bombs and dangerous contents (sizes as declared)."""
+        findings: list[ValidationFinding] = []
+
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(data), "r")
+            entries = zf.infolist()
+        except Exception:
+            # Anything we cannot parse cleanly is rejected (parsers disagree on junk).
+            return [
+                _fail(
+                    "archive_integrity",
+                    ValidationSeverity.HIGH,
+                    "File has an archive extension but is not a valid ZIP archive",
+                )
+            ]
+
+        # Check entry count
+        if len(entries) > MAX_ARCHIVE_ENTRIES:
             findings.append(
-                ValidationFinding(
-                    check="image_content",
-                    severity=ValidationSeverity.MEDIUM,
-                    message=f"Could not read image for content validation: {e}",
-                    owasp_reference=OWASP_REF,
-                    passed=False,
+                _fail(
+                    "archive_entry_count",
+                    ValidationSeverity.HIGH,
+                    f"Archive contains {len(entries)} entries (max: {MAX_ARCHIVE_ENTRIES})",
+                    "Excessive file count in archives can be a DoS vector.",
+                )
+            )
+
+        # Check for zip bomb (decompression ratio)
+        compressed_size = len(data)
+        total_uncompressed = sum(e.file_size for e in entries)
+
+        if compressed_size > 0:
+            ratio = total_uncompressed / compressed_size
+            if ratio > self.max_decompress_ratio:
+                findings.append(
+                    _fail(
+                        "archive_bomb",
+                        ValidationSeverity.CRITICAL,
+                        f"Possible zip bomb detected! Compression ratio: {ratio:.0f}:1 "
+                        f"(max: {self.max_decompress_ratio}:1). "
+                        f"Compressed: {compressed_size} bytes, "
+                        f"Uncompressed: {total_uncompressed} bytes",
+                    )
+                )
+            else:
+                findings.append(
+                    ValidationFinding(
+                        check="archive_bomb",
+                        severity=ValidationSeverity.INFO,
+                        message=(
+                            f"Archive compression ratio OK: {ratio:.1f}:1 "
+                            f"(max: {self.max_decompress_ratio}:1)"
+                        ),
+                        owasp_reference=OWASP_REF,
+                        passed=True,
+                    )
+                )
+
+        # Check total uncompressed size
+        if total_uncompressed > self.max_decompress_size:
+            findings.append(
+                _fail(
+                    "archive_size",
+                    ValidationSeverity.HIGH,
+                    f"Archive uncompressed size ({total_uncompressed} bytes) "
+                    f"exceeds limit ({self.max_decompress_size} bytes)",
+                )
+            )
+
+        # Check for dangerous file types in archive
+        dangerous_entries = [
+            e.filename
+            for e in entries
+            if split_ext(basename(e.filename))[1] in DANGEROUS_EXTENSIONS
+        ]
+        if dangerous_entries:
+            more = f" (and {len(dangerous_entries) - 5} more)" if len(dangerous_entries) > 5 else ""
+            findings.append(
+                _fail(
+                    "archive_dangerous_contents",
+                    ValidationSeverity.HIGH,
+                    f"Archive contains files with dangerous extensions: "
+                    f"{dangerous_entries[:5]}{more}",
+                )
+            )
+
+        # Check for path traversal in archive entries
+        traversal_entries = [e.filename for e in entries if _is_unsafe_entry(e.filename)]
+        if traversal_entries:
+            findings.append(
+                _fail(
+                    "archive_path_traversal",
+                    ValidationSeverity.CRITICAL,
+                    f"Archive contains path traversal entries: {traversal_entries[:5]}",
+                    "Zip Slip vulnerability — archive entries attempt to write outside "
+                    "the target directory.",
                 )
             )
 
         return findings
 
-    def _rewrite_image(self, path: Path) -> ValidationFinding:
-        """Rewrite an image to strip embedded content (requires Pillow)."""
+    def _check_image(self, data: bytes) -> list[ValidationFinding]:
+        """Check images for embedded content and optionally check they re-encode."""
+        findings: list[ValidationFinding] = []
+        lowered = data.lower()  # bytes.lower() is ASCII-only
+
+        for pattern, desc in _IMAGE_PATTERNS:
+            if pattern in lowered:
+                findings.append(
+                    _fail(
+                        "image_embedded_content",
+                        ValidationSeverity.HIGH,
+                        f"Suspicious content detected in image: {desc}",
+                        "Image file contains embedded code that could execute in certain contexts.",
+                    )
+                )
+
+        if self.rewrite_images:
+            findings.append(self._rewrite_image(data))
+
+        return findings
+
+    def _rewrite_image(self, data: bytes) -> ValidationFinding:
+        """Check that an image re-encodes cleanly (requires Pillow); writes nothing."""
         try:
             from upload_sentinel.sanitizers.image import rewrite_image
 
-            clean = rewrite_image(path.read_bytes())
+            clean = rewrite_image(data)
             return ValidationFinding(
                 check="image_rewrite",
                 severity=ValidationSeverity.INFO,
@@ -295,76 +266,53 @@ class ContentValidator:
                 ),
             )
         except ImportError:
-            return ValidationFinding(
-                check="image_rewrite",
-                severity=ValidationSeverity.LOW,
-                message=(
-                    "Image rewriting requested but Pillow is not installed. Install with: pip "
-                    "install upload-sentinel[image]"
-                ),
-                owasp_reference=OWASP_REF,
-                passed=False,
+            return _fail(
+                "image_rewrite",
+                ValidationSeverity.LOW,
+                "Image rewriting requested but Pillow is not installed. Install with: pip "
+                "install upload-sentinel[image]",
             )
         except Exception as e:
-            return ValidationFinding(
-                check="image_rewrite",
-                severity=ValidationSeverity.HIGH,
-                message=f"Failed to rewrite image (may be corrupted or malicious): {e}",
-                owasp_reference=OWASP_REF,
-                passed=False,
+            return _fail(
+                "image_rewrite",
+                ValidationSeverity.HIGH,
+                f"Failed to rewrite image (may be corrupted or malicious): {e}",
             )
 
-    def _check_svg(self, path: Path) -> list[ValidationFinding]:
+    def _check_svg(self, data: bytes) -> list[ValidationFinding]:
         """Check SVG files for embedded JavaScript."""
         findings: list[ValidationFinding] = []
 
-        try:
-            content = path.read_text(errors="replace").lower()
-
-            svg_threats = [
-                ("<script", "Embedded <script> tag"),
-                ("onload=", "onload event handler"),
-                ("onerror=", "onerror event handler"),
-                ("onclick=", "onclick event handler"),
-                ("onmouseover=", "onmouseover event handler"),
-                ("javascript:", "JavaScript URI"),
-                ("data:text/html", "Embedded HTML data URI"),
-            ]
-
-            for match in _SVG_HREF_RE.finditer(content):
-                target = match.group(1).strip()
-                if not target.startswith("#"):
-                    svg_threats.append(
-                        (match.group(0), "href to external or non-fragment resource")
-                    )
-                    break
-
-            for pattern, desc in svg_threats:
-                if pattern in content:
-                    findings.append(
-                        ValidationFinding(
-                            check="svg_script",
-                            severity=ValidationSeverity.CRITICAL,
-                            message=f"Active content in SVG: {desc}",
-                            owasp_reference=OWASP_REF,
-                            passed=False,
-                            details=(
-                                "SVGs can contain JavaScript that executes when the image is "
-                                "rendered in a browser."
-                            ),
-                        )
-                    )
-
-        except OSError as e:
+        # UTF-16/32 (BOM or embedded NULs) would hide every ASCII pattern below from us
+        # while a browser still renders the file, so refuse to vouch for it.
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in data:
             findings.append(
-                ValidationFinding(
-                    check="svg_content",
-                    severity=ValidationSeverity.MEDIUM,
-                    message=f"Could not read SVG for content validation: {e}",
-                    owasp_reference=OWASP_REF,
-                    passed=False,
+                _fail(
+                    "svg_encoding",
+                    ValidationSeverity.HIGH,
+                    "SVG uses a non-ASCII-compatible encoding (UTF-16/32); cannot be scanned",
                 )
             )
+
+        lowered = data.lower()
+        threats = [(p in lowered, desc) for p, desc in _SVG_THREATS]
+
+        for match in _SVG_HREF_RE.finditer(lowered):
+            if not match.group(1).strip(ASCII_WHITESPACE.encode("ascii")).startswith(b"#"):
+                threats.append((True, "href to external or non-fragment resource"))
+                break
+
+        for hit, desc in threats:
+            if hit:
+                findings.append(
+                    _fail(
+                        "svg_script",
+                        ValidationSeverity.CRITICAL,
+                        f"Active content in SVG: {desc}",
+                        "SVGs can contain JavaScript that executes when the image is "
+                        "rendered in a browser.",
+                    )
+                )
 
         if not findings:
             findings.append(
@@ -379,49 +327,30 @@ class ContentValidator:
 
         return findings
 
-    def _check_html(self, path: Path) -> list[ValidationFinding]:
+    def _check_html(self) -> list[ValidationFinding]:
         """Flag HTML uploads as inherently risky."""
         return [
-            ValidationFinding(
-                check="html_upload",
-                severity=ValidationSeverity.HIGH,
-                message=(
-                    "HTML file upload detected — HTML files can contain active content (XSS risk)"
-                ),
-                owasp_reference=OWASP_REF,
-                passed=False,
-                details=(
-                    "OWASP recommends against allowing HTML uploads unless absolutely necessary. "
-                    "If required, serve them with Content-Type: text/plain or from a "
-                    "separate domain."
-                ),
+            _fail(
+                "html_upload",
+                ValidationSeverity.HIGH,
+                "HTML file upload detected — HTML files can contain active content (XSS risk)",
+                "OWASP recommends against allowing HTML uploads unless absolutely necessary. "
+                "If required, serve them with Content-Type: text/plain or from a "
+                "separate domain.",
             )
         ]
 
-    def _check_polyglot(self, path: Path) -> list[ValidationFinding]:
+    def _check_polyglot(self, data: bytes) -> list[ValidationFinding]:
         """Detect polyglot files (files valid as multiple types)."""
-        findings: list[ValidationFinding] = []
+        header = data[: _LIMITS["header_read_bytes"]]
 
-        try:
-            with open(path, "rb") as f:
-                header = f.read(512)
-
-            # GIFAR: file that's both a GIF and a JAR/ZIP
-            if header[:3] == b"GIF" and b"PK\x03\x04" in header:
-                findings.append(
-                    ValidationFinding(
-                        check="polyglot_detection",
-                        severity=ValidationSeverity.CRITICAL,
-                        message=(
-                            "GIFAR polyglot detected: file is both a GIF image and a ZIP/JAR "
-                            "archive"
-                        ),
-                        owasp_reference=OWASP_REF,
-                        passed=False,
-                    )
+        # GIFAR: file that's both a GIF and a JAR/ZIP
+        if header[:3] == b"GIF" and b"PK\x03\x04" in header:
+            return [
+                _fail(
+                    "polyglot_detection",
+                    ValidationSeverity.CRITICAL,
+                    "GIFAR polyglot detected: file is both a GIF image and a ZIP/JAR archive",
                 )
-
-        except OSError:
-            pass
-
-        return findings
+            ]
+        return []

@@ -10,9 +10,8 @@ OWASP Reference:
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from upload_sentinel.models import ValidationFinding, ValidationSeverity
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 
 OWASP_REF = "Upload and Download Limits"
 
@@ -24,30 +23,34 @@ SIZE_UNITS: dict[str, int] = {
     "GB": 1024**3,
 }
 
-SIZE_PATTERN = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)\s*$", re.IGNORECASE)
+# ASCII digits and ASCII-only case-insensitivity (a plain \d would accept other scripts'
+# digits and IGNORECASE would accept e.g. the Kelvin sign for "K"). Whitespace is the
+# spec's ASCII set. A missing unit means bytes.
+SIZE_PATTERN = re.compile(
+    r"[ \t\n\r\f\v]*([0-9]+(?:\.[0-9]+)?)[ \t\n\r\f\v]*(B|KB|MB|GB)?[ \t\n\r\f\v]*",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 def parse_size(size: int | str) -> int:
-    """Parse a human-readable size string to bytes.
+    """Parse a human-readable size to bytes (value * unit, truncated toward zero).
 
-    Accepts: "10MB", "500KB", "1GB", "1024", or an integer.
+    Accepts: "10MB", "500KB", "1.5GB", "1024", or a non-negative integer.
     """
+    if isinstance(size, bool):
+        raise ValueError(f"Invalid size: {size!r}")
     if isinstance(size, int):
+        if size < 0:
+            raise ValueError(f"Invalid size: {size}. Size cannot be negative.")
         return size
 
-    match = SIZE_PATTERN.match(str(size))
-    if match:
-        value = float(match.group(1))
-        unit = match.group(2).upper()
-        return int(value * SIZE_UNITS[unit])
-
-    # Try parsing as a plain number (bytes)
-    try:
-        return int(size)
-    except ValueError as err:
+    match = SIZE_PATTERN.fullmatch(str(size))
+    if not match:
         raise ValueError(
             f"Invalid size format: '{size}'. Use format like '10MB', '500KB', or bytes as integer."
-        ) from err
+        )
+    unit = (match.group(2) or "B").upper()
+    return int(float(match.group(1)) * SIZE_UNITS[unit])
 
 
 def format_size(size_bytes: int) -> str:
@@ -67,23 +70,9 @@ class FileSizeValidator:
     def __init__(self, max_size: int | str = "10MB") -> None:
         self.max_bytes = parse_size(max_size)
 
-    def validate(self, file_path: str | Path) -> list[ValidationFinding]:
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
-        path = Path(file_path)
-
-        try:
-            file_size = path.stat().st_size
-        except OSError as e:
-            findings.append(
-                ValidationFinding(
-                    check="file_size",
-                    severity=ValidationSeverity.HIGH,
-                    message=f"Could not determine file size: {e}",
-                    owasp_reference=OWASP_REF,
-                    passed=False,
-                )
-            )
-            return findings
+        file_size = upload.size
 
         if file_size == 0:
             findings.append(

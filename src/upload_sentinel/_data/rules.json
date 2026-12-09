@@ -1,0 +1,122 @@
+{
+  "description": "Numeric limits, extension groups and content-scan patterns shared by all implementations.",
+  "limits": {
+    "max_decompress_size": 104857600,
+    "max_decompress_ratio": 100,
+    "max_archive_entries": 10000,
+    "header_read_bytes": 512,
+    "default_max_filename_length": 255,
+    "default_max_inspect_bytes": 104857600
+  },
+  "archive_extensions": [
+    ".zip",
+    ".docx",
+    ".xlsx",
+    ".pptx",
+    ".odt",
+    ".ods",
+    ".odp",
+    ".jar",
+    ".war"
+  ],
+  "image_extensions": [
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".bmp",
+    ".webp",
+    ".tiff",
+    ".tif"
+  ],
+  "svg_extensions": [
+    ".svg"
+  ],
+  "html_extensions": [
+    ".html",
+    ".htm",
+    ".xhtml"
+  ],
+  "image_embedded_patterns": [
+    {
+      "pattern": "<script",
+      "description": "JavaScript <script> tag"
+    },
+    {
+      "pattern": "javascript:",
+      "description": "JavaScript URI"
+    },
+    {
+      "pattern": "<?php",
+      "description": "PHP code"
+    },
+    {
+      "pattern": "<%",
+      "description": "ASP/JSP code"
+    },
+    {
+      "pattern": "<html",
+      "description": "HTML content"
+    }
+  ],
+  "svg_threats": [
+    {
+      "pattern": "<script",
+      "description": "Embedded <script> tag"
+    },
+    {
+      "pattern": "onload=",
+      "description": "onload event handler"
+    },
+    {
+      "pattern": "onerror=",
+      "description": "onerror event handler"
+    },
+    {
+      "pattern": "onclick=",
+      "description": "onclick event handler"
+    },
+    {
+      "pattern": "onmouseover=",
+      "description": "onmouseover event handler"
+    },
+    {
+      "pattern": "javascript:",
+      "description": "JavaScript URI"
+    },
+    {
+      "pattern": "data:text/html",
+      "description": "Embedded HTML data URI"
+    }
+  ],
+  "path_traversal_patterns": [
+    "..",
+    "./",
+    ".\\",
+    "%2e%2e",
+    "%2e%2e%2f",
+    "%2e%2e/",
+    "..%2f",
+    "%2e%2e%5c",
+    "..%5c"
+  ],
+  "dangerous_filename_chars": "<>:\"/\\|?*",
+  "dangerous_filename_control_ranges": [
+    [
+      0,
+      31
+    ],
+    [
+      127,
+      127
+    ]
+  ],
+  "default_safe_filename_chars": {
+    "ranges": [
+      "a-z",
+      "A-Z",
+      "0-9"
+    ],
+    "extra": "-_. "
+  }
+}

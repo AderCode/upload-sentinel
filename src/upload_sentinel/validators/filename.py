@@ -12,73 +12,80 @@ from __future__ import annotations
 
 import re
 import uuid
-from pathlib import Path
 
-from upload_sentinel.models import ValidationFinding, ValidationSeverity
+from upload_sentinel import _spec
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
+from upload_sentinel.textutil import ascii_lower, ascii_upper, basename, split_ext, utf8_len
 
 OWASP_REF = "Filename Sanitization"
 
-# Characters that should never appear in filenames
-DANGEROUS_CHARS = set('<>:"/\\|?*\x00')
+_RULES = _spec.rules()
 
-# Path traversal patterns
-PATH_TRAVERSAL_PATTERNS = [
-    "..",
-    "./",
-    ".\\",
-    "%2e%2e",
-    "%2e%2e%2f",
-    "%2e%2e/",
-    "..%2f",
-    "%2e%2e%5c",
-    "..%5c",
+# Characters that should never appear in filenames (plus NUL)
+DANGEROUS_CHARS = set(_RULES["dangerous_filename_chars"]) | {"\x00"}
+
+# Control characters (C0 and DEL) are never legitimate in a filename: they enable log and
+# header injection and terminal tricks. Inclusive code point ranges.
+CONTROL_RANGES: list[tuple[int, int]] = [
+    tuple(r) for r in _RULES["dangerous_filename_control_ranges"]
 ]
 
-# Default safe character pattern: alphanumeric, hyphens, underscores, periods, spaces
-DEFAULT_SAFE_PATTERN = re.compile(r"^[a-zA-Z0-9\-_. ]+$")
+# Path traversal patterns (matched against the ASCII-lowercased name)
+PATH_TRAVERSAL_PATTERNS: list[str] = _RULES["path_traversal_patterns"]
+
+# Windows reserved device names (spec/data/reserved_names.json)
+RESERVED_NAMES = _spec.reserved_names()
+
+
+def _default_char_class() -> str:
+    safe = _RULES["default_safe_filename_chars"]
+    return "[" + "".join(safe["ranges"]) + re.escape(str(safe["extra"])) + "]"
 
 
 class FilenameValidator:
-    """Validates filenames for security issues per OWASP recommendations."""
+    """Validates filenames for security issues per OWASP recommendations.
+
+    The filename is examined verbatim (including any directory components), so a
+    client-supplied ``../../x`` or ``/etc/x`` is reported rather than silently reduced
+    to its base name.
+    """
 
     def __init__(
         self,
-        max_length: int = 255,
+        max_length: int = _RULES["limits"]["default_max_filename_length"],
         allowed_chars: str | None = None,
     ) -> None:
         self.max_length = max_length
-        if allowed_chars:
-            self.safe_pattern = re.compile(f"^[{re.escape(allowed_chars)}]+$")
-        else:
-            self.safe_pattern = DEFAULT_SAFE_PATTERN
+        # Every character of the name must be in this class (fullmatch, so a trailing
+        # newline cannot slip past a "$" anchor).
+        self._char_class = re.compile(
+            f"[{re.escape(allowed_chars)}]" if allowed_chars else _default_char_class()
+        )
 
-    def validate(self, file_path: str | Path) -> list[ValidationFinding]:
-        findings: list[ValidationFinding] = []
-        path = Path(file_path)
-        filename = path.name
-
-        # Check for path traversal
-        findings.append(self._check_path_traversal(filename))
-
-        # Check for dangerous characters
-        findings.append(self._check_dangerous_chars(filename))
-
-        # Check filename length
-        findings.append(self._check_length(filename))
-
-        # Check for leading/trailing dots and spaces
-        findings.append(self._check_leading_trailing(filename))
-
-        # Check against safe character pattern
-        findings.append(self._check_allowed_chars(filename))
-
-        # Check for reserved names (Windows)
-        findings.append(self._check_reserved_names(filename))
-
-        return findings
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]:
+        filename = upload.filename
+        findings = []
+        if filename == "":
+            findings.append(
+                ValidationFinding(
+                    check="filename_empty",
+                    severity=ValidationSeverity.HIGH,
+                    message="Filename is empty",
+                    owasp_reference=OWASP_REF,
+                    passed=False,
+                )
+            )
+        return findings + [
+            self._check_path_traversal(filename),
+            self._check_dangerous_chars(filename),
+            self._check_length(filename),
+            self._check_leading_trailing(filename),
+            self._check_allowed_chars(filename),
+            self._check_reserved_names(filename),
+        ]
 
     def _check_path_traversal(self, filename: str) -> ValidationFinding:
-        lower = filename.lower()
+        lower = ascii_lower(filename)
         for pattern in PATH_TRAVERSAL_PATTERNS:
             if pattern in lower:
                 return ValidationFinding(
@@ -89,6 +96,15 @@ class FilenameValidator:
                     passed=False,
                     details=f"Found traversal pattern: {pattern}",
                 )
+        if "/" in filename or "\\" in filename:
+            return ValidationFinding(
+                check="path_traversal",
+                severity=ValidationSeverity.CRITICAL,
+                message=f"Path separator in filename: '{filename}'",
+                owasp_reference=OWASP_REF,
+                passed=False,
+                details="Filename contains a directory component.",
+            )
         return ValidationFinding(
             check="path_traversal",
             severity=ValidationSeverity.INFO,
@@ -98,7 +114,11 @@ class FilenameValidator:
         )
 
     def _check_dangerous_chars(self, filename: str) -> ValidationFinding:
-        found = DANGEROUS_CHARS & set(filename)
+        found = {
+            c
+            for c in filename
+            if c in DANGEROUS_CHARS or any(lo <= ord(c) <= hi for lo, hi in CONTROL_RANGES)
+        }
         if found:
             return ValidationFinding(
                 check="dangerous_characters",
@@ -116,24 +136,26 @@ class FilenameValidator:
         )
 
     def _check_length(self, filename: str) -> ValidationFinding:
-        if len(filename) > self.max_length:
+        length = utf8_len(filename)  # bytes, since that is what filesystems limit
+        if length > self.max_length:
             return ValidationFinding(
                 check="filename_length",
                 severity=ValidationSeverity.MEDIUM,
-                message=(f"Filename exceeds maximum length: {len(filename)} > {self.max_length}"),
+                message=f"Filename exceeds maximum length: {length} > {self.max_length} bytes",
                 owasp_reference=OWASP_REF,
                 passed=False,
             )
         return ValidationFinding(
             check="filename_length",
             severity=ValidationSeverity.INFO,
-            message=f"Filename length OK ({len(filename)} <= {self.max_length})",
+            message=f"Filename length OK ({length} <= {self.max_length} bytes)",
             owasp_reference=OWASP_REF,
             passed=True,
         )
 
     def _check_leading_trailing(self, filename: str) -> ValidationFinding:
-        stem = Path(filename).stem
+        name = basename(filename)
+        stem, _ = split_ext(name)
         issues = []
         if stem.startswith("."):
             issues.append("leading dot (hidden file)")
@@ -145,6 +167,11 @@ class FilenameValidator:
             issues.append("trailing space")
         if ".." in stem:
             issues.append("consecutive dots")
+        # Windows strips trailing dots/spaces, so "shell.php." would run as "shell.php".
+        if name.endswith("."):
+            issues.append("trailing dot")
+        if name.endswith(" ") and "trailing space" not in issues:
+            issues.append("trailing space")
 
         if issues:
             return ValidationFinding(
@@ -163,11 +190,8 @@ class FilenameValidator:
         )
 
     def _check_allowed_chars(self, filename: str) -> ValidationFinding:
-        if not self.safe_pattern.match(filename):
-            # Find the offending characters
-            bad_chars = sorted(
-                {c for c in filename if not re.match(self.safe_pattern.pattern[1:-2] + "]", c)}
-            )
+        bad_chars = sorted({c for c in filename if not self._char_class.fullmatch(c)})
+        if bad_chars:
             return ValidationFinding(
                 check="allowed_characters",
                 severity=ValidationSeverity.MEDIUM,
@@ -188,33 +212,13 @@ class FilenameValidator:
         )
 
     def _check_reserved_names(self, filename: str) -> ValidationFinding:
-        """Check for Windows reserved device names."""
-        reserved = {
-            "CON",
-            "PRN",
-            "AUX",
-            "NUL",
-            "COM1",
-            "COM2",
-            "COM3",
-            "COM4",
-            "COM5",
-            "COM6",
-            "COM7",
-            "COM8",
-            "COM9",
-            "LPT1",
-            "LPT2",
-            "LPT3",
-            "LPT4",
-            "LPT5",
-            "LPT6",
-            "LPT7",
-            "LPT8",
-            "LPT9",
-        }
-        stem = Path(filename).stem.upper()
-        if stem in reserved:
+        """Check for Windows reserved device names.
+
+        Windows reserves a name by what comes before the *first* dot, so ``CON.tar.gz``
+        is as reserved as ``CON``. Trailing spaces are ignored.
+        """
+        stem = ascii_upper(basename(filename).split(".", 1)[0].rstrip(" "))
+        if stem in RESERVED_NAMES:
             return ValidationFinding(
                 check="reserved_name",
                 severity=ValidationSeverity.MEDIUM,
@@ -238,5 +242,5 @@ class FilenameValidator:
         This is the OWASP-recommended approach: replace user-provided filenames
         with application-generated ones.
         """
-        ext = Path(original).suffix.lower()
+        _, ext = split_ext(basename(original))
         return f"{uuid.uuid4().hex}{ext}"

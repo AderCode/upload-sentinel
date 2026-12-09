@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from upload_sentinel.models import UploadInput
 from upload_sentinel.validators.file_size import FileSizeValidator, format_size, parse_size
 
 
@@ -49,14 +50,14 @@ class TestFileSizeValidator:
     def test_under_limit_passes(self, tmp_file):
         f = tmp_file("small.pdf", b"x" * 100)
         validator = FileSizeValidator(max_size="1MB")
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         size_finding = next(f for f in findings if f.check == "file_size")
         assert size_finding.passed
 
     def test_over_limit_fails(self, tmp_file):
         f = tmp_file("large.pdf", b"x" * (2 * 1024 * 1024))
         validator = FileSizeValidator(max_size="1MB")
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         size_finding = next(f for f in findings if f.check == "file_size")
         assert not size_finding.passed
         assert size_finding.severity.value == "high"
@@ -64,7 +65,7 @@ class TestFileSizeValidator:
     def test_empty_file_flagged(self, tmp_file):
         f = tmp_file("empty.pdf", b"")
         validator = FileSizeValidator(max_size="1MB")
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         empty_finding = next(f for f in findings if f.check == "file_size_empty")
         assert not empty_finding.passed
 

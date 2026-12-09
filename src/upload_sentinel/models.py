@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
+from pathlib import Path
+
+from upload_sentinel import _spec
 
 
 class ValidationSeverity(enum.Enum):
@@ -14,6 +17,45 @@ class ValidationSeverity(enum.Enum):
     MEDIUM = "medium"
     LOW = "low"
     INFO = "info"
+
+
+@dataclass
+class UploadInput:
+    """What validators look at: a client-supplied filename and the file's bytes.
+
+    ``filename`` is untrusted and used verbatim (it is never turned into a path).
+    ``size`` is the file's true size; ``data`` may be shorter if it was truncated to
+    bound memory, in which case deep content inspection is skipped and fails closed.
+    """
+
+    filename: str
+    data: bytes
+    content_type: str | None = None
+    size: int = -1
+
+    def __post_init__(self) -> None:
+        if self.size < 0:
+            self.size = len(self.data)
+
+    @property
+    def truncated(self) -> bool:
+        return len(self.data) < self.size
+
+    @classmethod
+    def from_path(
+        cls,
+        path: str | Path,
+        content_type: str | None = None,
+        max_bytes: int | None = None,
+    ) -> UploadInput:
+        """Read a file from disk, loading at most ``max_bytes`` of it."""
+        p = Path(path)
+        size = p.stat().st_size
+        if max_bytes is None:
+            max_bytes = int(_spec.rules()["limits"]["default_max_inspect_bytes"])
+        with open(p, "rb") as f:
+            data = f.read(max_bytes)
+        return cls(filename=p.name, data=data, content_type=content_type, size=size)
 
 
 @dataclass

@@ -1,0 +1,1044 @@
+#!/usr/bin/env python3
+"""Generate the conformance vectors in spec/vectors/ (cases + binary inputs).
+
+The *inputs* are authored here; the *expected* findings are computed with the Python
+reference implementation and written to JSON. That makes the corpus only as correct as
+the reviewer's eyes: after regenerating, read the diff (and `--table`) before committing.
+
+    python scripts/gen_vectors.py            # rewrite spec/vectors/
+    python scripts/gen_vectors.py --table    # also print a one-line-per-case review table
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+import zipfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from upload_sentinel.core import UploadSentinel  # noqa: E402
+from upload_sentinel.models import UploadInput  # noqa: E402
+from upload_sentinel.policy import Policy  # noqa: E402
+
+OUT = ROOT / "spec" / "vectors"
+FILES = OUT / "files"
+
+
+# ---- data part constructors -------------------------------------------------
+def t(s: str) -> dict[str, Any]:
+    return {"text": s}
+
+
+def h(x: str) -> dict[str, Any]:
+    return {"hex": x}
+
+
+def rep(hexbyte: str, n: int) -> dict[str, Any]:
+    return {"repeat": {"hex": hexbyte, "count": n}}
+
+
+def fl(name: str) -> dict[str, Any]:
+    return {"file": f"files/{name}"}
+
+
+PDF = [t("%PDF-1.4\n%%EOF\n")]
+PNG = [h("89504e470d0a1a0a"), rep("00", 32)]
+JPG = [h("ffd8ffe000104a46494600"), rep("00", 16)]
+GIF = [t("GIF89a"), rep("00", 16)]
+
+
+# ---- policies -----------------------------------------------------------------
+def pol(
+    allowed: list[str] | None = None,
+    blocked: list[str] | None = None,
+    size: str | int | None = None,
+    ct: list[str] | None = None,
+    magic: bool = True,
+    content: bool = True,
+    filename: bool = True,
+    max_length: int | None = None,
+    allowed_chars: str | None = None,
+    double: bool = True,
+    null: bool = True,
+) -> dict[str, Any]:
+    rules: dict[str, Any] = {}
+    ext: dict[str, Any] = {}
+    if allowed:
+        ext["allowed"] = allowed
+    if blocked:
+        ext["mode"] = "blocklist"
+        ext["blocked"] = blocked
+    if not double:
+        ext["check_double_extensions"] = False
+    if not null:
+        ext["check_null_bytes"] = False
+    if ext:
+        rules["extensions"] = ext
+    if ct:
+        rules["content_types"] = {"allowed": ct}
+    if size is not None:
+        rules["file_size"] = {"max": size}
+    fn: dict[str, Any] = {}
+    if not filename:
+        fn["sanitize"] = False
+    if max_length is not None:
+        fn["max_length"] = max_length
+    if allowed_chars is not None:
+        fn["allowed_chars"] = allowed_chars
+    if fn:
+        rules["filename"] = fn
+    if not magic:
+        rules["magic_bytes"] = {"enabled": False}
+    if not content:
+        rules["content"] = {"check": False}
+    return {"version": "1", "rules": rules}
+
+
+# ---- binary inputs ----------------------------------------------------------------
+def make_zip(entries: list[tuple[str, bytes]], compress: bool = True) -> bytes:
+    buf = io.BytesIO()
+    method = zipfile.ZIP_DEFLATED if compress else zipfile.ZIP_STORED
+    with zipfile.ZipFile(buf, "w", method) as zf:
+        for name, data in entries:
+            zi = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            zi.compress_type = method
+            zf.writestr(zi, data)
+    return buf.getvalue()
+
+
+def write_files() -> None:
+    FILES.mkdir(parents=True, exist_ok=True)
+    out = {
+        "zip_normal.zip": make_zip([("a.txt", b"hello"), ("dir/b.txt", b"world")]),
+        "zip_empty.zip": make_zip([]),
+        "zip_bomb.zip": make_zip([("zeros.bin", b"\x00" * 2_000_000)]),
+        "zip_bomb_huge.zip": make_zip([("zeros.bin", b"\x00" * 120_000_000)]),
+        "zip_slip_dotdot.zip": make_zip([("../evil.txt", b"x")]),
+        "zip_slip_nested.zip": make_zip([("a/../../evil.txt", b"x")]),
+        "zip_slip_absolute.zip": make_zip([("/etc/cron.d/evil", b"x")]),
+        "zip_slip_drive.zip": make_zip([("C:/evil.txt", b"x")]),
+        "zip_slip_backslash.zip": make_zip([("a\\..\\evil.txt", b"x")]),
+        "zip_dotdot_in_name_ok.zip": make_zip([("notes..final.txt", b"x"), ("d/a..b.txt", b"x")]),
+        "zip_dangerous_exe.zip": make_zip([("setup.exe", b"MZ"), ("ok.txt", b"x")]),
+        "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
+        "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
+        "docx_normal.docx": make_zip(
+            [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
+        ),
+    }
+    corrupt = make_zip([("a.txt", b"hello")])
+    out["docx_corrupt.docx"] = corrupt[:-10]
+    for name, data in out.items():
+        (FILES / name).write_bytes(data)
+
+
+# ---- cases ------------------------------------------------------------------------
+Case = dict[str, Any]
+SUITES: dict[str, list[Case]] = {}
+
+
+def case(
+    suite: str,
+    cid: str,
+    desc: str,
+    filename: str,
+    data: list[dict[str, Any]],
+    policy: dict[str, Any] | None = None,
+    ct: str | None = None,
+    declared_size: int | None = None,
+) -> None:
+    inp: dict[str, Any] = {"filename": filename, "content_type": ct, "data": data}
+    if declared_size is not None:
+        inp["declared_size"] = declared_size
+    SUITES.setdefault(suite, []).append(
+        {
+            "id": f"{suite}/{cid}",
+            "description": desc,
+            "policy": policy or {"version": "1"},
+            "input": inp,
+        }
+    )
+
+
+def build_cases() -> None:
+    # ---------------- extensions ----------------
+    P = pol(allowed=[".pdf", ".png", ".txt", ".gz"], magic=False, content=False, filename=False)
+    s = "extensions"
+    case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
+    case(s, "uppercase", "extension compare is case-insensitive", "A.PDF", PDF, P)
+    case(s, "not_allowed", "extension outside the allowlist fails CRITICAL", "a.exe", [t("MZ")], P)
+    case(s, "php", "server-side script extension", "shell.php", [t("<?php ?>")], P)
+    case(s, "no_extension", "no extension is not in the allowlist", "README", [t("x")], P)
+    case(s, "hidden_file", ".bashrc has no extension", ".bashrc", [t("x")], P)
+    case(s, "hidden_with_ext", ".hidden.txt has extension .txt", ".hidden.txt", [t("x")], P)
+    case(s, "trailing_dot", "trailing dot gives extension '.'", "a.pdf.", PDF, P)
+    case(s, "double_dangerous_first", "dangerous extension before the last", "a.php.png", PNG, P)
+    case(
+        s, "double_dangerous_last", "dangerous extension last, not allowlisted", "a.png.php", PNG, P
+    )
+    case(s, "double_harmless", "multiple harmless extensions", "a.tar.gz", [h("1f8b")], P)
+    case(s, "double_upper", "dangerous double extension is case-insensitive", "a.PHP.png", PNG, P)
+    case(
+        s,
+        "double_disabled",
+        "double-extension check can be disabled",
+        "a.php.png",
+        PNG,
+        pol(allowed=[".png"], magic=False, content=False, filename=False, double=False),
+    )
+    case(s, "null_raw", "raw NUL byte in filename", "a.php\u0000.png", PNG, P)
+    case(s, "null_percent", "literal %00 in filename", "a.php%00.png", PNG, P)
+    case(
+        s,
+        "null_disabled",
+        "null-byte check can be disabled",
+        "a.php%00.png",
+        PNG,
+        pol(allowed=[".png"], magic=False, content=False, filename=False, null=False),
+    )
+    case(
+        s,
+        "path_in_name_uses_basename",
+        "extension is taken from the base name",
+        "dir/a.pdf",
+        PDF,
+        P,
+    )
+    case(s, "backslash_basename", "backslash is a separator", "dir\\a.pdf", PDF, P)
+    case(
+        s,
+        "blocklist_dangerous",
+        "blocklist mode includes the built-in dangerous list",
+        "a.php",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "blocklist_custom",
+        "custom blocked extension",
+        "a.bak",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "blocklist_upper",
+        "blocklist is case-insensitive",
+        "a.PHP",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "blocklist_ok",
+        "extension not blocked",
+        "a.txt",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "blocklist_trailing_dot",
+        "'.' is not on the blocklist (filename_format catches it)",
+        "a.php.",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False),
+    )
+    case(s, "kelvin_sign", "non-ASCII lookalike is not folded to ASCII", "a.pdf\u212a", PDF, P)
+    case(
+        s,
+        "extension_dot_added",
+        "policy extensions given without a dot are normalised",
+        "a.pdf",
+        PDF,
+        {
+            "version": "1",
+            "rules": {
+                "extensions": {"allowed": ["pdf"]},
+                "magic_bytes": {"enabled": False},
+                "content": {"check": False},
+                "filename": {"sanitize": False},
+            },
+        },
+    )
+
+    # ---------------- filename ----------------
+    F = pol(magic=False, content=False)
+    s = "filename"
+    case(s, "clean", "ordinary name", "report-2024_final.pdf", PDF, F)
+    case(s, "with_space", "space is allowed", "my report.pdf", PDF, F)
+    case(s, "traversal_unix", "../ prefix", "../a.pdf", PDF, F)
+    case(s, "traversal_windows", "..\\ prefix", "..\\a.pdf", PDF, F)
+    case(s, "traversal_deep", "nested traversal", "a/../../b.pdf", PDF, F)
+    case(s, "traversal_encoded", "percent-encoded traversal", "%2e%2e/a.pdf", PDF, F)
+    case(
+        s,
+        "traversal_encoded_upper",
+        "percent-encoded traversal, uppercase hex",
+        "%2E%2E%2Fa.pdf",
+        PDF,
+        F,
+    )
+    case(s, "traversal_dotdot_name", "consecutive dots in a plain name", "a..b.pdf", PDF, F)
+    case(s, "separator_only", "directory component without ..", "uploads/a.pdf", PDF, F)
+    case(s, "absolute_unix", "absolute path", "/etc/passwd", [t("x")], F)
+    case(s, "absolute_windows", "absolute windows path", "C:\\Windows\\a.pdf", PDF, F)
+    case(s, "dangerous_lt", "angle bracket", "a<b>.pdf", PDF, F)
+    case(s, "dangerous_pipe", "pipe", "a|b.pdf", PDF, F)
+    case(s, "dangerous_colon", "colon", "a:b.pdf", PDF, F)
+    case(s, "dangerous_quote", "double quote", 'a"b.pdf', PDF, F)
+    case(s, "dangerous_star_q", "wildcards", "a*b?.pdf", PDF, F)
+    case(s, "dangerous_nul", "NUL byte", "a\u0000b.pdf", PDF, F)
+    case(s, "newline", "trailing newline is a control character", "a.pdf\n", PDF, F)
+    case(s, "newline_inside", "embedded newline", "a\nb.pdf", PDF, F)
+    case(s, "tab", "tab is a control character", "a\tb.pdf", PDF, F)
+    case(s, "carriage_return", "CRLF (header/log injection)", "a.pdf\r\nX: y", PDF, F)
+    case(s, "escape_char", "ESC (terminal escape)", "a\u001b[2J.pdf", PDF, F)
+    case(s, "del_char", "DEL (0x7f)", "a\u007f.pdf", PDF, F)
+    case(
+        s,
+        "c1_control_not_flagged_as_control",
+        "U+0085 is outside the C0/DEL ranges (still not in the safe set)",
+        "a\u0085.pdf",
+        PDF,
+        F,
+    )
+    case(
+        s,
+        "unicode_name",
+        "non-ASCII letters are outside the default safe set",
+        "résumé.pdf",
+        PDF,
+        F,
+    )
+    case(s, "emoji", "emoji", "\U0001f600.pdf", PDF, F)
+    case(s, "length_ok_255", "255 bytes is within the default limit", "a" * 251 + ".pdf", PDF, F)
+    case(s, "length_256", "256 bytes exceeds the default limit", "a" * 252 + ".pdf", PDF, F)
+    case(s, "length_bytes_not_chars", "limit counts UTF-8 bytes (128 x 2 = 256)", "é" * 128, PDF, F)
+    case(s, "length_chars_under", "100 two-byte chars = 200 bytes", "é" * 100, PDF, F)
+    case(
+        s,
+        "length_custom",
+        "custom max_length counts bytes",
+        "abcdefghijk.pdf",
+        PDF,
+        pol(magic=False, content=False, max_length=10),
+    )
+    case(s, "leading_dot", "hidden file", ".hidden.pdf", PDF, F)
+    case(s, "leading_hyphen", "leading hyphen", "-rf.pdf", PDF, F)
+    case(s, "leading_space", "leading space", " a.pdf", PDF, F)
+    case(s, "trailing_space_stem", "trailing space before extension", "a .pdf", PDF, F)
+    case(s, "trailing_space_name", "trailing space after extension", "a.pdf ", PDF, F)
+    case(s, "trailing_dot", "trailing dot", "a.pdf.", PDF, F)
+    case(s, "reserved_con", "reserved device name", "CON", [t("x")], F)
+    case(
+        s, "reserved_lower_ext", "reserved name, lowercase, with extension", "con.txt", [t("x")], F
+    )
+    case(
+        s,
+        "reserved_multi_ext",
+        "reserved name decided before the first dot",
+        "CON.tar.gz",
+        [t("x")],
+        F,
+    )
+    case(
+        s,
+        "reserved_com1_space",
+        "trailing spaces are ignored for reserved names",
+        "COM1 .txt",
+        [t("x")],
+        F,
+    )
+    case(s, "reserved_not", "console is not reserved", "console.txt", [t("x")], F)
+    case(s, "reserved_lpt9", "LPT9", "LPT9.pdf", PDF, F)
+    case(s, "empty_name", "empty filename", "", [t("x")], F)
+    case(
+        s,
+        "custom_chars_ok",
+        "custom allowed_chars",
+        "abc.pdf",
+        PDF,
+        pol(magic=False, content=False, allowed_chars="abcdefghijklmnopqrstuvwxyz."),
+    )
+    case(
+        s,
+        "custom_chars_bad",
+        "custom allowed_chars rejects other characters",
+        "ab1.pdf",
+        PDF,
+        pol(magic=False, content=False, allowed_chars="abcdefghijklmnopqrstuvwxyz."),
+    )
+    case(
+        s,
+        "custom_chars_hyphen",
+        "allowed_chars is a literal set (hyphen is not a range)",
+        "a-c.pdf",
+        PDF,
+        pol(magic=False, content=False, allowed_chars="a-c.pdf"),
+    )
+    case(
+        s,
+        "sanitize_off",
+        "filename checks can be switched off",
+        "../a b*.pdf",
+        PDF,
+        pol(magic=False, content=False, filename=False),
+    )
+
+    # ---------------- file_size ----------------
+    s = "file_size"
+    SZ = pol(size="1KB", magic=False, content=False, filename=False)
+    case(s, "under", "under the limit", "a.bin", [rep("41", 100)], SZ)
+    case(s, "exact", "exactly at the limit passes", "a.bin", [rep("41", 1024)], SZ)
+    case(s, "over_by_one", "one byte over fails HIGH", "a.bin", [rep("41", 1025)], SZ)
+    case(s, "empty", "empty file fails HIGH", "a.bin", [], SZ)
+    case(
+        s,
+        "decimal_units",
+        "1.5KB = 1536 bytes (ok)",
+        "a.bin",
+        [rep("41", 1536)],
+        pol(size="1.5KB", magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "decimal_units_over",
+        "1.5KB = 1536 bytes (over)",
+        "a.bin",
+        [rep("41", 1537)],
+        pol(size="1.5KB", magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "lowercase_unit",
+        "units are case-insensitive",
+        "a.bin",
+        [rep("41", 2048)],
+        pol(size="2kb", magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "plain_integer",
+        "bare integer is bytes",
+        "a.bin",
+        [rep("41", 11)],
+        pol(size=10, magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "string_integer",
+        "bare integer string is bytes",
+        "a.bin",
+        [rep("41", 10)],
+        pol(size="10", magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "megabytes",
+        "1MB limit with a 1MB file",
+        "a.bin",
+        [rep("41", 1024 * 1024)],
+        pol(size="1MB", magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "declared_larger",
+        "input larger than what was loaded fails the size check",
+        "a.bin",
+        [rep("41", 10)],
+        SZ,
+        declared_size=5000,
+    )
+
+    # ---------------- magic_bytes ----------------
+    M = pol(magic=True, content=False, filename=False)
+    s = "magic_bytes"
+    case(s, "png_ok", "PNG signature", "a.png", PNG, M)
+    case(
+        s, "png_spoofed_php", "PHP code named .png", "a.png", [t("<?php system($_GET['c']); ?>")], M
+    )
+    case(s, "png_is_jpeg", "JPEG named .png (reports actual type)", "a.png", JPG, M)
+    case(s, "jpg_ok", "JPEG signature (.jpg)", "a.jpg", JPG, M)
+    case(s, "jpeg_ok", "JPEG signature (.jpeg)", "a.jpeg", JPG, M)
+    case(s, "gif87", "GIF87a", "a.gif", [t("GIF87a"), rep("00", 8)], M)
+    case(s, "gif89", "GIF89a", "a.gif", GIF, M)
+    case(s, "pdf_ok", "PDF signature", "a.pdf", PDF, M)
+    case(s, "pdf_wrong", "text named .pdf", "a.pdf", [t("hello")], M)
+    case(s, "zip_ok", "ZIP local header", "a.zip", [t("PK\u0003\u0004"), rep("00", 20)], M)
+    case(s, "docx_ok", "docx is a ZIP", "a.docx", [t("PK\u0003\u0004"), rep("00", 20)], M)
+    case(s, "gz_ok", "gzip", "a.gz", [h("1f8b08"), rep("00", 8)], M)
+    case(
+        s,
+        "tar_ok",
+        "tar signature at offset 257",
+        "a.tar",
+        [rep("00", 257), t("ustar"), rep("00", 20)],
+        M,
+    )
+    case(s, "tar_wrong", "tar without signature", "a.tar", [rep("00", 300)], M)
+    case(
+        s,
+        "webp_ok",
+        "RIFF....WEBP",
+        "a.webp",
+        [t("RIFF"), h("10000000"), t("WEBP"), rep("00", 8)],
+        M,
+    )
+    case(
+        s,
+        "webp_is_wave",
+        "RIFF container with the wrong form type",
+        "a.webp",
+        [t("RIFF"), h("10000000"), t("WAVE"), rep("00", 8)],
+        M,
+    )
+    case(
+        s, "wav_ok", "RIFF....WAVE", "a.wav", [t("RIFF"), h("10000000"), t("WAVE"), rep("00", 8)], M
+    )
+    case(
+        s,
+        "wav_is_avi",
+        "AVI named .wav",
+        "a.wav",
+        [t("RIFF"), h("10000000"), t("AVI "), rep("00", 8)],
+        M,
+    )
+    case(
+        s,
+        "avi_ok",
+        "RIFF....AVI<space>",
+        "a.avi",
+        [t("RIFF"), h("10000000"), t("AVI "), rep("00", 8)],
+        M,
+    )
+    case(s, "riff_short", "RIFF header too short for a form type", "a.webp", [t("RIFF")], M)
+    case(s, "mp4_ok", "ftyp at offset 4", "a.mp4", [h("00000018"), t("ftypmp42"), rep("00", 8)], M)
+    case(s, "mp3_id3", "MP3 with ID3", "a.mp3", [t("ID3"), rep("00", 16)], M)
+    case(s, "mp3_frame", "MP3 frame sync", "a.mp3", [h("fffb"), rep("00", 16)], M)
+    case(
+        s,
+        "svg_tag",
+        "SVG starting with <svg",
+        "a.svg",
+        [t("<svg xmlns='http://www.w3.org/2000/svg'/>")],
+        M,
+    )
+    case(s, "svg_xml", "SVG starting with <?xml", "a.svg", [t("<?xml version='1.0'?><svg/>")], M)
+    case(s, "svg_wrong", "SVG without a signature", "a.svg", [t("  <svg/>")], M)
+    case(s, "ico_ok", "ICO", "a.ico", [h("00000100"), rep("00", 8)], M)
+    case(s, "empty", "empty file has no signature", "a.png", [], M)
+    case(s, "unknown_ext", "unknown extension passes with a LOW note", "a.xyz", [t("anything")], M)
+    case(s, "no_ext", "no extension passes with a LOW note", "README", [t("anything")], M)
+    case(s, "upper_ext", "extension lookup is case-insensitive", "A.PNG", PNG, M)
+    case(
+        s,
+        "disabled",
+        "magic-byte check can be disabled",
+        "a.png",
+        [t("<?php ?>")],
+        pol(magic=False, content=False, filename=False),
+    )
+
+    # ---------------- content_type ----------------
+    CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
+    s = "content_type"
+    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
+    )
+    case(s, "not_allowed", "outside the allowlist fails HIGH", "a.pdf", PDF, CT, ct="text/html")
+    case(
+        s,
+        "params_stripped",
+        "parameters are ignored",
+        "a.pdf",
+        PDF,
+        CT,
+        ct="application/pdf; charset=binary",
+    )
+    case(s, "case_insensitive", "type is case-insensitive", "a.pdf", PDF, CT, ct="Application/PDF")
+    case(
+        s,
+        "whitespace_trimmed",
+        "spaces and tabs around the type are trimmed",
+        "a.pdf",
+        PDF,
+        CT,
+        ct=" \tapplication/pdf\t ",
+    )
+    case(
+        s,
+        "ext_mismatch",
+        "allowed type but wrong for the extension (MEDIUM)",
+        "a.png",
+        PNG,
+        CT,
+        ct="application/pdf",
+    )
+    case(
+        s,
+        "unknown_ext_no_xref",
+        "extension without a MIME mapping gets no cross-check",
+        "a.xyz",
+        [t("x")],
+        CT,
+        ct="image/png",
+    )
+    case(
+        s,
+        "no_allowlist_match",
+        "no allowlist configured: only the cross-check runs",
+        "a.pdf",
+        PDF,
+        pol(magic=False, content=False, filename=False),
+        ct="application/pdf",
+    )
+    case(
+        s,
+        "no_allowlist_mismatch",
+        "no allowlist configured: mismatch is MEDIUM",
+        "a.pdf",
+        PDF,
+        pol(magic=False, content=False, filename=False),
+        ct="image/png",
+    )
+    case(
+        s,
+        "docx_type",
+        "docx MIME type",
+        "a.docx",
+        [t("PK\u0003\u0004")],
+        pol(magic=False, content=False, filename=False),
+        ct="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    case(
+        s,
+        "bmp_alt_type",
+        "bmp has two accepted types",
+        "a.bmp",
+        [t("BM")],
+        pol(magic=False, content=False, filename=False),
+        ct="image/x-ms-bmp",
+    )
+
+    # ---------------- content: archives ----------------
+    C = pol(magic=False, filename=False)
+    s = "content_archive"
+    case(s, "normal", "ordinary zip", "a.zip", [fl("zip_normal.zip")], C)
+    case(s, "docx_normal", "ordinary docx", "a.docx", [fl("docx_normal.docx")], C)
+    case(s, "empty_zip", "zip with no entries", "a.zip", [fl("zip_empty.zip")], C)
+    case(s, "bomb", "high compression ratio", "bomb.zip", [fl("zip_bomb.zip")], C)
+    case(
+        s,
+        "bomb_huge",
+        "ratio and declared size over the limits",
+        "bomb.zip",
+        [fl("zip_bomb_huge.zip")],
+        C,
+    )
+    case(s, "slip_dotdot", "../ entry", "a.zip", [fl("zip_slip_dotdot.zip")], C)
+    case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
+    case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
+    case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
+    case(
+        s, "slip_backslash", "backslash traversal entry", "a.zip", [fl("zip_slip_backslash.zip")], C
+    )
+    case(
+        s,
+        "dotdot_in_name_ok",
+        "'..' inside a name is not traversal",
+        "a.zip",
+        [fl("zip_dotdot_in_name_ok.zip")],
+        C,
+    )
+    case(s, "dangerous_exe", "dangerous entry extension", "a.zip", [fl("zip_dangerous_exe.zip")], C)
+    case(
+        s,
+        "dangerous_upper",
+        "dangerous extension, uppercase",
+        "a.zip",
+        [fl("zip_dangerous_upper.zip")],
+        C,
+    )
+    case(
+        s,
+        "dangerous_nested",
+        "dangerous entry in a subdirectory",
+        "a.zip",
+        [fl("zip_dangerous_nested.zip")],
+        C,
+    )
+    case(
+        s,
+        "not_a_zip",
+        ".zip that is not a zip fails closed",
+        "a.zip",
+        [t("this is not a zip file")],
+        C,
+    )
+    case(s, "corrupt_docx", "truncated docx fails closed", "a.docx", [fl("docx_corrupt.docx")], C)
+    case(s, "jar_ext", ".jar is treated as an archive", "a.jar", [fl("zip_normal.zip")], C)
+    case(
+        s,
+        "upper_ext",
+        "archive extension match is case-insensitive",
+        "A.ZIP",
+        [fl("zip_slip_dotdot.zip")],
+        C,
+    )
+    case(
+        s,
+        "truncated_input",
+        "partially loaded file is not vouched for",
+        "big.zip",
+        [t("PK\u0003\u0004")],
+        C,
+        declared_size=50_000_000,
+    )
+    case(
+        s,
+        "disabled",
+        "content checks can be switched off",
+        "a.zip",
+        [fl("zip_slip_dotdot.zip")],
+        pol(magic=False, filename=False, content=False),
+    )
+
+    # ---------------- content: images / polyglots ----------------
+    s = "content_image"
+    case(s, "clean_png", "clean image", "a.png", PNG, C)
+    case(
+        s,
+        "php_in_png",
+        "PHP appended to a PNG",
+        "a.png",
+        PNG + [t("<?php system($_GET['c']); ?>")],
+        C,
+    )
+    case(s, "script_in_png", "script tag", "a.png", PNG + [t("<script>alert(1)</script>")], C)
+    case(
+        s,
+        "script_upper",
+        "pattern match is ASCII case-insensitive",
+        "a.png",
+        PNG + [t("<SCRIPT>")],
+        C,
+    )
+    case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
+    case(s, "asp", "ASP/JSP marker", "a.png", PNG + [t("<% eval %>")], C)
+    case(s, "html_in_gif", "html tag", "a.gif", GIF + [t("<html><body>")], C)
+    case(
+        s,
+        "several_patterns",
+        "each matching pattern yields a finding, in list order",
+        "a.png",
+        PNG + [t("<script>"), t("<?php"), t("<html>")],
+        C,
+    )
+    case(s, "bmp_clean", "bmp is an image extension", "a.bmp", [t("BM"), rep("00", 20)], C)
+    case(s, "tiff_php", "tiff is an image extension", "a.tiff", [t("II*\u0000"), t("<?php")], C)
+    case(
+        s,
+        "gifar",
+        "GIF that is also a ZIP/JAR",
+        "a.gif",
+        [t("GIF89a"), rep("00", 10), t("PK\u0003\u0004"), rep("00", 10)],
+        C,
+    )
+    case(
+        s,
+        "gifar_outside_window",
+        "PK marker beyond the first 512 bytes is not flagged",
+        "a.gif",
+        [t("GIF89a"), rep("00", 600), t("PK\u0003\u0004")],
+        C,
+    )
+    case(
+        s,
+        "polyglot_non_gif",
+        "PK in a non-GIF is not a GIFAR",
+        "a.bin",
+        [t("XYZ"), t("PK\u0003\u0004")],
+        C,
+    )
+
+    # ---------------- content: svg / html ----------------
+    s = "content_svg"
+    SV = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
+    case(s, "clean", "plain svg", "a.svg", [t(SV.format('<circle r="5"/>'))], C)
+    case(s, "script", "script element", "a.svg", [t(SV.format("<script>alert(1)</script>"))], C)
+    case(
+        s,
+        "script_upper",
+        "script, uppercase",
+        "a.svg",
+        [t(SV.format("<SCRIPT>alert(1)</SCRIPT>"))],
+        C,
+    )
+    case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], C)
+    case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], C)
+    case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], C)
+    case(
+        s, "onmouseover", "onmouseover handler", "a.svg", [t('<svg><a onmouseover="x"/></svg>')], C
+    )
+    case(
+        s,
+        "js_uri",
+        "javascript: link",
+        "a.svg",
+        [t('<svg><a href="javascript:alert(1)"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "data_html",
+        "data:text/html URI",
+        "a.svg",
+        [t('<svg><a href="data:text/html;base64,AA"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "xlink_fragment_ok",
+        "xlink:href to a fragment is harmless",
+        "a.svg",
+        [
+            t(
+                '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><defs><circle id="c"/></defs><use xlink:href="#c"/></svg>'
+            )
+        ],
+        C,
+    )
+    case(
+        s,
+        "href_fragment_ok",
+        "href to a fragment is harmless",
+        "a.svg",
+        [t('<svg><use href="#c"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "href_external",
+        "href to an external resource",
+        "a.svg",
+        [t('<svg><image href="http://evil.example/x.png"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "xlink_external",
+        "xlink:href to an external resource",
+        "a.svg",
+        [t('<svg><image xlink:href="https://evil.example/x.png"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "href_whitespace",
+        "whitespace around '=' does not hide the href",
+        "a.svg",
+        [t('<svg><use href\t=\n"http://e.example/x.svg#a"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "href_single_quote",
+        "single-quoted href",
+        "a.svg",
+        [t("<svg><image href='http://e.example/x.png'/></svg>")],
+        C,
+    )
+    case(
+        s,
+        "href_empty",
+        "empty href is not a fragment",
+        "a.svg",
+        [t('<svg><use href=""/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "href_space_then_fragment",
+        "leading space before # is trimmed",
+        "a.svg",
+        [t('<svg><use href=" #c"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "utf16_le_bom",
+        "UTF-16LE with BOM cannot be scanned",
+        "a.svg",
+        [h("fffe"), h("3c0073007600670020006f006e006c006f00610064003d0022002200"), h("3e00")],
+        C,
+    )
+    case(
+        s,
+        "utf16_be_bom",
+        "UTF-16BE with BOM cannot be scanned",
+        "a.svg",
+        [h("feff"), h("003c0073007600670029")],
+        C,
+    )
+    case(
+        s,
+        "nul_byte",
+        "embedded NUL bytes suggest UTF-16 without BOM",
+        "a.svg",
+        [t("<svg>"), h("00"), t("</svg>")],
+        C,
+    )
+    case(
+        s, "utf8_bom_ok", "UTF-8 BOM is fine", "a.svg", [h("efbbbf"), t(SV.format("<circle/>"))], C
+    )
+    case(
+        s,
+        "multi_threat",
+        "several threats, one finding each in list order",
+        "a.svg",
+        [t('<svg onload="x"><script></script><a href="javascript:x"/></svg>')],
+        C,
+    )
+    s = "content_html"
+    case(
+        s, "html", "html upload is always flagged", "a.html", [t("<html><body>hi</body></html>")], C
+    )
+    case(s, "htm", ".htm", "a.htm", [t("hi")], C)
+    case(s, "xhtml", ".xhtml", "a.xhtml", [t("hi")], C)
+    case(s, "upper", "extension match is case-insensitive", "A.HTML", [t("hi")], C)
+
+    # ---------------- pipeline / integration ----------------
+    s = "pipeline"
+    FULL = pol(
+        allowed=[".pdf", ".png", ".jpg"],
+        size="1MB",
+        ct=["application/pdf", "image/png", "image/jpeg"],
+    )
+    case(s, "good_pdf", "everything passes", "resume.pdf", PDF, FULL, ct="application/pdf")
+    case(s, "good_png", "everything passes (png)", "pic.png", PNG, FULL, ct="image/png")
+    case(
+        s,
+        "php_as_png",
+        "PHP renamed to .png: magic bytes and image content both fail",
+        "pic.png",
+        [t("<?php system($_GET['c']); ?>")],
+        FULL,
+        ct="image/png",
+    )
+    case(
+        s,
+        "polyglot_png_php",
+        "valid PNG header with PHP inside",
+        "pic.png",
+        PNG + [t("<?php echo 1; ?>")],
+        FULL,
+        ct="image/png",
+    )
+    case(
+        s,
+        "double_ext_shell",
+        "classic double extension",
+        "shell.php.png",
+        PNG,
+        FULL,
+        ct="image/png",
+    )
+    case(
+        s,
+        "traversal_everything",
+        "traversal name with a disallowed extension",
+        "../../etc/passwd",
+        [t("x")],
+        FULL,
+        ct="text/plain",
+    )
+    case(s, "empty_pdf", "empty file named .pdf", "a.pdf", [], FULL, ct="application/pdf")
+    case(
+        s,
+        "all_defaults",
+        "no policy rules at all: filename, magic bytes and content are on",
+        "a.png",
+        PNG,
+        {"version": "1"},
+    )
+    case(
+        s,
+        "finding_order",
+        "findings follow validator order: extension, content-type, size, filename, magic, content",
+        "bad name.php",
+        [t("<?php ?>")],
+        FULL,
+        ct="text/html",
+    )
+
+
+# ---- generation -------------------------------------------------------------------
+def materialise(parts: list[dict[str, Any]]) -> bytes:
+    out = b""
+    for p in parts:
+        if "text" in p:
+            out += p["text"].encode("utf-8")
+        elif "hex" in p:
+            out += bytes.fromhex(p["hex"])
+        elif "repeat" in p:
+            out += bytes.fromhex(p["repeat"]["hex"]) * p["repeat"]["count"]
+        elif "file" in p:
+            out += (OUT / p["file"]).read_bytes()
+        else:
+            raise ValueError(p)
+    return out
+
+
+def expected(c: Case) -> dict[str, Any]:
+    inp = c["input"]
+    data = materialise(inp["data"])
+    upload = UploadInput(
+        inp["filename"], data, inp["content_type"], inp.get("declared_size", len(data))
+    )
+    result = UploadSentinel.from_policy(Policy._from_dict(c["policy"])).validate_upload(upload)
+    return {
+        "passed": result.passed,
+        "findings": [
+            {"check": f.check, "passed": f.passed, "severity": f.severity.value}
+            for f in result.findings
+        ],
+    }
+
+
+def main() -> None:
+    write_files()
+    build_cases()
+    show = "--table" in sys.argv
+    total = 0
+    for suite, cases in SUITES.items():
+        for c in cases:
+            c["expect"] = expected(c)
+            total += 1
+            if show:
+                bad = [
+                    f"{f['check']}:{f['severity']}"
+                    for f in c["expect"]["findings"]
+                    if not f["passed"]
+                ]
+                print(
+                    f"{c['id']:46s} {'PASS' if c['expect']['passed'] else 'FAIL'}  {', '.join(bad)}"
+                )
+        doc = {"suite": suite, "cases": cases}
+        (OUT / f"{suite}.json").write_text(
+            json.dumps(doc, indent=1, ensure_ascii=False) + "\n", "utf-8"
+        )
+    ids = [c["id"] for cs in SUITES.values() for c in cs]
+    assert len(ids) == len(set(ids)), "duplicate case ids"
+    print(f"wrote {total} cases in {len(SUITES)} suites", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

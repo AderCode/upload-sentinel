@@ -1,0 +1,477 @@
+{
+ "suite": "file_size",
+ "cases": [
+  {
+   "id": "file_size/under",
+   "description": "under the limit",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 100
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/exact",
+   "description": "exactly at the limit passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 1024
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/over_by_one",
+   "description": "one byte over fails HIGH",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 1025
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/empty",
+   "description": "empty file fails HIGH",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": []
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "file_size_empty",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/decimal_units",
+   "description": "1.5KB = 1536 bytes (ok)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1.5KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 1536
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/decimal_units_over",
+   "description": "1.5KB = 1536 bytes (over)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1.5KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 1537
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/lowercase_unit",
+   "description": "units are case-insensitive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "2kb"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 2048
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/plain_integer",
+   "description": "bare integer is bytes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": 10
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 11
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/string_integer",
+   "description": "bare integer string is bytes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "10"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 10
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/megabytes",
+   "description": "1MB limit with a 1MB file",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1MB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 1048576
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "file_size/declared_larger",
+   "description": "input larger than what was loaded fails the size check",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "1KB"
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 10
+      }
+     }
+    ],
+    "declared_size": 5000
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "file_size",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  }
+ ]
+}

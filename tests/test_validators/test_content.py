@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import zipfile
 
+from upload_sentinel.models import UploadInput
 from upload_sentinel.validators.content import ContentValidator
 
 
@@ -16,7 +17,7 @@ class TestArchiveChecks:
             zf.writestr("big.txt", "A" * (10 * 1024 * 1024))
 
         validator = ContentValidator(max_decompress_ratio=5)
-        findings = validator.validate(zip_path)
+        findings = validator.validate(UploadInput.from_path(zip_path))
         bomb_finding = next(
             (f for f in findings if f.check == "archive_bomb"),
             None,
@@ -32,7 +33,7 @@ class TestArchiveChecks:
             zf.writestr("data.csv", "a,b,c\n1,2,3\n")
 
         validator = ContentValidator()
-        findings = validator.validate(zip_path)
+        findings = validator.validate(UploadInput.from_path(zip_path))
         bomb_finding = next(
             (f for f in findings if f.check == "archive_bomb"),
             None,
@@ -48,7 +49,7 @@ class TestArchiveChecks:
             zf.writestr("backdoor.php", "<?php system($_GET['cmd']); ?>")
 
         validator = ContentValidator()
-        findings = validator.validate(zip_path)
+        findings = validator.validate(UploadInput.from_path(zip_path))
         dangerous = next(
             (f for f in findings if f.check == "archive_dangerous_contents"),
             None,
@@ -63,7 +64,7 @@ class TestArchiveChecks:
             zf.writestr("../../etc/passwd", "root:x:0:0:root:/root:/bin/bash")
 
         validator = ContentValidator()
-        findings = validator.validate(zip_path)
+        findings = validator.validate(UploadInput.from_path(zip_path))
         traversal = next(
             (f for f in findings if f.check == "archive_path_traversal"),
             None,
@@ -82,7 +83,7 @@ class TestSVGChecks:
 </svg>"""
         f = tmp_file("evil.svg", svg_content)
         validator = ContentValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         script_finding = next(
             (f for f in findings if f.check == "svg_script" and not f.passed),
             None,
@@ -96,7 +97,7 @@ class TestSVGChecks:
 </svg>"""
         f = tmp_file("onload.svg", svg_content)
         validator = ContentValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         has_failed = any(f.check == "svg_script" and not f.passed for f in findings)
         assert has_failed
 
@@ -107,7 +108,7 @@ class TestSVGChecks:
 </svg>"""
         f = tmp_file("clean.svg", svg_content)
         validator = ContentValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         all_passed = all(f.passed for f in findings if f.check == "svg_script")
         assert all_passed
 
@@ -119,7 +120,7 @@ class TestImageChecks:
         data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100 + b"<?php system('id'); ?>"
         f = tmp_file("polyglot.png", data)
         validator = ContentValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         embedded = next(
             (f for f in findings if f.check == "image_embedded_content"),
             None,
@@ -132,7 +133,7 @@ class TestHTMLChecks:
     def test_html_upload_flagged(self, tmp_file):
         f = tmp_file("page.html", b"<html><body>Hello</body></html>")
         validator = ContentValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         html_finding = next(
             (f for f in findings if f.check == "html_upload"),
             None,
@@ -148,7 +149,7 @@ class TestFalsePositives:
         with zipfile.ZipFile(zip_path, "w") as zf:
             zf.writestr("notes..final.txt", "hello")
             zf.writestr("dir/a..b.txt", "hello")
-        findings = ContentValidator().validate(zip_path)
+        findings = ContentValidator().validate(UploadInput.from_path(zip_path))
         assert not [f for f in findings if f.check == "archive_path_traversal"]
 
     def test_real_traversal_variants_flagged(self, tmp_path):
@@ -156,7 +157,7 @@ class TestFalsePositives:
             zip_path = tmp_path / "slip.zip"
             with zipfile.ZipFile(zip_path, "w") as zf:
                 zf.writestr(name, "x")
-            findings = ContentValidator().validate(zip_path)
+            findings = ContentValidator().validate(UploadInput.from_path(zip_path))
             assert any(f.check == "archive_path_traversal" and not f.passed for f in findings), name
 
     def test_svg_internal_xlink_fragment_ok(self, tmp_file):
@@ -164,7 +165,7 @@ class TestFalsePositives:
             b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
             b'<defs><circle id="c" r="5"/></defs><use xlink:href="#c"/></svg>'
         )
-        findings = ContentValidator().validate(tmp_file("ok.svg", svg))
+        findings = ContentValidator().validate(UploadInput.from_path(tmp_file("ok.svg", svg)))
         assert all(f.passed for f in findings)
 
     def test_svg_external_href_flagged(self, tmp_file):
@@ -172,7 +173,7 @@ class TestFalsePositives:
             b'<svg xmlns="http://www.w3.org/2000/svg"><image href="http://evil.example/x.png"/>'
             b"</svg>"
         )
-        findings = ContentValidator().validate(tmp_file("ext.svg", svg))
+        findings = ContentValidator().validate(UploadInput.from_path(tmp_file("ext.svg", svg)))
         assert any(f.check == "svg_script" and not f.passed for f in findings)
 
 
@@ -191,7 +192,7 @@ class TestImageRewrite:
         path = tmp_path / "pic.png"
         path.write_bytes(dirty)
 
-        findings = ContentValidator(rewrite_images=True).validate(path)
+        findings = ContentValidator(rewrite_images=True).validate(UploadInput.from_path(path))
 
         assert [p.name for p in tmp_path.iterdir()] == ["pic.png"]
         assert any(f.check == "image_rewrite" and f.passed for f in findings)
@@ -203,5 +204,5 @@ class TestImageRewrite:
         pytest.importorskip("PIL")
         path = tmp_path / "bad.png"
         path.write_bytes(b"\x89PNG\r\n\x1a\nnot really a png")
-        findings = ContentValidator(rewrite_images=True).validate(path)
+        findings = ContentValidator(rewrite_images=True).validate(UploadInput.from_path(path))
         assert any(f.check == "image_rewrite" and not f.passed for f in findings)

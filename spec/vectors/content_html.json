@@ -1,0 +1,141 @@
+{
+ "suite": "content_html",
+ "cases": [
+  {
+   "id": "content_html/html",
+   "description": "html upload is always flagged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.html",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<html><body>hi</body></html>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "html_upload",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_html/htm",
+   "description": ".htm",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.htm",
+    "content_type": null,
+    "data": [
+     {
+      "text": "hi"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "html_upload",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_html/xhtml",
+   "description": ".xhtml",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.xhtml",
+    "content_type": null,
+    "data": [
+     {
+      "text": "hi"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "html_upload",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_html/upper",
+   "description": "extension match is case-insensitive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "A.HTML",
+    "content_type": null,
+    "data": [
+     {
+      "text": "hi"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "html_upload",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  }
+ ]
+}
