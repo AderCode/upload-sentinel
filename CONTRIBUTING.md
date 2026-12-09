@@ -165,6 +165,7 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 1. In a pull request, move the `Unreleased` entries in `CHANGELOG.md` under the new version heading and date, and set `version` in `pyproject.toml`. Merge it.
 2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The workflow stops unless the tag equals `v` plus the version in `pyproject.toml` **and** the tagged commit is on `main`.
 3. The workflow rebuilds from the tag, runs the spec-data check and the tests, checks the distributions with `twine check`, and waits for your approval in the `pypi` environment before publishing. Check the build output before you approve.
+4. Once PyPI has accepted the files, the workflow creates the GitHub Release for the tag with the changelog notes, the built files and signed build provenance. If you turned on *release immutability* (Settings, General), the tag and those files are locked from then on. The release is only created after a successful publish, so a failed publish never leaves a locked release behind.
 
 ## Style
 
