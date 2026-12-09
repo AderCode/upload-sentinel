@@ -503,6 +503,88 @@ class TestFalsePositives:
             data = self._descriptor_zip(payload, usize, crc)
             assert self._failed(data) == ["archive_integrity"], label
 
+    def test_valid_streams_whose_output_ends_near_a_chunk_boundary_pass(self):
+        import zlib
+
+        for extra in [0, 1, 3, 5, 100, 257, 258, 259]:
+            for size in (65536 + extra, 2 * 65536 + extra):
+                content = b"\x00" * size
+                data = self._descriptor_zip(self._deflate(content), size, zlib.crc32(content))
+                # zeros compress absurdly well, so lift the bomb-ratio limit for this test
+                result = ContentValidator(max_decompress_ratio=10**9).validate(
+                    UploadInput("a.zip", data)
+                )
+                assert not [f.check for f in result if not f.passed], size
+
+    def test_input_is_fed_in_bounded_pieces(self, monkeypatch):
+        import os
+        import zlib
+
+        content = os.urandom(300_000)
+        c = zlib.compressobj(0, zlib.DEFLATED, -15)  # stored blocks: output ~ input size
+        payload = c.compress(content) + c.flush()
+        sizes = []
+        real = zlib.decompressobj
+
+        class Spy:
+            def __init__(self):
+                self._d = real(-15)
+
+            def __getattr__(self, name):
+                return getattr(self._d, name)
+
+            def decompress(self, data, max_length=0):
+                sizes.append(len(data))
+                return self._d.decompress(data, max_length)
+
+        monkeypatch.setattr(zlib, "decompressobj", lambda *a, **k: Spy())
+        data = self._descriptor_zip(payload, len(content), zlib.crc32(content))
+        assert not self._failed(data)
+        assert max(sizes) <= 64 * 1024  # never the whole 300 KB (it would be re-copied each time)
+
+    def test_descriptor_entries_are_not_inflated_when_the_ratio_already_fails_it(self, monkeypatch):
+        import zlib
+
+        content = b"\x00" * 2_000_000
+        data = self._descriptor_zip(self._deflate(content), len(content), zlib.crc32(content))
+        calls = []
+        real = zlib.decompressobj
+        monkeypatch.setattr(zlib, "decompressobj", lambda *a, **k: calls.append(1) or real(*a, **k))
+        failed = self._failed(data)
+        assert "archive_bomb" in failed and not calls
+
+    def test_local_values_that_differ_from_the_directory_are_not_accepted(self):
+        import zlib
+
+        content = b"hello world " * 50
+        good = bytearray(
+            self._descriptor_zip(self._deflate(content), len(content), zlib.crc32(content))
+        )
+        assert not self._failed(good)
+        for label, at in {"crc": 14, "csize": 18, "usize": 22}.items():
+            data = bytearray(good)
+            data[at : at + 4] = (12345).to_bytes(4, "little")  # local value not 0, not the real one
+            assert self._failed(data) == ["archive_integrity"], label
+
+    def test_a_local_crc_that_differs_from_the_directory_is_not_accepted(self):
+        data = bytearray(self._plain_zip([("a.txt", b"hello")]))
+        assert not self._failed(data)
+        data[14:18] = (12345).to_bytes(4, "little")  # local CRC: not the directory's
+        assert zipfile.ZipFile(io.BytesIO(bytes(data))).namelist() == ["a.txt"]
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_lot_of_data_after_the_end_of_the_stream_is_not_accepted(self):
+        import zlib
+
+        content = b"a" * 131_057
+        c = zlib.compressobj(0, zlib.DEFLATED, -15)  # stored blocks
+        stream = c.compress(content) + c.flush()
+        # the stream is exactly two 64 KiB input pieces long, so the junk that follows is never
+        # fed to the inflater; only the "everything was fed" rule can notice it
+        assert len(stream) == 2 * 64 * 1024
+        data = self._descriptor_zip(stream + b"\x00" * 200_000, len(content), zlib.crc32(content))
+        assert self._failed(data) == ["archive_integrity"]
+
     def test_a_stream_shorter_than_the_declared_size_is_not_accepted(self):
         import zlib
 

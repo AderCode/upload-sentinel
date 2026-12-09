@@ -99,15 +99,20 @@ def _local_header_matches(data: bytes, e: zipfile.ZipInfo) -> bool:
     if data[off : off + 4] != _LOCAL_SIGNATURE or off + _LOCAL_HEADER_SIZE > len(data):
         return False
     flags, method = struct.unpack("<HH", data[off + 6 : off + 10])
-    crc_unused, csize, usize, nlen, elen = struct.unpack("<IIIHH", data[off + 14 : off + 30])
+    crc, csize, usize, nlen, elen = struct.unpack("<IIIHH", data[off + 14 : off + 30])
     if (flags ^ e.flag_bits) & _FLAGS_THAT_MATTER or method != e.compress_type:
         return False
     name_end = off + _LOCAL_HEADER_SIZE + nlen
     encoding = "utf-8" if e.flag_bits & 0x800 else "cp437"
     if data[off + _LOCAL_HEADER_SIZE : name_end] != e.orig_filename.encode(encoding):
         return False
-    if e.flag_bits & 0x8:  # sizes follow the data, in a descriptor
-        return True
+    if e.flag_bits & 0x8:  # sizes follow the data, in a descriptor: the local ones are 0 or equal
+        return all(
+            local in (0, _ZIP64_MARKER, value)
+            for local, value in ((crc, e.CRC), (csize, e.compress_size), (usize, e.file_size))
+        )
+    if crc != e.CRC:
+        return False
     want = [("usize", usize, e.file_size), ("csize", csize, e.compress_size)]
     zip64_values = [v for _, local, v in want if local == _ZIP64_MARKER]
     for _, local, value in want:
@@ -163,7 +168,11 @@ _DESCRIPTOR_SIGNATURE = b"PK\x07\x08"
 
 
 def _descriptor_entries_are_sound(
-    data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo], max_total: int
+    data: bytes,
+    zf: zipfile.ZipFile,
+    entries: list[zipfile.ZipInfo],
+    max_total: int,
+    max_ratio: int,
 ) -> bool:
     """True if every entry that uses a data descriptor really ends where the directory says.
 
@@ -171,8 +180,9 @@ def _descriptor_entries_are_sound(
     carries no sizes), so the directory's compressed size is not enough: the deflate stream
     must end exactly there, inflate to exactly the declared size and CRC, and the descriptor
     must repeat the directory's CRC and sizes. Other methods, and encrypted entries, fail
-    closed. Output is capped at the declared size, and the check is skipped when the declared
-    sizes already exceed the archive limits (the size findings fail those archives anyway).
+    closed. Input is fed in small pieces and output is capped at the declared size. The check
+    is skipped when the declared sizes already break the archive limits (total size or
+    ratio): the size findings fail those archives anyway.
     """
     ordered = sorted(entries, key=lambda e: e.header_offset)
     members = [
@@ -180,7 +190,8 @@ def _descriptor_entries_are_sound(
         for i, e in enumerate(ordered)
         if e.flag_bits & 0x8
     ]
-    if sum(e.file_size for e, _ in members) > max_total:
+    declared = sum(e.file_size for e in entries)
+    if declared > max_total or declared > max_ratio * len(data):
         return True
     for e, following in members:
         if e.flag_bits & 0x1 or e.compress_type != zipfile.ZIP_DEFLATED:
@@ -189,25 +200,38 @@ def _descriptor_entries_are_sound(
         nlen, elen = struct.unpack("<HH", data[start + 26 : start + 30])
         body = start + _LOCAL_HEADER_SIZE + nlen + elen
         end = body + e.compress_size
-        inflater = zlib.decompressobj(-15)
-        pending, produced, crc = data[body:end], 0, 0
-        try:
-            while True:
-                piece = inflater.decompress(pending, _INFLATE_CHUNK)
-                produced += len(piece)
-                if produced > e.file_size:
-                    return False
-                crc = zlib.crc32(piece, crc)
-                pending = inflater.unconsumed_tail
-                if inflater.eof or not pending:
-                    break
-        except zlib.error:
-            return False
-        if not inflater.eof or inflater.unused_data or produced != e.file_size or crc != e.CRC:
+        if not _inflates_exactly(memoryview(data)[body:end], e):
             return False
         if not _descriptor_follows(data, end, e, following - end):
             return False
     return True
+
+
+def _inflates_exactly(stream: memoryview, e: zipfile.ZipInfo) -> bool:
+    """True if `stream` is one complete raw deflate stream (nothing before its end is left over
+    and nothing follows it) of exactly the entry's declared size and CRC."""
+    inflater = zlib.decompressobj(-15)
+    fed, produced, crc = 0, 0, 0
+    tail: bytes | memoryview = b""
+    try:
+        while not inflater.eof:
+            if not tail:
+                tail = stream[fed : fed + _INFLATE_CHUNK]
+                fed += len(tail)
+            piece = inflater.decompress(tail, _INFLATE_CHUNK)
+            tail = inflater.unconsumed_tail
+            produced += len(piece)
+            if produced > e.file_size:
+                return False
+            crc = zlib.crc32(piece, crc)
+            # a full piece may mean more output is waiting even when all input was consumed
+            if not tail and fed >= len(stream) and len(piece) < _INFLATE_CHUNK:
+                break
+    except zlib.error:
+        return False
+    if not inflater.eof or inflater.unused_data or fed < len(stream):
+        return False
+    return produced == e.file_size and crc == e.CRC
 
 
 def _descriptor_follows(data: bytes, end: int, e: zipfile.ZipInfo, width: int) -> bool:
@@ -345,7 +369,9 @@ class ContentValidator:
             canonical = (
                 _is_canonical_zip(data, zf, entries)
                 and _entries_are_contiguous(data, zf, entries)
-                and _descriptor_entries_are_sound(data, zf, entries, self.max_decompress_size)
+                and _descriptor_entries_are_sound(
+                    data, zf, entries, self.max_decompress_size, self.max_decompress_ratio
+                )
             )
         except Exception:  # an unexpected shape is never a pass
             canonical = False
