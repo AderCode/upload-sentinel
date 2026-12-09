@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -128,6 +129,48 @@ def make_hidden_archives() -> dict[str, bytes]:
     }
 
 
+def rebuild_directory(data: bytes, keep: int, junk_before_directory: bytes = b"") -> bytes:
+    """Rewrite a zip so its central directory lists only the first `keep` entries (the rest of
+    the local entries stay in the body, where only a reader walking local headers sees them)."""
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    records, pos = [], zf.start_dir
+    for _ in zf.infolist():
+        n, m, k = struct.unpack("<HHH", data[pos + 28 : pos + 34])
+        records.append(data[pos : pos + 46 + n + m + k])
+        pos += 46 + n + m + k
+    directory = b"".join(records[:keep])
+    body = data[: zf.start_dir] + junk_before_directory
+    eocd = struct.pack("<4s4H2LH", b"PK\x05\x06", 0, 0, keep, keep, len(directory), len(body), 0)
+    return body + directory + eocd
+
+
+class _NoSeek(io.RawIOBase):
+    def __init__(self) -> None:
+        self.buf = bytearray()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, b: bytes) -> int:  # type: ignore[override]
+        self.buf += b
+        return len(b)
+
+
+def make_streamed_zip() -> bytes:
+    """A zip written without seeking, so every entry uses a data descriptor."""
+    stream = _NoSeek()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(zipfile.ZipInfo("a.txt", (2020, 1, 1, 0, 0, 0)), b"hello" * 100)
+        zf.writestr(zipfile.ZipInfo("b.txt", (2020, 1, 1, 0, 0, 0)), b"world")
+    return bytes(stream.buf)
+
+
+def make_renamed_local() -> bytes:
+    data = bytearray(make_zip([("a.txt", b"hi")]))
+    data[30:35] = b"b.php"  # local header says b.php, the central directory says a.txt
+    return bytes(data)
+
+
 def make_zip_modes(entries: list[tuple[str, bytes, int]], create_system: int = 3) -> bytes:
     """A zip whose entries carry the given Unix modes in the high 16 bits of external_attr."""
     buf = io.BytesIO()
@@ -154,6 +197,14 @@ def write_files() -> None:
         "zip_slip_backslash.zip": make_zip([("a\\..\\evil.txt", b"x")]),
         "zip_dotdot_in_name_ok.zip": make_zip([("notes..final.txt", b"x"), ("d/a..b.txt", b"x")]),
         **make_hidden_archives(),
+        "zip_unlisted_entry.zip": rebuild_directory(
+            make_zip([("a.txt", b"hi"), ("evil.php", b"<?php ?>")]), keep=1
+        ),
+        "zip_gap_before_directory.zip": rebuild_directory(
+            make_zip([("a.txt", b"hi")]), keep=1, junk_before_directory=b"PK\x03\x04junk"
+        ),
+        "zip_renamed_local.zip": make_renamed_local(),
+        "zip_streamed_ok.zip": make_streamed_zip(),
         "zip_symlink.zip": make_zip_modes([("link", b"/etc", 0o120777), ("a.txt", b"x", 0o100644)]),
         "zip_symlink_dos_host.zip": make_zip_modes([("link", b"/etc", 0o120777)], create_system=0),
         "zip_modes_ok.zip": make_zip_modes(
@@ -769,6 +820,38 @@ def build_cases() -> None:
         "benign archive hidden in the end record's comment",
         "a.zip",
         [fl("zip_inner_in_comment.zip")],
+        C,
+    )
+    case(
+        s,
+        "unlisted_entry",
+        "a local entry the central directory does not list",
+        "a.zip",
+        [fl("zip_unlisted_entry.zip")],
+        C,
+    )
+    case(
+        s,
+        "gap_before_directory",
+        "bytes between the last entry and the central directory",
+        "a.zip",
+        [fl("zip_gap_before_directory.zip")],
+        C,
+    )
+    case(
+        s,
+        "renamed_local",
+        "local header name differs from the central directory",
+        "a.zip",
+        [fl("zip_renamed_local.zip")],
+        C,
+    )
+    case(
+        s,
+        "streamed_ok",
+        "entries written with data descriptors are fine",
+        "a.zip",
+        [fl("zip_streamed_ok.zip")],
         C,
     )
     case(s, "prefixed", "data before the archive", "a.zip", [fl("zip_prefixed.zip")], C)

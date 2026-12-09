@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import re
+import struct
 import zipfile
 
 from upload_sentinel import _spec
@@ -69,6 +70,78 @@ def _is_canonical_zip(data: bytes, entries: list[zipfile.ZipInfo]) -> bool:
     if entries:
         return min(e.header_offset for e in entries) == 0
     return eocd == 0
+
+
+_LOCAL_SIGNATURE = b"PK\x03\x04"
+_LOCAL_HEADER_SIZE = 30
+_DATA_DESCRIPTOR_SIZES = (12, 16, 20, 24)  # with/without the PK\x07\x08 signature, 32/64-bit
+_FLAGS_THAT_MATTER = 0x1 | 0x8 | 0x800  # encrypted, data descriptor, UTF-8 names
+_ZIP64_MARKER = 0xFFFFFFFF
+
+
+def _local_header_matches(data: bytes, e: zipfile.ZipInfo) -> bool:
+    """True if the local header at the entry's offset says what the central directory says."""
+    off = e.header_offset
+    if data[off : off + 4] != _LOCAL_SIGNATURE or off + _LOCAL_HEADER_SIZE > len(data):
+        return False
+    flags, method = struct.unpack("<HH", data[off + 6 : off + 10])
+    crc_unused, csize, usize, nlen, elen = struct.unpack("<IIIHH", data[off + 14 : off + 30])
+    if (flags ^ e.flag_bits) & _FLAGS_THAT_MATTER or method != e.compress_type:
+        return False
+    name_end = off + _LOCAL_HEADER_SIZE + nlen
+    encoding = "utf-8" if e.flag_bits & 0x800 else "cp437"
+    if data[off + _LOCAL_HEADER_SIZE : name_end] != e.orig_filename.encode(encoding):
+        return False
+    if e.flag_bits & 0x8:  # sizes follow the data, in a descriptor
+        return True
+    want = [("usize", usize, e.file_size), ("csize", csize, e.compress_size)]
+    zip64_values = [v for _, local, v in want if local == _ZIP64_MARKER]
+    for _, local, value in want:
+        if local != _ZIP64_MARKER and local != value:
+            return False
+    if not zip64_values:
+        return True
+    # sizes that did not fit 32 bits live in the local ZIP64 extra field, usize first
+    extra = data[name_end : name_end + elen]
+    pos = 0
+    while pos + 4 <= len(extra):
+        tag, size = struct.unpack("<HH", extra[pos : pos + 4])
+        if tag == 1:
+            payload = extra[pos + 4 : pos + 4 + size]
+            if len(payload) < 8 * len(zip64_values):
+                return False
+            found = list(struct.unpack(f"<{len(zip64_values)}Q", payload[: 8 * len(zip64_values)]))
+            return found == zip64_values
+        pos += 4 + size
+    return False
+
+
+def _entries_are_contiguous(
+    data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]
+) -> bool:
+    """True if the entries tile the data from offset 0 to the central directory with no gaps.
+
+    A streaming reader walks local headers in file order, so a local header the central
+    directory does not list, a gap that hides one, or a header that disagrees with the
+    directory would show it an archive different from the one every check here inspected.
+    """
+    ordered = sorted(entries, key=lambda e: e.header_offset)
+    for i, e in enumerate(ordered):
+        start = e.header_offset
+        following = ordered[i + 1].header_offset if i + 1 < len(ordered) else zf.start_dir
+        if i == 0 and start != 0:
+            return False
+        if not _local_header_matches(data, e):
+            return False
+        nlen, elen = struct.unpack("<HH", data[start + 26 : start + 30])
+        end = start + _LOCAL_HEADER_SIZE + nlen + elen + e.compress_size
+        gap = following - end
+        if e.flag_bits & 0x8:
+            if gap not in _DATA_DESCRIPTOR_SIZES:
+                return False
+        elif gap != 0:
+            return False
+    return True
 
 
 _S_IFMT = 0o170000
@@ -179,12 +252,13 @@ class ContentValidator:
         # Data before the first entry or after the end record lets two readers see two different
         # archives: a reader that takes the last end record (Python, unzip) and one that walks
         # the entries in file order. A real document or archive has neither.
-        if not _is_canonical_zip(data, entries):
+        if not _is_canonical_zip(data, entries) or not _entries_are_contiguous(data, zf, entries):
             return [
                 _fail(
                     "archive_integrity",
                     ValidationSeverity.HIGH,
-                    "Archive has data before its first entry or after its end record",
+                    "Archive has data outside its listed entries, or entries that disagree "
+                    "with its directory",
                     "Readers can disagree about which archive this is, so its entry list "
                     "cannot be trusted.",
                 )
