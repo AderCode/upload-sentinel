@@ -16,6 +16,7 @@ import json
 import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -160,9 +161,58 @@ def make_streamed_zip() -> bytes:
     """A zip written without seeking, so every entry uses a data descriptor."""
     stream = _NoSeek()
     with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(zipfile.ZipInfo("a.txt", (2020, 1, 1, 0, 0, 0)), b"hello" * 100)
-        zf.writestr(zipfile.ZipInfo("b.txt", (2020, 1, 1, 0, 0, 0)), b"world")
+        for name, content in [("a.txt", b"hello" * 100), ("b.txt", b"world")]:
+            info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED  # a ZipInfo defaults to stored
+            zf.writestr(info, content)
     return bytes(stream.buf)
+
+
+def make_descriptor_zip(
+    payload: bytes, usize: int, crc: int, method: int = 8, descriptor: bytes | None = None
+) -> bytes:
+    """One entry written the streaming way: zero sizes in the local header, a data descriptor
+    after the data, the real values in the central directory (compressed size = len(payload))."""
+    name = b"a.txt"
+    csize = len(payload)
+    local = struct.pack("<4s5H3L2H", b"PK\x03\x04", 20, 8, method, 0, 0x21, 0, 0, 0, len(name), 0)
+    if descriptor is None:
+        descriptor = struct.pack("<4s3L", b"PK\x07\x08", crc, csize, usize)
+    body = local + name + payload + descriptor
+    directory = (
+        struct.pack(
+            "<4s6H3L5H2L",
+            b"PK\x01\x02", 20, 20, 8, method, 0, 0x21,
+            crc, csize, usize, len(name), 0, 0, 0, 0, 0, 0,
+        )
+        + name
+    )  # fmt: skip
+    eocd = struct.pack("<4s4H2LH", b"PK\x05\x06", 0, 0, 1, 1, len(directory), len(body), 0)
+    return body + directory + eocd
+
+
+def _raw_deflate(data: bytes) -> bytes:
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return c.compress(data) + c.flush()
+
+
+def make_descriptor_vectors() -> dict[str, bytes]:
+    content = b"hello world " * 50
+    crc, real = zlib.crc32(content), _raw_deflate(content)
+    hidden = (
+        struct.pack("<4s5H3L2H", b"PK\x03\x04", 20, 0, 0, 0, 0x21, 0, 0, 0, 9, 0)
+        + b"shell.php"
+        + b"<?php ?>"
+    )
+    bad_size = struct.pack("<4s3L", b"PK\x07\x08", crc, len(real), 1)
+    return {
+        "zip_descriptor_ok.zip": make_descriptor_zip(real, len(content), crc),
+        "zip_descriptor_hidden_header.zip": make_descriptor_zip(real + hidden, len(content), crc),
+        "zip_descriptor_stored.zip": make_descriptor_zip(content, len(content), crc, method=0),
+        "zip_descriptor_bad_size.zip": make_descriptor_zip(
+            real, len(content), crc, descriptor=bad_size
+        ),
+    }
 
 
 def make_renamed_local() -> bytes:
@@ -197,6 +247,7 @@ def write_files() -> None:
         "zip_slip_backslash.zip": make_zip([("a\\..\\evil.txt", b"x")]),
         "zip_dotdot_in_name_ok.zip": make_zip([("notes..final.txt", b"x"), ("d/a..b.txt", b"x")]),
         **make_hidden_archives(),
+        **make_descriptor_vectors(),
         "zip_unlisted_entry.zip": rebuild_directory(
             make_zip([("a.txt", b"hi"), ("evil.php", b"<?php ?>")]), keep=1
         ),
@@ -852,6 +903,38 @@ def build_cases() -> None:
         "entries written with data descriptors are fine",
         "a.zip",
         [fl("zip_streamed_ok.zip")],
+        C,
+    )
+    case(
+        s,
+        "descriptor_ok",
+        "a hand-built deflate entry with a data descriptor is fine",
+        "a.zip",
+        [fl("zip_descriptor_ok.zip")],
+        C,
+    )
+    case(
+        s,
+        "descriptor_hidden_header",
+        "a hidden local header inside the declared compressed range",
+        "a.zip",
+        [fl("zip_descriptor_hidden_header.zip")],
+        C,
+    )
+    case(
+        s,
+        "descriptor_stored",
+        "a stored entry with a data descriptor",
+        "a.zip",
+        [fl("zip_descriptor_stored.zip")],
+        C,
+    )
+    case(
+        s,
+        "descriptor_bad_size",
+        "a descriptor whose size differs from the directory",
+        "a.zip",
+        [fl("zip_descriptor_bad_size.zip")],
         C,
     )
     case(s, "prefixed", "data before the archive", "a.zip", [fl("zip_prefixed.zip")], C)
