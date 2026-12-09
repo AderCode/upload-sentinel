@@ -324,7 +324,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, how the spec and conformance vectors fit in, how to report security issues, and our guidelines on pull request size and AI-assisted contributions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, how the spec and conformance vectors fit in, how to report security issues, and our guidelines on pull request size and AI-assisted contributions. The repository is set up for [Claude Code](https://claude.com/claude-code) (`.claude/`: project instructions, workflow hooks and skills).
 
 ## License
 
