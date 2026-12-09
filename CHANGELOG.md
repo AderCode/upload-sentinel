@@ -13,6 +13,7 @@ breaking changes, which are called out here.
 
 ### Added
 
+- `examples/clamav/`: a docker-compose example running the HTTP service next to a ClamAV daemon, and a README section on malware scanning.
 - Policy files can turn on malware scanning: `rules.malware` with `engine: clamd` (optional `address`, `timeout`) or `engine: yara` (`rules_path`, `timeout`). It is off unless the section is present, the policy schema and strict parser reject typos, a missing engine and keys for the other engine, and an unusable YARA rule set stops start-up. The CLI (`--policy`) and the HTTP service use it, and `audit` reports an "Antivirus / Sandbox" control.
 - `upload_sentinel.scanners.YaraScanner`: a YARA engine for the malware check (`pip install 'upload-sentinel[yara]'`). Rules come from a file, a directory of `.yar`/`.yara` files or a string, are compiled once at start-up, and a broken, empty or `include`-using rule set is an error instead of a scanner that says clean. A timeout or engine error is a scan failure.
 - `upload_sentinel.scanners.ClamdScanner`: a ClamAV engine for the malware check. It speaks clamd's INSTREAM protocol over TCP or a Unix socket using only the standard library (no extra dependency), enforces one total time budget per scan, and treats anything but an exact `OK` or `FOUND` reply as a scan failure.

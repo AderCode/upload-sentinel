@@ -1,0 +1,43 @@
+# Upload Sentinel with a ClamAV daemon next to it.
+#
+#   UPLOAD_SENTINEL_API_KEY=changeme docker compose -f examples/clamav/docker-compose.yml up --build
+#
+# ClamAV downloads its signatures on first start and needs a few minutes and about 2 GB of
+# memory. The service below waits until clamd is ready, and every upload fails closed
+# (malware_scan_failed) whenever clamd is not reachable.
+services:
+  clamav:
+    image: clamav/clamav:stable
+    # The image has no arm64 build everywhere; this runs it emulated on Apple silicon.
+    platform: linux/amd64
+    volumes:
+      - clamav-db:/var/lib/clamav   # keep the signatures between restarts
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    # No "ports": only containers on this compose network can reach clamd, because the daemon
+    # accepts files from anyone who can connect.
+
+  upload-sentinel:
+    build:
+      context: ../..
+    depends_on:
+      clamav:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      UPLOAD_SENTINEL_API_KEY: ${UPLOAD_SENTINEL_API_KEY:?set an API key}
+    volumes:
+      - ./policy.yaml:/etc/upload-sentinel/policy.yaml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  clamav-db:
