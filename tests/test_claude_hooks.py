@@ -1,4 +1,4 @@
-"""Tests for the Claude Code git-workflow guard (.claude/hooks/guard.py)."""
+"""Tests for the Claude Code workflow guard (.claude/hooks/guard.py)."""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ sys.modules["guard"] = guard
 spec.loader.exec_module(guard)
 
 
-def ctx(branch="fix/thing", pushed=False):
-    return guard.Context(branch=branch, branch_pushed=lambda: pushed)
+def ctx(branch="fix/thing", pushed=False, lines=0):
+    return guard.Context(branch=branch, branch_pushed=lambda: pushed, diff_lines=lambda: lines)
 
 
 def blocked(command, **kw):
@@ -81,13 +81,33 @@ def test_push_without_a_ref_from_main_is_blocked():
     assert blocked("git push origin HEAD", branch="main")
 
 
-def test_commit_on_main_is_blocked_but_not_on_a_branch():
+def test_commit_on_main_is_blocked_and_on_a_branch_runs_checks():
     assert blocked('git commit -m "x"', branch="main")
-    assert not blocked('git commit -m "x"')
+    d = guard.decide_bash('git commit -m "x"', ctx())
+    assert d.block is None and d.run_checks
 
 
 def test_commit_message_with_flag_like_text_is_not_misread():
-    assert not blocked('git commit -m "remove -n and --force flags"')
+    d = guard.decide_bash('git commit -m "remove -n and --force flags"', ctx())
+    assert d.block is None and d.run_checks
+
+
+def test_branch_switches_within_a_command_chain_are_followed():
+    assert blocked("git switch main && git commit -m x")
+    assert blocked("git checkout main && git push")
+    assert not blocked("git switch -c fix/x && git commit -m x", branch="main")
+    assert not blocked("git switch fix/y && git push", branch="main")
+    assert not blocked("git checkout main -- README.md && git commit -m x")
+
+
+def test_heredoc_bodies_are_data_not_commands():
+    script = "python3 - <<'EOF'\nrun('git push origin main')\ngit commit -m x\nEOF"
+    assert not blocked(script, branch="main")
+    assert not blocked("cat <<EOF\ngit push --force\nEOF\nls", branch="main")
+    # a real command after the heredoc is still checked
+    assert blocked("cat <<'EOF'\nhello\nEOF\ngit push origin main")
+    # and a command before it
+    assert blocked("git push origin main <<'EOF'\nbody\nEOF")
 
 
 def test_rebase_only_blocked_when_branch_was_pushed():
@@ -113,6 +133,25 @@ def test_branch_names_are_checked_on_creation(command, bad):
     assert blocked(command) is bad
 
 
+def test_pr_create_checks_branch_name_and_size():
+    assert blocked("gh pr create --title x", branch="main")
+    assert blocked("gh pr create --title x", branch="my-branch")
+    assert not blocked("gh pr create --title x", lines=300)
+    assert blocked("gh pr create --title x", lines=501)
+    assert not blocked("gh pr create --title x", lines=500)
+
+
+def test_pr_create_warns_between_warn_and_block_thresholds():
+    d = guard.decide_bash("gh pr create --title x", ctx(lines=350))
+    assert d.block is None and d.notes
+    assert not guard.decide_bash("gh pr create --title x", ctx(lines=100)).notes
+
+
+def test_other_gh_commands_are_untouched():
+    assert not blocked("gh pr view 3", branch="main", lines=9999)
+    assert not blocked("gh pr merge 3 --merge", branch="main", lines=9999)
+
+
 def test_leading_env_assignments_and_chains_are_parsed():
     assert blocked("FOO=1 git push origin main")
     assert blocked("git add -A && git commit -n -m x")
@@ -122,6 +161,43 @@ def test_leading_env_assignments_and_chains_are_parsed():
 
 def test_unparseable_command_does_not_crash():
     assert not blocked('echo "unterminated')
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("src/upload_sentinel/core.py", []),
+        ("src/upload_sentinel/validators/filename.py", ["spec-reminder"]),
+        ("src/upload_sentinel/policy.py", ["spec-reminder"]),
+        ("tests/test_core.py", []),
+        ("spec/data/signatures.json", []),
+        ("spec/SPEC.md", ["regen-reminder"]),
+        ("scripts/gen_vectors.py", ["regen-reminder"]),
+        ("README.md", []),
+    ],
+)
+def test_edit_follow_up_actions(path, expected):
+    actions = guard.relevant_for_edit(path, "/repo")
+    assert [a for a in actions if a != "lint"] == (
+        [*expected] if path != "spec/data/signatures.json" else ["sync"]
+    )
+    assert ("lint" in actions) == (path.endswith(".py"))
+
+
+def test_absolute_paths_are_made_relative():
+    assert "sync" in guard.relevant_for_edit("/repo/spec/data/rules.json", "/repo")
+
+
+def test_workdir_follows_cd_and_git_dash_c(tmp_path):
+    sub = tmp_path / "wt"
+    sub.mkdir()
+    root = str(tmp_path)
+    assert guard.detect_workdir(f"cd {sub} && git status", root) == str(sub)
+    assert guard.detect_workdir(f"git -C {sub} commit -m x", root) == str(sub)
+    assert guard.detect_workdir("cd wt && ls", root) == str(sub)
+    assert guard.detect_workdir("cd /does/not/exist && ls", root) == root
+    assert guard.detect_workdir("git status", root) == root
+    assert guard.detect_workdir("python3 - <<'EOF'\ncd wt\nEOF", root) == root
 
 
 def run_hook(mode, payload, cwd):
