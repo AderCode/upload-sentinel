@@ -151,17 +151,20 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 
 ## Releasing (maintainers)
 
-Releases are published to PyPI by `.github/workflows/release.yml` when a version tag is pushed. It uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored in the repository. Nothing is published until the one-time setup below is done.
+Releases are published to PyPI by `.github/workflows/release.yml` when a version tag is pushed. It uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored in the repository. A published version cannot be replaced, only yanked, and PyPI trusts the workflow rather than a person, so the safeguards below are **required**, not optional. Nothing is published until the one-time setup is done.
 
-**One-time setup (maintainer):** on PyPI, add a trusted publisher for this repository (owner `AderCode`, repository `upload-sentinel`, workflow `release.yml`, environment `pypi`), and create a GitHub environment named `pypi` (Settings → Environments), ideally with yourself as a required reviewer so every publish needs a manual approval.
+**One-time setup (maintainer):**
+
+1. **PyPI.** The project does not exist on PyPI yet, so add a *pending* trusted publisher (your account, Publishing): project name `upload-sentinel`, owner `AderCode`, repository `upload-sentinel`, workflow `release.yml`, environment `pypi`. After the first release it becomes a normal publisher.
+2. **GitHub environment `pypi`** (Settings, Environments): add yourself as a **required reviewer** (so every publish needs a manual approval) and limit deployments to tags matching `v*`. Without a reviewer, the environment would approve itself.
+3. **Tag ruleset** (Settings, Rules): restrict creating, updating and deleting `v*` tags to maintainers.
+4. Turn on branch protection for `main` (require a pull request and the CI checks, block force-pushes), which is what makes "from `main`" mean reviewed code.
 
 **For each release:**
 
 1. In a pull request, move the `Unreleased` entries in `CHANGELOG.md` under the new version heading and date, and set `version` in `pyproject.toml`. Merge it.
-2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The tag must equal `v` plus the version in `pyproject.toml`, or the workflow stops.
-3. The workflow rebuilds from the tag, runs the spec-data check and the tests, checks the distributions with `twine check`, and waits for the `pypi` environment approval before publishing.
-
-A published version cannot be replaced, only yanked, so check the build output before approving.
+2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The workflow stops unless the tag equals `v` plus the version in `pyproject.toml` **and** the tagged commit is on `main`.
+3. The workflow rebuilds from the tag, runs the spec-data check and the tests, checks the distributions with `twine check`, and waits for your approval in the `pypi` environment before publishing. Check the build output before you approve.
 
 ## Style
 
