@@ -324,6 +324,8 @@ pip install -e ".[dev]"
 pytest
 ```
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, how the spec and conformance vectors fit in, and how to report security issues.
+
 ## License
 
 MIT
