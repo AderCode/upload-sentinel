@@ -313,7 +313,7 @@ Here's what Upload Sentinel detects in practice:
 
 ## Specification and conformance
 
-Behaviour is defined language-neutrally in [`spec/SPEC.md`](spec/SPEC.md), with shared data in `spec/data/`, a policy [JSON Schema](spec/policy.schema.json) and ~200 conformance vectors in `spec/vectors/`. The Python package is the reference implementation; any port must pass the same vectors. See [`docs/multi-language-plan.md`](docs/multi-language-plan.md).
+Behaviour is defined language-neutrally in [`spec/SPEC.md`](spec/SPEC.md), with shared data in `spec/data/`, a policy [JSON Schema](spec/policy.schema.json) and ~200 conformance vectors in `spec/vectors/`. The Python package is the reference implementation; any other implementation must pass the same vectors.
 
 ## Development
 
