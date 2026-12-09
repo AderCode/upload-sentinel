@@ -188,16 +188,26 @@ def test_absolute_paths_are_made_relative():
     assert "sync" in guard.relevant_for_edit("/repo/spec/data/rules.json", "/repo")
 
 
-def test_workdir_follows_cd_and_git_dash_c(tmp_path):
-    sub = tmp_path / "wt"
-    sub.mkdir()
-    root = str(tmp_path)
-    assert guard.detect_workdir(f"cd {sub} && git status", root) == str(sub)
-    assert guard.detect_workdir(f"git -C {sub} commit -m x", root) == str(sub)
-    assert guard.detect_workdir("cd wt && ls", root) == str(sub)
+def test_workdir_follows_cd_and_git_dash_c_only_into_own_worktrees(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], cwd=repo, check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], cwd=repo, check=True)
+    wt = tmp_path / "wt"
+    subprocess.run([*git, "worktree", "add", "-q", "-b", "fix/x", str(wt)], cwd=repo, check=True)
+    foreign = tmp_path / "foreign"
+    foreign.mkdir()
+    root = str(repo)
+    wt_real = str(wt.resolve())
+    assert guard.detect_workdir(f"cd {wt} && git status", root) == wt_real
+    assert guard.detect_workdir(f"git -C {wt} commit -m x", root) == wt_real
+    assert guard.detect_workdir(f"cd {repo} && ls", root) == str(repo.resolve())
+    # a directory that is not this project's worktree is never trusted
+    assert guard.detect_workdir(f"cd {foreign} && git commit -m x", root) == root
     assert guard.detect_workdir("cd /does/not/exist && ls", root) == root
     assert guard.detect_workdir("git status", root) == root
-    assert guard.detect_workdir("python3 - <<'EOF'\ncd wt\nEOF", root) == root
+    assert guard.detect_workdir("python3 - <<'EOF'\ncd " + str(wt) + "\nEOF", root) == root
 
 
 def run_hook(mode, payload, cwd):

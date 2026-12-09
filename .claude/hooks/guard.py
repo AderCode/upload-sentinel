@@ -221,8 +221,14 @@ def detect_workdir(command: str, root: str) -> str:
     """The directory a command runs git in: its first ``cd <dir>`` or ``git -C <dir>``.
 
     Lets the guard judge commands run in a git worktree by that worktree's branch, not by the
-    branch checked out in the main working copy.
+    branch checked out in the main working copy. Only the project itself or one of its own
+    registered worktrees is accepted: the hook runs checks there before the user is asked to
+    approve the command, so it must never run code from an arbitrary directory.
     """
+    known = {os.path.realpath(root)}
+    for line in _git(root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            known.add(os.path.realpath(line.removeprefix("worktree ")))
     command = HEREDOC_RE.sub("\n", command)
     for tokens in split_commands(command):
         target = None
@@ -232,7 +238,7 @@ def detect_workdir(command: str, root: str) -> str:
             target = tokens[tokens.index("-C") + 1]
         if target:
             path = os.path.normpath(os.path.join(root, os.path.expanduser(target)))
-            if os.path.isdir(path):
+            if os.path.realpath(path) in known:
                 return path
     return root
 
