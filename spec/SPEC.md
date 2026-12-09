@@ -42,10 +42,12 @@ These are deliberately independent of language, locale and platform path librari
   (Java: never plain `toLowerCase()`; the Kelvin sign U+212A must stay as is).
 - **ASCII whitespace** is exactly space, `\t`, `\n`, `\r`, `\f`, `\v`.
 - **`basename(name)`** — the text after the last `/` or `\` (empty if the name ends in one).
-- **`split_ext(name)`** — let `i` be the index of the last `.`. If there is none or `i == 0`
-  the extension is `""` and the stem is the whole name. Otherwise stem = `name[:i]` and
-  extension = ASCII-lowercase of `name[i:]` (including the dot). So `.bashrc` has no extension,
-  `a.` has extension `.`, `archive.tar.gz` has stem `archive.tar` and extension `.gz`.
+- **`split_ext(name)`** — first remove all trailing `.` and space characters (Windows ignores
+  them, so `shell.php.` and `shell.php ` run as `shell.php`). Then let `i` be the index of the
+  last `.`. If there is none or `i == 0` the extension is `""` and the stem is the (stripped)
+  name. Otherwise stem = `name[:i]` and extension = ASCII-lowercase of `name[i:]` (including the
+  dot). So `.bashrc` has no extension, `a.` has stem `a` and no extension, `shell.php.` has
+  extension `.php`, `archive.tar.gz` has stem `archive.tar` and extension `.gz`.
 - **Length** of a filename is its length in UTF-8 **bytes**. (Corpus inputs contain no lone
   surrogates.)
 - **Substring matching** on file content works on raw bytes after ASCII-lowercasing the bytes.

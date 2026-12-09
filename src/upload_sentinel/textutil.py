@@ -32,10 +32,12 @@ def basename(filename: str) -> str:
 def split_ext(name: str) -> tuple[str, str]:
     """Split a base name into ``(stem, extension)``.
 
-    The extension starts at the last ``.`` and is ASCII-lowercased. A dot at index 0
-    (hidden files such as ``.bashrc``) does not start an extension. A trailing dot
-    yields the extension ``"."``.
+    Trailing dots and spaces are removed first: Windows ignores them, so ``shell.php.``
+    and ``shell.php `` run as ``shell.php`` and must not escape an extension check.
+    The extension then starts at the last ``.`` and is ASCII-lowercased. A dot at
+    index 0 (hidden files such as ``.bashrc``) does not start an extension.
     """
+    name = name.rstrip(". ")
     i = name.rfind(".")
     if i <= 0:
         return name, ""

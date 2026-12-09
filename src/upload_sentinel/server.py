@@ -5,7 +5,7 @@
 
 ``/v1/validate`` answers 200 whether or not the file passed; look at ``passed`` in
 the body. 4xx/5xx mean the *request* was bad (no file, too large, bad API key).
-Nothing is stored: the bytes are validated in a private temp dir and discarded.
+Nothing is stored: the bytes are validated in memory and discarded.
 """
 
 from __future__ import annotations
