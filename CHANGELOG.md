@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Added
+
+- Optional malware check: `UploadSentinel(scan_malware=scanner)` passes the file's bytes to a `Scanner` (an engine such as ClamAV or YARA, supplied by the integrator) and fails closed on a detection, an error, an unusable reply or a file too large to scan. Off by default; no engine ships yet.
+
 ## [0.1.0] - 2026-12-09
 
 First release (alpha).
