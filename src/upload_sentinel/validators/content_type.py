@@ -11,46 +11,19 @@ OWASP Reference:
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from upload_sentinel.models import ValidationFinding, ValidationSeverity
+from upload_sentinel import _spec
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
+from upload_sentinel.textutil import ascii_lower, basename, split_ext
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 OWASP_REF = "Content-Type Validation"
 
-# Mapping of extensions to expected MIME types
-EXTENSION_TO_MIME: dict[str, set[str]] = {
-    ".pdf": {"application/pdf"},
-    ".png": {"image/png"},
-    ".jpg": {"image/jpeg"},
-    ".jpeg": {"image/jpeg"},
-    ".gif": {"image/gif"},
-    ".bmp": {"image/bmp", "image/x-ms-bmp"},
-    ".webp": {"image/webp"},
-    ".svg": {"image/svg+xml"},
-    ".tiff": {"image/tiff"},
-    ".tif": {"image/tiff"},
-    ".ico": {"image/x-icon", "image/vnd.microsoft.icon"},
-    ".doc": {"application/msword"},
-    ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
-    ".xls": {"application/vnd.ms-excel"},
-    ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
-    ".ppt": {"application/vnd.ms-powerpoint"},
-    ".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation"},
-    ".csv": {"text/csv", "application/csv"},
-    ".txt": {"text/plain"},
-    ".json": {"application/json"},
-    ".xml": {"application/xml", "text/xml"},
-    ".html": {"text/html"},
-    ".zip": {"application/zip", "application/x-zip-compressed"},
-    ".gz": {"application/gzip", "application/x-gzip"},
-    ".tar": {"application/x-tar"},
-    ".mp3": {"audio/mpeg"},
-    ".wav": {"audio/wav", "audio/x-wav"},
-    ".mp4": {"video/mp4"},
-    ".mov": {"video/quicktime"},
-    ".avi": {"video/x-msvideo"},
-    ".webm": {"video/webm"},
-}
+# Expected MIME types per extension (spec/data/mime_types.json)
+EXTENSION_TO_MIME: dict[str, set[str]] = _spec.mime_types()
 
 
 class ContentTypeValidator:
@@ -60,17 +33,13 @@ class ContentTypeValidator:
     The Content-Type header is client-supplied and trivially spoofed.
     """
 
-    def __init__(self, allowed: list[str] | None = None) -> None:
-        self.allowed = {ct.lower() for ct in allowed} if allowed else None
+    def __init__(self, allowed: Sequence[str] | None = None) -> None:
+        self.allowed = {ascii_lower(ct) for ct in allowed} if allowed else None
 
-    def validate(
-        self,
-        file_path: str | Path,
-        content_type: str | None = None,
-    ) -> list[ValidationFinding]:
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
-        path = Path(file_path)
-        ext = path.suffix.lower()
+        _, ext = split_ext(basename(upload.filename))
+        content_type = upload.content_type
 
         if content_type is None:
             findings.append(
@@ -78,8 +47,8 @@ class ContentTypeValidator:
                     check="content_type",
                     severity=ValidationSeverity.LOW,
                     message=(
-                        "No Content-Type provided — cannot validate (this is expected for CLI "
-                        "usage)"
+                        "No Content-Type provided — cannot validate "
+                        "(this is expected for CLI usage)"
                     ),
                     owasp_reference=OWASP_REF,
                     passed=True,
@@ -90,7 +59,8 @@ class ContentTypeValidator:
             )
             return findings
 
-        ct = content_type.lower().split(";")[0].strip()  # Strip charset etc.
+        # Drop parameters (charset etc.), trim spaces/tabs, ASCII-lowercase.
+        ct = ascii_lower(content_type.split(";")[0].strip(" \t"))
 
         # Check against allowlist
         if self.allowed:

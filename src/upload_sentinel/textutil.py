@@ -1,0 +1,47 @@
+"""Text helpers whose behaviour is part of the cross-language spec (see spec/SPEC.md).
+
+Everything here is deliberately ASCII-only and independent of locale or of the
+platform's path library, so every port can implement the identical algorithm.
+"""
+
+from __future__ import annotations
+
+import string
+
+ASCII_WHITESPACE = " \t\n\r\f\v"
+
+_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
+
+
+def ascii_lower(s: str) -> str:
+    """Lowercase A-Z only (no Unicode or locale rules)."""
+    return s.translate(_LOWER)
+
+
+def ascii_upper(s: str) -> str:
+    """Uppercase a-z only."""
+    return s.translate(_UPPER)
+
+
+def basename(filename: str) -> str:
+    """Text after the last ``/`` or ``\\`` (both are separators on every platform)."""
+    return filename[max(filename.rfind("/"), filename.rfind("\\")) + 1 :]
+
+
+def split_ext(name: str) -> tuple[str, str]:
+    """Split a base name into ``(stem, extension)``.
+
+    The extension starts at the last ``.`` and is ASCII-lowercased. A dot at index 0
+    (hidden files such as ``.bashrc``) does not start an extension. A trailing dot
+    yields the extension ``"."``.
+    """
+    i = name.rfind(".")
+    if i <= 0:
+        return name, ""
+    return name[:i], ascii_lower(name[i:])
+
+
+def utf8_len(s: str) -> int:
+    """Length in UTF-8 bytes (lone surrogates count as one byte, like Java/JS encoders)."""
+    return len(s.encode("utf-8", "replace"))

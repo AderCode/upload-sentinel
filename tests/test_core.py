@@ -101,13 +101,16 @@ class TestValidateBytesUntrustedFilename:
         result = sentinel.validate_bytes(b"x", "a" * 1000 + ".txt")
         assert any(f.check == "filename_length" and not f.passed for f in result.findings)
 
-    def test_temp_dir_cleaned_up(self):
+    def test_validate_bytes_never_touches_disk(self, monkeypatch):
         import tempfile
 
-        before = set(Path(tempfile.gettempdir()).glob("upload-sentinel-*"))
-        UploadSentinel(allowed_extensions=[".txt"]).validate_bytes(b"x", "a.txt")
-        after = set(Path(tempfile.gettempdir()).glob("upload-sentinel-*"))
-        assert after == before
+        def boom(*a, **k):
+            raise AssertionError("validate_bytes must not create temp files")
+
+        monkeypatch.setattr(tempfile, "mkdtemp", boom)
+        monkeypatch.setattr(tempfile, "NamedTemporaryFile", boom)
+        result = UploadSentinel(allowed_extensions=[".txt"]).validate_bytes(b"x", "a.txt")
+        assert result.passed
 
     def test_original_filename_preserved_in_result(self):
         result = UploadSentinel(allowed_extensions=[".txt"]).validate_bytes(b"x", "../a.txt")

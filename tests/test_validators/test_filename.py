@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from upload_sentinel.models import UploadInput
 from upload_sentinel.validators.filename import FilenameValidator
 
 
@@ -9,7 +10,7 @@ class TestPathTraversal:
     def test_dot_dot_slash(self, tmp_file):
         f = tmp_file("..%2f..%2fetc%2fpasswd")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         traversal = next(f for f in findings if f.check == "path_traversal")
         assert not traversal.passed
         assert traversal.severity.value == "critical"
@@ -17,7 +18,7 @@ class TestPathTraversal:
     def test_clean_name(self, tmp_file):
         f = tmp_file("report-2024.pdf")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         traversal = next(f for f in findings if f.check == "path_traversal")
         assert traversal.passed
 
@@ -26,21 +27,21 @@ class TestDangerousChars:
     def test_angle_brackets(self, tmp_file):
         f = tmp_file("file<script>.txt")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         chars = next(f for f in findings if f.check == "dangerous_characters")
         assert not chars.passed
 
     def test_pipe_char(self, tmp_file):
         f = tmp_file("file|cmd.txt")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         chars = next(f for f in findings if f.check == "dangerous_characters")
         assert not chars.passed
 
     def test_clean_chars(self, tmp_file):
         f = tmp_file("my-report_2024.pdf")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         chars = next(f for f in findings if f.check == "dangerous_characters")
         assert chars.passed
 
@@ -55,14 +56,14 @@ class TestFilenameLength:
         long_path = tmp_path / long_name
         short_path.rename(long_path)
         validator = FilenameValidator(max_length=100)
-        findings = validator.validate(long_path)
+        findings = validator.validate(UploadInput.from_path(long_path))
         length = next(f for f in findings if f.check == "filename_length")
         assert not length.passed
 
     def test_normal_name_passes(self, tmp_file):
         f = tmp_file("normal.pdf")
         validator = FilenameValidator(max_length=255)
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         length = next(f for f in findings if f.check == "filename_length")
         assert length.passed
 
@@ -71,14 +72,14 @@ class TestLeadingTrailing:
     def test_leading_dot(self, tmp_file):
         f = tmp_file(".hidden.pdf")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         fmt = next(f for f in findings if f.check == "filename_format")
         assert not fmt.passed
 
     def test_leading_hyphen(self, tmp_file):
         f = tmp_file("-flag.txt")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         fmt = next(f for f in findings if f.check == "filename_format")
         assert not fmt.passed
 
@@ -87,14 +88,14 @@ class TestReservedNames:
     def test_con_reserved(self, tmp_file):
         f = tmp_file("CON.txt")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         reserved = next(f for f in findings if f.check == "reserved_name")
         assert not reserved.passed
 
     def test_normal_name_passes(self, tmp_file):
         f = tmp_file("myfile.txt")
         validator = FilenameValidator()
-        findings = validator.validate(f)
+        findings = validator.validate(UploadInput.from_path(f))
         reserved = next(f for f in findings if f.check == "reserved_name")
         assert reserved.passed
 

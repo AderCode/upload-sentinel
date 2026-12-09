@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from upload_sentinel.models import ValidationFinding, ValidationResult, ValidationSeverity
+from upload_sentinel.models import UploadInput, ValidationResult
 from upload_sentinel.policy import Policy
 from upload_sentinel.validators.content import ContentValidator
 from upload_sentinel.validators.content_type import ContentTypeValidator
 from upload_sentinel.validators.extension import ExtensionValidator
-from upload_sentinel.validators.file_size import FileSizeValidator
+from upload_sentinel.validators.file_size import FileSizeValidator, parse_size
 from upload_sentinel.validators.filename import FilenameValidator
 from upload_sentinel.validators.magic_bytes import MagicBytesValidator
 
@@ -77,7 +77,9 @@ class UploadSentinel:
             self._validators.append(ContentTypeValidator(allowed=list(allowed_content_types)))
 
         # File size validation (OWASP: Upload and Download Limits)
+        self._inspect_limit: int | None = None
         if max_file_size is not None:
+            self._inspect_limit = parse_size(max_file_size)
             self._validators.append(FileSizeValidator(max_size=max_file_size))
 
         # Filename validation (OWASP: Filename Sanitization)
@@ -121,7 +123,11 @@ class UploadSentinel:
         file_path: str | Path,
         content_type: str | None = None,
     ) -> ValidationResult:
-        """Validate a file against all configured OWASP controls.
+        """Validate a file on disk against all configured OWASP controls.
+
+        The file's name is used as the filename. At most ``max_file_size`` bytes are
+        loaded (default cap: 100 MB); a larger file fails the size check and its content
+        is reported as not inspected instead of being read into memory.
 
         Args:
             file_path: Path to the file to validate.
@@ -134,17 +140,7 @@ class UploadSentinel:
         if not path.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
 
-        file_size = path.stat().st_size
-        result = ValidationResult(filename=path.name, file_size=file_size)
-
-        for validator in self._validators:
-            if isinstance(validator, ContentTypeValidator):
-                findings = validator.validate(path, content_type=content_type)
-            else:
-                findings = validator.validate(path)
-            result.findings.extend(findings)
-
-        return result
+        return self._run(UploadInput.from_path(path, content_type, self._inspect_limit))
 
     def validate_bytes(
         self,
@@ -152,98 +148,20 @@ class UploadSentinel:
         filename: str,
         content_type: str | None = None,
     ) -> ValidationResult:
-        """Validate file bytes without writing to disk.
+        """Validate file bytes held in memory. Nothing is written to disk.
 
         Args:
             data: The file content as bytes.
-            filename: The original filename.
+            filename: The original, untrusted filename (used verbatim, never as a path).
             content_type: Optional Content-Type header value.
 
         Returns:
             ValidationResult with all findings.
         """
-        import shutil
-        import tempfile
+        return self._run(UploadInput(filename=filename, data=data, content_type=content_type))
 
-        result = ValidationResult(filename=filename, file_size=len(data))
-
-        # The filename is untrusted. Never use it to build a filesystem path:
-        # write into a private directory under a name that cannot escape it,
-        # and report anything we had to neutralise as a failed finding.
-        disk_name, name_findings = _safe_disk_name(filename)
-        result.findings.extend(name_findings)
-
-        tmp_dir = Path(tempfile.mkdtemp(prefix="upload-sentinel-"))
-        try:
-            tmp_path = tmp_dir / disk_name
-            tmp_path.write_bytes(data)
-
-            for validator in self._validators:
-                if isinstance(validator, ContentTypeValidator):
-                    findings = validator.validate(tmp_path, content_type=content_type)
-                else:
-                    findings = validator.validate(tmp_path)
-                result.findings.extend(findings)
-        finally:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
-
+    def _run(self, upload: UploadInput) -> ValidationResult:
+        result = ValidationResult(filename=upload.filename, file_size=upload.size)
+        for validator in self._validators:
+            result.findings.extend(validator.validate(upload))
         return result
-
-
-_MAX_DISK_NAME_BYTES = 200
-
-
-def _safe_disk_name(filename: str) -> tuple[str, list[ValidationFinding]]:
-    """Return a filesystem-safe version of an untrusted filename plus findings.
-
-    Path separators and null bytes are neutralised so the name can't escape the
-    temp directory; each is reported as a failed finding so the upload is still
-    rejected. Null bytes become the literal text ``%00`` so the extension
-    validator's own null-byte check also fires.
-    """
-    findings: list[ValidationFinding] = []
-
-    if "/" in filename or "\\" in filename:
-        findings.append(
-            ValidationFinding(
-                check="path_traversal",
-                severity=ValidationSeverity.CRITICAL,
-                message=f"Path separator in filename: {filename!r}",
-                owasp_reference="Filename Sanitization",
-                passed=False,
-                details=(
-                    "Filename contains a directory component; only the base name was validated."
-                ),
-            )
-        )
-        base = filename.replace("\\", "/").rsplit("/", 1)[-1]
-    else:
-        base = filename
-
-    base = base.replace("\x00", "%00")
-
-    if base in ("", ".", ".."):
-        base = "upload"
-
-    if len(base.encode("utf-8")) > _MAX_DISK_NAME_BYTES:
-        suffix = Path(base).suffix
-        if len(suffix.encode("utf-8")) > 20:
-            suffix = ""
-        stem = base[: len(base) - len(suffix)] if suffix else base
-        keep = _MAX_DISK_NAME_BYTES - len(suffix.encode("utf-8"))
-        stem = stem.encode("utf-8")[:keep].decode("utf-8", errors="ignore")
-        base = stem + suffix
-        findings.append(
-            ValidationFinding(
-                check="filename_length",
-                severity=ValidationSeverity.MEDIUM,
-                message=(
-                    f"Filename exceeds {_MAX_DISK_NAME_BYTES} bytes and was truncated for "
-                    f"validation"
-                ),
-                owasp_reference="Filename Sanitization",
-                passed=False,
-            )
-        )
-
-    return base, findings

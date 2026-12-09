@@ -1,0 +1,297 @@
+{
+  "description": "Magic-byte signatures per extension. A file matches if ANY signature matches. Offsets are byte offsets; 'hex' is the expected bytes.",
+  "riff_form_types": {
+    ".webp": "WEBP",
+    ".wav": "WAVE",
+    ".avi": "AVI "
+  },
+  "signatures": {
+    ".png": [
+      {
+        "offset": 0,
+        "hex": "89504e470d0a1a0a",
+        "description": "PNG image"
+      }
+    ],
+    ".jpg": [
+      {
+        "offset": 0,
+        "hex": "ffd8ff",
+        "description": "JPEG image"
+      }
+    ],
+    ".jpeg": [
+      {
+        "offset": 0,
+        "hex": "ffd8ff",
+        "description": "JPEG image"
+      }
+    ],
+    ".gif": [
+      {
+        "offset": 0,
+        "hex": "474946383761",
+        "description": "GIF87a image"
+      },
+      {
+        "offset": 0,
+        "hex": "474946383961",
+        "description": "GIF89a image"
+      }
+    ],
+    ".bmp": [
+      {
+        "offset": 0,
+        "hex": "424d",
+        "description": "BMP image"
+      }
+    ],
+    ".webp": [
+      {
+        "offset": 0,
+        "hex": "52494646",
+        "description": "WebP image (RIFF container)"
+      }
+    ],
+    ".ico": [
+      {
+        "offset": 0,
+        "hex": "00000100",
+        "description": "ICO icon"
+      }
+    ],
+    ".tiff": [
+      {
+        "offset": 0,
+        "hex": "49492a00",
+        "description": "TIFF (little-endian)"
+      },
+      {
+        "offset": 0,
+        "hex": "4d4d002a",
+        "description": "TIFF (big-endian)"
+      }
+    ],
+    ".tif": [
+      {
+        "offset": 0,
+        "hex": "49492a00",
+        "description": "TIFF (little-endian)"
+      },
+      {
+        "offset": 0,
+        "hex": "4d4d002a",
+        "description": "TIFF (big-endian)"
+      }
+    ],
+    ".pdf": [
+      {
+        "offset": 0,
+        "hex": "255044462d",
+        "description": "PDF document"
+      }
+    ],
+    ".doc": [
+      {
+        "offset": 0,
+        "hex": "d0cf11e0a1b11ae1",
+        "description": "MS Office (OLE2)"
+      }
+    ],
+    ".xls": [
+      {
+        "offset": 0,
+        "hex": "d0cf11e0a1b11ae1",
+        "description": "MS Office (OLE2)"
+      }
+    ],
+    ".ppt": [
+      {
+        "offset": 0,
+        "hex": "d0cf11e0a1b11ae1",
+        "description": "MS Office (OLE2)"
+      }
+    ],
+    ".docx": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based Office document"
+      }
+    ],
+    ".xlsx": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based Office document"
+      }
+    ],
+    ".pptx": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based Office document"
+      }
+    ],
+    ".odt": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based OpenDocument"
+      }
+    ],
+    ".ods": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based OpenDocument"
+      }
+    ],
+    ".odp": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP-based OpenDocument"
+      }
+    ],
+    ".zip": [
+      {
+        "offset": 0,
+        "hex": "504b0304",
+        "description": "ZIP archive"
+      }
+    ],
+    ".gz": [
+      {
+        "offset": 0,
+        "hex": "1f8b",
+        "description": "Gzip archive"
+      }
+    ],
+    ".tar": [
+      {
+        "offset": 257,
+        "hex": "7573746172",
+        "description": "TAR archive"
+      }
+    ],
+    ".7z": [
+      {
+        "offset": 0,
+        "hex": "377abcaf271c",
+        "description": "7-Zip archive"
+      }
+    ],
+    ".rar": [
+      {
+        "offset": 0,
+        "hex": "526172211a07",
+        "description": "RAR archive"
+      }
+    ],
+    ".mp3": [
+      {
+        "offset": 0,
+        "hex": "494433",
+        "description": "MP3 (ID3 tag)"
+      },
+      {
+        "offset": 0,
+        "hex": "fffb",
+        "description": "MP3 (MPEG frame)"
+      },
+      {
+        "offset": 0,
+        "hex": "fff3",
+        "description": "MP3 (MPEG frame)"
+      },
+      {
+        "offset": 0,
+        "hex": "fff2",
+        "description": "MP3 (MPEG frame)"
+      }
+    ],
+    ".wav": [
+      {
+        "offset": 0,
+        "hex": "52494646",
+        "description": "WAV (RIFF container)"
+      }
+    ],
+    ".flac": [
+      {
+        "offset": 0,
+        "hex": "664c6143",
+        "description": "FLAC audio"
+      }
+    ],
+    ".ogg": [
+      {
+        "offset": 0,
+        "hex": "4f676753",
+        "description": "Ogg container"
+      }
+    ],
+    ".mp4": [
+      {
+        "offset": 4,
+        "hex": "66747970",
+        "description": "MP4 video"
+      }
+    ],
+    ".mov": [
+      {
+        "offset": 4,
+        "hex": "66747970",
+        "description": "QuickTime video"
+      }
+    ],
+    ".avi": [
+      {
+        "offset": 0,
+        "hex": "52494646",
+        "description": "AVI (RIFF container)"
+      }
+    ],
+    ".mkv": [
+      {
+        "offset": 0,
+        "hex": "1a45dfa3",
+        "description": "Matroska video"
+      }
+    ],
+    ".webm": [
+      {
+        "offset": 0,
+        "hex": "1a45dfa3",
+        "description": "WebM video"
+      }
+    ],
+    ".xml": [
+      {
+        "offset": 0,
+        "hex": "3c3f786d6c",
+        "description": "XML document"
+      }
+    ],
+    ".svg": [
+      {
+        "offset": 0,
+        "hex": "3c3f786d6c",
+        "description": "SVG (XML-based)"
+      },
+      {
+        "offset": 0,
+        "hex": "3c737667",
+        "description": "SVG element"
+      }
+    ],
+    ".wasm": [
+      {
+        "offset": 0,
+        "hex": "0061736d",
+        "description": "WebAssembly binary"
+      }
+    ]
+  }
+}
