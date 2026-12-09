@@ -25,6 +25,31 @@ The `dev` extra installs everything the tests need (the HTTP service dependencie
 
 If you use VS Code, GitHub Codespaces or another tool that supports [dev containers](https://containers.dev), open the repository in the container and skip the steps above. `.devcontainer/devcontainer.json` gives you Python 3.12 with the dev extras installed, the Ruff, mypy and Python extensions, and port 8080 forwarded for `upload-sentinel serve`. It is a convenience for a consistent environment; CI is still the authority, and it also tests Python 3.10, 3.11 and 3.13.
 
+## Branching and workflow
+
+We use a trunk-based flow (often called GitHub flow): one long-lived branch, `main`, and short-lived branches that are merged back through pull requests. There is no `develop` branch and no release branches; the project is small enough that they would only add ceremony.
+
+- **`main` is always releasable.** CI must be green on it. Nobody commits or pushes to it directly, and it is never force-pushed. Every change arrives through a reviewed pull request.
+- **Branch from the latest `main`** and give the branch a type prefix and a short kebab-case description:
+
+  | Prefix | Use for |
+  | --- | --- |
+  | `feat/` | a new check, option or capability |
+  | `fix/` | a bug fix, including a validation bypass |
+  | `docs/` | documentation only |
+  | `test/` | tests or conformance vectors only |
+  | `refactor/` | behaviour-preserving restructuring |
+  | `chore/` | tooling, CI, dependencies, repository housekeeping |
+
+  For example `fix/trailing-dot-space-extension` or `docs/gitflow`.
+- **Keep branches short-lived**, days rather than weeks, and small (see below). Long-running branches drift from `main` and produce the large, unreviewable pull requests we are trying to avoid.
+- **Commit messages:** a summary line in the imperative mood, 72 characters or fewer ("Ignore trailing dots and spaces when determining a file's extension"), then a blank line and a body that explains *why*, not what. Commits are kept in the history, so make them meaningful; squash noise like "fix typo" or "wip" before you open the pull request, and do not rewrite history once review has started.
+- **Open the pull request against `main`** and let CI run. A pull request is ready for review when CI is green and the description says what changed and why.
+- **Keep your branch current by merging `main` into it**, not by rebasing, once anyone has looked at it. Never force-push a branch that is under review.
+- **Merging:** a maintainer merges with a merge commit once CI is green and the review is done. The branch is deleted after the merge. Do not merge your own pull request unless you are a maintainer and the review is complete.
+- **Hotfixes follow the same flow.** Only the latest `main` is supported, so a fix is an ordinary `fix/` branch, reviewed and merged as quickly as it can be done safely. Vulnerabilities are first reported and fixed privately (see [Reporting security issues](#reporting-security-issues)).
+- **Releases** are cut by maintainers by tagging `main` as `vMAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org); while the project is pre-1.0, a minor version may include breaking changes, which the release notes will call out).
+
 ## Before you open a pull request
 
 Run the same checks CI runs:
@@ -120,7 +145,7 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 
 ## Pull request review
 
-A maintainer will review your change. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). Please keep your branch up to date by merging `main` rather than rebasing once review has started, and don't force-push over review comments.
+A maintainer will review your change. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). See [Branching and workflow](#branching-and-workflow) for how to keep your branch up to date once review has started.
 
 ## License
 
