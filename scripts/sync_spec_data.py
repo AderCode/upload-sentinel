@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy spec/data/*.json into the Python package (spec/data is the source of truth).
 
-    python scripts/sync_spec_data.py          # copy
-    python scripts/sync_spec_data.py --check  # exit 1 if the copies are out of date
+python scripts/sync_spec_data.py          # copy
+python scripts/sync_spec_data.py --check  # exit 1 if the copies are out of date
 """
 
 from __future__ import annotations

@@ -24,6 +24,12 @@ _RULES = _spec.rules()
 # Characters that should never appear in filenames (plus NUL)
 DANGEROUS_CHARS = set(_RULES["dangerous_filename_chars"]) | {"\x00"}
 
+# Control characters (C0 and DEL) are never legitimate in a filename: they enable log and
+# header injection and terminal tricks. Inclusive code point ranges.
+CONTROL_RANGES: list[tuple[int, int]] = [
+    tuple(r) for r in _RULES["dangerous_filename_control_ranges"]
+]
+
 # Path traversal patterns (matched against the ASCII-lowercased name)
 PATH_TRAVERSAL_PATTERNS: list[str] = _RULES["path_traversal_patterns"]
 
@@ -58,7 +64,18 @@ class FilenameValidator:
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         filename = upload.filename
-        return [
+        findings = []
+        if filename == "":
+            findings.append(
+                ValidationFinding(
+                    check="filename_empty",
+                    severity=ValidationSeverity.HIGH,
+                    message="Filename is empty",
+                    owasp_reference=OWASP_REF,
+                    passed=False,
+                )
+            )
+        return findings + [
             self._check_path_traversal(filename),
             self._check_dangerous_chars(filename),
             self._check_length(filename),
@@ -97,7 +114,11 @@ class FilenameValidator:
         )
 
     def _check_dangerous_chars(self, filename: str) -> ValidationFinding:
-        found = DANGEROUS_CHARS & set(filename)
+        found = {
+            c
+            for c in filename
+            if c in DANGEROUS_CHARS or any(lo <= ord(c) <= hi for lo, hi in CONTROL_RANGES)
+        }
         if found:
             return ValidationFinding(
                 check="dangerous_characters",
@@ -170,7 +191,7 @@ class FilenameValidator:
 
     def _check_allowed_chars(self, filename: str) -> ValidationFinding:
         bad_chars = sorted({c for c in filename if not self._char_class.fullmatch(c)})
-        if bad_chars or not filename:
+        if bad_chars:
             return ValidationFinding(
                 check="allowed_characters",
                 severity=ValidationSeverity.MEDIUM,

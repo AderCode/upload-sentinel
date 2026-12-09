@@ -101,6 +101,16 @@
     "..%5c"
   ],
   "dangerous_filename_chars": "<>:\"/\\|?*",
+  "dangerous_filename_control_ranges": [
+    [
+      0,
+      31
+    ],
+    [
+      127,
+      127
+    ]
+  ],
   "default_safe_filename_chars": {
     "ranges": [
       "a-z",

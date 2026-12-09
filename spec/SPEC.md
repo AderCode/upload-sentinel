@@ -1,0 +1,195 @@
+# Upload Sentinel specification (draft 0.1)
+
+Language-neutral definition of what an Upload Sentinel implementation does. The Python
+package is the reference implementation; **this document, `spec/data/`, `spec/policy.schema.json`
+and `spec/vectors/` are the contract.** An implementation conforms when it passes every case in
+`spec/vectors/` and rejects every policy `policy.schema.json` rejects.
+
+Status: draft. Nothing is published yet, so this may change incompatibly until 1.0.
+
+## 1. Model
+
+**Input** — what is validated:
+
+| Field | Meaning |
+|---|---|
+| `filename` | Client-supplied, untrusted string, used verbatim. It is **never** turned into a filesystem path; implementations must not write the upload to disk under this name. |
+| `data` | The file's bytes (possibly only a prefix, see `size`). |
+| `content_type` | Optional client-supplied header value. |
+| `size` | The file's true size in bytes. If `len(data) < size` the input is *truncated*. Defaults to `len(data)`. |
+
+**Result** — an ordered list of *findings* plus a verdict:
+
+| Field | Meaning |
+|---|---|
+| `check` | Stable identifier of the check (e.g. `path_traversal`). |
+| `severity` | `critical`, `high`, `medium`, `low`, `info`. |
+| `passed` | Whether this check passed. |
+| `message`, `details`, `owasp_reference` | Human text. **Not** part of the contract. |
+
+The upload **passes** iff no finding with `passed = false` has severity `critical` or `high`.
+Medium and low failures are advisory (strict mode, a CLI concern, fails on any failed finding).
+`score` is `"<passed findings>/<all findings>"`.
+
+Findings are produced by validators run in a fixed order (section 4). Order inside a validator is
+fixed too. Conformance compares the exact ordered list of `(check, passed, severity)`.
+
+## 2. Text rules
+
+These are deliberately independent of language, locale and platform path libraries.
+
+- **ASCII case folding.** `lower`/`upper` change only `A-Z` / `a-z`. No Unicode or locale rules
+  (Java: never plain `toLowerCase()`; the Kelvin sign U+212A must stay as is).
+- **ASCII whitespace** is exactly space, `\t`, `\n`, `\r`, `\f`, `\v`.
+- **`basename(name)`** — the text after the last `/` or `\` (empty if the name ends in one).
+- **`split_ext(name)`** — let `i` be the index of the last `.`. If there is none or `i == 0`
+  the extension is `""` and the stem is the whole name. Otherwise stem = `name[:i]` and
+  extension = ASCII-lowercase of `name[i:]` (including the dot). So `.bashrc` has no extension,
+  `a.` has extension `.`, `archive.tar.gz` has stem `archive.tar` and extension `.gz`.
+- **Length** of a filename is its length in UTF-8 **bytes**. (Corpus inputs contain no lone
+  surrogates.)
+- **Substring matching** on file content works on raw bytes after ASCII-lowercasing the bytes.
+  Do not decode the content as text first.
+
+## 3. Policy
+
+`policy.schema.json` is normative: unknown keys, wrong types, an empty allowlist, a `blocked` list
+in allowlist mode (or `allowed` in blocklist mode) etc. are errors. Defaults:
+
+| Setting | Default |
+|---|---|
+| `extensions.mode` | `allowlist` |
+| `extensions.check_double_extensions`, `check_null_bytes` | `true` |
+| `filename.sanitize` | `true` |
+| `filename.max_length` | `255` (UTF-8 bytes) |
+| `magic_bytes.enabled` | `true` |
+| `content.check` | `true` |
+| `content.rewrite_images` | `false` (optional capability, outside conformance) |
+
+Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
+"all defaults". `file_size.max` is bytes or `<number><unit>` with unit `B|KB|MB|GB`
+(case-insensitive, binary multiples, decimal numbers allowed, value truncated toward zero; a bare
+number means bytes; ASCII digits only; surrounding ASCII whitespace allowed).
+
+Validators that are enabled, in this order (the pipeline):
+
+1. **Extension** — iff `extensions.allowed` (allowlist mode) or `extensions.blocked` (blocklist mode) is set.
+2. **Content-Type** — iff `content_types.allowed` is set.
+3. **File size** — iff `file_size.max` is set.
+4. **Filename** — iff `filename.sanitize`.
+5. **Magic bytes** — iff `magic_bytes.enabled`.
+6. **Content** — iff `content.check` or `content.rewrite_images`.
+
+## 4. Validators
+
+Constants come from `spec/data/` (`rules.json` for limits and patterns, `signatures.json`,
+`dangerous_extensions.json`, `mime_types.json`, `reserved_names.json`). Object key order in those
+files is significant where noted.
+
+### 4.1 Extension
+`name = basename(filename)`; `clean = name` with every `\x00` and every `%00` removed;
+`ext = split_ext(clean).ext`.
+
+| Finding | When | Failed severity |
+|---|---|---|
+| `null_byte_injection` | if `check_null_bytes`; always emitted; checks the **full** filename for `\x00` or `%00` | critical |
+| `double_extension` | if `check_double_extensions`; always emitted. Split `clean` on every `.` (keep empty segments) into `parts`. If `len(parts) <= 2`: passed (info). Else extensions = `"." + asciilower(p)` for `parts[1:]`; if any except the last is in the dangerous list: failed. Otherwise passed (low). | critical |
+| `extension_allowlist` | allowlist mode; passed iff `ext` is in the (ASCII-lowercased) allowlist | critical |
+| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `ext` not in it | high |
+
+### 4.2 Content-Type
+`ext = split_ext(basename(filename)).ext`. If no content type: one `content_type` finding, passed (low).
+Otherwise `ct` = ASCII-lowercase of the text before the first `;`, with leading/trailing space and tab trimmed.
+
+| Finding | When | Failed severity |
+|---|---|---|
+| `content_type_allowlist` | iff an allowlist is configured; passed iff `ct` in it | high |
+| `content_type_extension_mismatch` / `content_type_extension_match` | iff `mime_types.json` has `ext`; passed iff `ct` is one of its types | medium |
+
+### 4.3 File size
+| Finding | When | Failed severity |
+|---|---|---|
+| `file_size_empty` | only if `size == 0` (failed) | high |
+| `file_size` | always; failed iff `size > max` | high |
+
+### 4.4 Filename (examined verbatim, including directory parts)
+In order:
+
+| Finding | Rule | Failed severity |
+|---|---|---|
+| `filename_empty` | only emitted if the filename is `""` (failed) | high |
+| `path_traversal` | failed if the ASCII-lowercased name contains any of `path_traversal_patterns`, **or** contains `/` or `\` | critical |
+| `dangerous_characters` | failed if any character is in `dangerous_filename_chars`, is `\x00`, or has a code point in `dangerous_filename_control_ranges` (C0 controls and DEL) | high |
+| `filename_length` | failed iff UTF-8 byte length `> max_length` | medium |
+| `filename_format` | failed if, for `name = basename`, `stem = split_ext(name).stem`: stem starts with `.`, ` ` or `-`; stem ends with ` `; stem contains `..`; or `name` ends with `.` or ` ` | medium |
+| `allowed_characters` | failed if any character is outside the safe set (default: `A-Z a-z 0-9 - _ . space`; or exactly the characters of `allowed_chars`). `allowed_chars` is a literal set, not a regex. | medium |
+| `reserved_name` | `stem = asciiupper(basename.split(".")[0])` with trailing spaces removed; failed if in `reserved_names` | medium |
+
+### 4.5 Magic bytes
+`ext = split_ext(basename(filename)).ext`. Emits exactly one `magic_bytes` finding:
+
+- `ext` has no signatures: passed (low).
+- Else take the first `max(max signature end offset, 512)` bytes. If empty: failed (high).
+- A signature matches if `header[offset:offset+len] == bytes`. Try signatures in file order, first match wins.
+  For a `RIFF` signature on an extension listed in `riff_form_types`, `header[8:12]` must also equal that form type or the signature does not match.
+- Match: passed (info). No match: failed (high).
+
+### 4.6 Content
+If the input is truncated: exactly one finding `content_not_inspected`, failed (high); nothing else. Otherwise, with `ext = split_ext(basename(filename)).ext`, emit in this order:
+
+**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly): one `archive_integrity` failed (high), and nothing else from this group. Else, using the sizes **declared** in the central directory:
+
+| Finding | Rule | Failed severity |
+|---|---|---|
+| `archive_entry_count` | only if entries `> max_archive_entries` | high |
+| `archive_bomb` | `ratio = sum(declared uncompressed sizes) / len(data)`; always emitted; failed iff `ratio > max_decompress_ratio` | critical |
+| `archive_size` | only if the sum `> max_decompress_size` | high |
+| `archive_dangerous_contents` | only if some entry's `split_ext(basename(entry)).ext` is in the dangerous list | high |
+| `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
+
+**Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). (Rewrite check, if enabled, afterwards; outside conformance.)
+
+**SVG** (`ext` in `svg_extensions`):
+1. If data starts with `FF FE` or `FE FF`, or contains a `0x00` byte: `svg_encoding` failed (high).
+2. One `svg_script` failed (critical) per `svg_threats` entry (in order) found in the ASCII-lowercased data.
+3. Then, scanning the lowercased data for attributes `href` or `xlink:href` followed by optional ASCII whitespace, `=`, optional ASCII whitespace and a quoted (`"` or `'`) value: if any value, after trimming ASCII whitespace, does **not** start with `#`, one more `svg_script` failed (critical). At most one such finding.
+4. If there are no findings so far: one `svg_script` passed (info).
+
+**HTML** (`ext` in `html_extensions`): one `html_upload` failed (high).
+
+**Polyglot** (always, last): if the first `header_read_bytes` bytes start with `GIF` and contain `PK\x03\x04`: `polyglot_detection` failed (critical).
+
+## 5. Conformance vectors
+
+`spec/vectors/<suite>.json`:
+
+```json
+{"suite": "extensions", "cases": [{
+  "id": "extensions/php",
+  "description": "...",
+  "policy": { "version": "1", "rules": { ... } },
+  "input": {
+    "filename": "shell.php",
+    "content_type": null,
+    "declared_size": 5000,
+    "data": [ {"text": "utf-8 text"}, {"hex": "89504e47"}, {"repeat": {"hex": "00", "count": 32}}, {"file": "files/x.zip"} ]
+  },
+  "expect": { "passed": false, "findings": [ {"check": "...", "passed": false, "severity": "critical"} ] }
+}]}
+```
+
+`data` is the concatenation of its parts; `declared_size` (optional) sets `size` (so
+`declared_size > len(data)` is a truncated input). A runner builds the policy, runs the pipeline,
+and compares `passed` and the ordered finding list. `files/` holds binary inputs (zips) so ports
+need no zip writer.
+
+The Python reference generates expectations (`scripts/gen_vectors.py`). **Review the diff of any
+regeneration by eye** — the corpus is only as right as that review.
+
+## 6. Known limitations
+
+- Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
+- ZIP parsers disagree on malformed input (e.g. entry names with NUL). Python's parser truncates such names at the NUL, so this is not caught yet. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
+- `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
+- Image rewriting needs an imaging library and is optional; it is outside the vectors.
+- Magic bytes, content scans and MIME maps are best-effort defence in depth, not malware detection.

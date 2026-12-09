@@ -1,0 +1,929 @@
+{
+ "suite": "pipeline",
+ "cases": [
+  {
+   "id": "pipeline/good_pdf",
+   "description": "everything passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "resume.pdf",
+    "content_type": "application/pdf",
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/good_png",
+   "description": "everything passes (png)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "pic.png",
+    "content_type": "image/png",
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/php_as_png",
+   "description": "PHP renamed to .png: magic bytes and image content both fail",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "pic.png",
+    "content_type": "image/png",
+    "data": [
+     {
+      "text": "<?php system($_GET['c']); ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/polyglot_png_php",
+   "description": "valid PNG header with PHP inside",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "pic.png",
+    "content_type": "image/png",
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     },
+     {
+      "text": "<?php echo 1; ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/double_ext_shell",
+   "description": "classic double extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.php.png",
+    "content_type": "image/png",
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/traversal_everything",
+   "description": "traversal name with a disallowed extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "../../etc/passwd",
+    "content_type": "text/plain",
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/empty_pdf",
+   "description": "empty file named .pdf",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": "application/pdf",
+    "data": []
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size_empty",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/all_defaults",
+   "description": "no policy rules at all: filename, magic bytes and content are on",
+   "policy": {
+    "version": "1"
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pipeline/finding_order",
+   "description": "findings follow validator order: extension, content-type, size, filename, magic, content",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".jpg"
+      ]
+     },
+     "content_types": {
+      "allowed": [
+       "application/pdf",
+       "image/png",
+       "image/jpeg"
+      ]
+     },
+     "file_size": {
+      "max": "1MB"
+     }
+    }
+   },
+   "input": {
+    "filename": "bad name.php",
+    "content_type": "text/html",
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "content_type_allowlist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  }
+ ]
+}

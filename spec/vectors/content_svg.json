@@ -1,0 +1,796 @@
+{
+ "suite": "content_svg",
+ "cases": [
+  {
+   "id": "content_svg/clean",
+   "description": "plain svg",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"5\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/script",
+   "description": "script element",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/script_upper",
+   "description": "script, uppercase",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><SCRIPT>alert(1)</SCRIPT></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/onload",
+   "description": "onload handler",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg onload=\"alert(1)\"/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/onerror",
+   "description": "onerror handler",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><image onerror=\"x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/onclick",
+   "description": "onclick handler",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><a onclick=\"x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/onmouseover",
+   "description": "onmouseover handler",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><a onmouseover=\"x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/js_uri",
+   "description": "javascript: link",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><a href=\"javascript:alert(1)\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/data_html",
+   "description": "data:text/html URI",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><a href=\"data:text/html;base64,AA\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/xlink_fragment_ok",
+   "description": "xlink:href to a fragment is harmless",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\"><defs><circle id=\"c\"/></defs><use xlink:href=\"#c\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_fragment_ok",
+   "description": "href to a fragment is harmless",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><use href=\"#c\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_external",
+   "description": "href to an external resource",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><image href=\"http://evil.example/x.png\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/xlink_external",
+   "description": "xlink:href to an external resource",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><image xlink:href=\"https://evil.example/x.png\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_whitespace",
+   "description": "whitespace around '=' does not hide the href",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><use href\t=\n\"http://e.example/x.svg#a\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_single_quote",
+   "description": "single-quoted href",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><image href='http://e.example/x.png'/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_empty",
+   "description": "empty href is not a fragment",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><use href=\"\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/href_space_then_fragment",
+   "description": "leading space before # is trimmed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><use href=\" #c\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/utf16_le_bom",
+   "description": "UTF-16LE with BOM cannot be scanned",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "fffe"
+     },
+     {
+      "hex": "3c0073007600670020006f006e006c006f00610064003d0022002200"
+     },
+     {
+      "hex": "3e00"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/utf16_be_bom",
+   "description": "UTF-16BE with BOM cannot be scanned",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "feff"
+     },
+     {
+      "hex": "003c0073007600670029"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/nul_byte",
+   "description": "embedded NUL bytes suggest UTF-16 without BOM",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg>"
+     },
+     {
+      "hex": "00"
+     },
+     {
+      "text": "</svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/utf8_bom_ok",
+   "description": "UTF-8 BOM is fine",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "efbbbf"
+     },
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/multi_threat",
+   "description": "several threats, one finding each in list order",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg onload=\"x\"><script></script><a href=\"javascript:x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  }
+ ]
+}

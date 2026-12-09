@@ -23,6 +23,8 @@ python/  java/  js/    # one package each, each with a conformance runner
 
 ## Phase 0 — make Python a clean reference
 
+_Status: done on branch `feat/phase0-spec` (spec in `spec/`, corpus in `spec/vectors/`)._
+
 1. **Bytes in, not paths in.** Validators take `(filename, bytes/stream, content_type)`. Ports never touch disk.
 2. **Extract data tables** (signatures, dangerous extensions, MIME map, reserved names) into `spec/data/`.
 3. **Pin down behaviour that differs across languages:**

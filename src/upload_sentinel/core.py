@@ -100,9 +100,9 @@ class UploadSentinel:
             self._validators.append(ContentValidator(rewrite_images=rewrite_images))
 
     @classmethod
-    def from_policy(cls, policy_path: str | Path) -> UploadSentinel:
-        """Create an UploadSentinel from a YAML policy file."""
-        policy = Policy.load(policy_path)
+    def from_policy(cls, policy_path: str | Path | Policy) -> UploadSentinel:
+        """Create an UploadSentinel from a YAML policy file (or an already-parsed Policy)."""
+        policy = policy_path if isinstance(policy_path, Policy) else Policy.load(policy_path)
         return cls(
             allowed_extensions=policy.allowed_extensions,
             blocked_extensions=policy.blocked_extensions,
@@ -140,7 +140,7 @@ class UploadSentinel:
         if not path.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
 
-        return self._run(UploadInput.from_path(path, content_type, self._inspect_limit))
+        return self.validate_upload(UploadInput.from_path(path, content_type, self._inspect_limit))
 
     def validate_bytes(
         self,
@@ -158,9 +158,12 @@ class UploadSentinel:
         Returns:
             ValidationResult with all findings.
         """
-        return self._run(UploadInput(filename=filename, data=data, content_type=content_type))
+        return self.validate_upload(
+            UploadInput(filename=filename, data=data, content_type=content_type)
+        )
 
-    def _run(self, upload: UploadInput) -> ValidationResult:
+    def validate_upload(self, upload: UploadInput) -> ValidationResult:
+        """Validate a prepared :class:`UploadInput` (the primitive the other methods build on)."""
         result = ValidationResult(filename=upload.filename, file_size=upload.size)
         for validator in self._validators:
             result.findings.extend(validator.validate(upload))

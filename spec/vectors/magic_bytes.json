@@ -1,0 +1,1248 @@
+{
+ "suite": "magic_bytes",
+ "cases": [
+  {
+   "id": "magic_bytes/png_ok",
+   "description": "PNG signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/png_spoofed_php",
+   "description": "PHP code named .png",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php system($_GET['c']); ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/png_is_jpeg",
+   "description": "JPEG named .png (reports actual type)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffe000104a46494600"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/jpg_ok",
+   "description": "JPEG signature (.jpg)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffe000104a46494600"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/jpeg_ok",
+   "description": "JPEG signature (.jpeg)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpeg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffe000104a46494600"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/gif87",
+   "description": "GIF87a",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "text": "GIF87a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/gif89",
+   "description": "GIF89a",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "text": "GIF89a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/pdf_ok",
+   "description": "PDF signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/pdf_wrong",
+   "description": "text named .pdf",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "hello"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/zip_ok",
+   "description": "ZIP local header",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "text": "PK\u0003\u0004"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 20
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/docx_ok",
+   "description": "docx is a ZIP",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "text": "PK\u0003\u0004"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 20
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/gz_ok",
+   "description": "gzip",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gz",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "1f8b08"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/tar_ok",
+   "description": "tar signature at offset 257",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tar",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 257
+      }
+     },
+     {
+      "text": "ustar"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 20
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/tar_wrong",
+   "description": "tar without signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tar",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 300
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/webp_ok",
+   "description": "RIFF....WEBP",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.webp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     },
+     {
+      "hex": "10000000"
+     },
+     {
+      "text": "WEBP"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/webp_is_wave",
+   "description": "RIFF container with the wrong form type",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.webp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     },
+     {
+      "hex": "10000000"
+     },
+     {
+      "text": "WAVE"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/wav_ok",
+   "description": "RIFF....WAVE",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.wav",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     },
+     {
+      "hex": "10000000"
+     },
+     {
+      "text": "WAVE"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/wav_is_avi",
+   "description": "AVI named .wav",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.wav",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     },
+     {
+      "hex": "10000000"
+     },
+     {
+      "text": "AVI "
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/avi_ok",
+   "description": "RIFF....AVI<space>",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.avi",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     },
+     {
+      "hex": "10000000"
+     },
+     {
+      "text": "AVI "
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/riff_short",
+   "description": "RIFF header too short for a form type",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.webp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "RIFF"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/mp4_ok",
+   "description": "ftyp at offset 4",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.mp4",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "00000018"
+     },
+     {
+      "text": "ftypmp42"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/mp3_id3",
+   "description": "MP3 with ID3",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.mp3",
+    "content_type": null,
+    "data": [
+     {
+      "text": "ID3"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/mp3_frame",
+   "description": "MP3 frame sync",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.mp3",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "fffb"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 16
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/svg_tag",
+   "description": "SVG starting with <svg",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns='http://www.w3.org/2000/svg'/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/svg_xml",
+   "description": "SVG starting with <?xml",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?xml version='1.0'?><svg/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/svg_wrong",
+   "description": "SVG without a signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "  <svg/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/ico_ok",
+   "description": "ICO",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.ico",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "00000100"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/empty",
+   "description": "empty file has no signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": []
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/unknown_ext",
+   "description": "unknown extension passes with a LOW note",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.xyz",
+    "content_type": null,
+    "data": [
+     {
+      "text": "anything"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/no_ext",
+   "description": "no extension passes with a LOW note",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "README",
+    "content_type": null,
+    "data": [
+     {
+      "text": "anything"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/upper_ext",
+   "description": "extension lookup is case-insensitive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "A.PNG",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a"
+     },
+     {
+      "repeat": {
+       "hex": "00",
+       "count": 32
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/disabled",
+   "description": "magic-byte check can be disabled",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": []
+   }
+  }
+ ]
+}
