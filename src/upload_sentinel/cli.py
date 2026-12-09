@@ -307,6 +307,7 @@ def audit(policy: str | None) -> None:
         ("Filename Sanitization", "Sanitize or replace user-provided filenames"),
         ("File Content Validation", "Deep content analysis (embedded scripts, polyglots)"),
         ("Upload and Download Limits", "Maximum file size enforcement"),
+        ("Antivirus / Sandbox", "Scan uploads with ClamAV or YARA (optional rules.malware)"),
         ("File Storage Location", "Store outside webroot / separate host (architectural)"),
         ("User Permissions", "Authenticate and authorize uploaders (architectural)"),
         ("Filesystem Permissions", "Least-privilege file permissions (architectural)"),
@@ -321,6 +322,7 @@ def audit(policy: str | None) -> None:
         "Filename Sanitization": p.sanitize_filename,
         "File Content Validation": p.check_content,
         "Upload and Download Limits": p.max_file_size is not None,
+        "Antivirus / Sandbox": p.malware_engine is not None,
         "File Storage Location": None,  # Architectural
         "User Permissions": None,  # Architectural
         "Filesystem Permissions": None,  # Architectural

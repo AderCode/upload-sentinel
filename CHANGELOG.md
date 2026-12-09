@@ -13,6 +13,7 @@ breaking changes, which are called out here.
 
 ### Added
 
+- Policy files can turn on malware scanning: `rules.malware` with `engine: clamd` (optional `address`, `timeout`) or `engine: yara` (`rules_path`, `timeout`). It is off unless the section is present, the policy schema and strict parser reject typos, a missing engine and keys for the other engine, and an unusable YARA rule set stops start-up. The CLI (`--policy`) and the HTTP service use it, and `audit` reports an "Antivirus / Sandbox" control.
 - `upload_sentinel.scanners.YaraScanner`: a YARA engine for the malware check (`pip install 'upload-sentinel[yara]'`). Rules come from a file, a directory of `.yar`/`.yara` files or a string, are compiled once at start-up, and a broken, empty or `include`-using rule set is an error instead of a scanner that says clean. A timeout or engine error is a scan failure.
 - `upload_sentinel.scanners.ClamdScanner`: a ClamAV engine for the malware check. It speaks clamd's INSTREAM protocol over TCP or a Unix socket using only the standard library (no extra dependency), enforces one total time budget per scan, and treats anything but an exact `OK` or `FOUND` reply as a scan failure.
 - Optional malware check: `UploadSentinel(scan_malware=scanner)` passes the file's bytes to a `Scanner` (an engine such as ClamAV or YARA, supplied by the integrator) and fails closed on a detection, an error, an unusable reply or a file too large to scan. Off by default; no engine ships yet.

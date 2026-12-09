@@ -19,6 +19,22 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+def _scanner_from_policy(policy: Policy) -> Scanner | None:
+    """Build the engine a policy names. A broken YARA rule set raises here, at start-up."""
+    if policy.malware_engine is None:
+        return None
+    from upload_sentinel.scanners import ClamdScanner, YaraScanner
+
+    options: dict[str, object] = {}
+    if policy.malware_timeout is not None:
+        options["timeout"] = policy.malware_timeout
+    if policy.malware_engine == "yara":
+        return YaraScanner(policy.malware_rules_path, **options)  # type: ignore[arg-type]
+    if policy.malware_address is not None:
+        options["address"] = policy.malware_address
+    return ClamdScanner(**options)  # type: ignore[arg-type]
+
+
 class UploadSentinel:
     """Main validation engine.
 
@@ -111,6 +127,7 @@ class UploadSentinel:
         """Create an UploadSentinel from a YAML policy file (or an already-parsed Policy)."""
         policy = policy_path if isinstance(policy_path, Policy) else Policy.load(policy_path)
         return cls(
+            scan_malware=_scanner_from_policy(policy),
             allowed_extensions=policy.allowed_extensions,
             blocked_extensions=policy.blocked_extensions,
             allowed_content_types=policy.allowed_content_types,
