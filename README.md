@@ -311,6 +311,20 @@ Here's what Upload Sentinel detects in practice:
 | 500MB file on a 10MB limit | File size enforcement | HIGH |
 | `CON.txt` (Windows reserved name) | Reserved name check | MEDIUM |
 
+## Limitations
+
+Upload Sentinel is one layer of defence, not a complete one. Know what it does not do:
+
+- **It is not a malware scanner.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Add an antivirus engine where your risk calls for it.
+- **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says. An allowlist plus the magic-byte check keeps a mismatched file from slipping through, so use both rather than a blocklist alone.
+- **Only ZIP-based archives are inspected, and only one level deep.** Nested archives are not opened, and other formats (`.tar`, `.gz`, `.7z`, `.rar`) are not parsed, so allow them only if you handle them yourself.
+- **Archive sizes are the sizes the archive declares,** and a malicious archive can lie. Never extract based on these checks alone; enforce limits while extracting.
+- **Files larger than the inspection limit fail closed.** If a file is too big to inspect (100 MB by default), the result is a HIGH `content_not_inspected` finding rather than a pass.
+- **Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this guidance but cannot enforce it.
+- **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`).
+
+Found a bypass? Please report it privately, see [SECURITY.md](SECURITY.md).
+
 ## Specification and conformance
 
 Behaviour is defined language-neutrally in [`spec/SPEC.md`](spec/SPEC.md), with shared data in `spec/data/`, a policy [JSON Schema](spec/policy.schema.json) and ~200 conformance vectors in `spec/vectors/`. The Python package is the reference implementation; any port must pass the same vectors. See [`docs/multi-language-plan.md`](docs/multi-language-plan.md).
