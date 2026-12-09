@@ -440,6 +440,142 @@
    }
   },
   {
+   "id": "content_archive/hidden_in_comment",
+   "description": "benign archive hidden in the end record's comment",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_inner_in_comment.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/prefixed",
+   "description": "data before the archive",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_prefixed.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/trailing_junk",
+   "description": "data after the end record",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_trailing_junk.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/comment_ok",
+   "description": "an archive comment that reaches the end is fine",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_comment_ok.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/symlink",
    "description": "symbolic link entry",
    "policy": {

@@ -212,6 +212,46 @@ class TestFalsePositives:
         findings = ContentValidator().validate(UploadInput("a.zip", data))
         assert not [f for f in findings if f.check == "archive_symlink"]
 
+    @staticmethod
+    def _plain_zip(entries, comment=b""):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            for name, data in entries:
+                zf.writestr(name, data)
+            zf.comment = comment
+        return buf.getvalue()
+
+    def _hidden_archive_cases(self):
+        benign = self._plain_zip([("a.txt", b"hi")])
+        evil = self._plain_zip([("../../evil.txt", b"x")])
+        # a benign archive hiding in the outer archive's end-record comment
+        outer = bytearray(evil)
+        eocd = outer.rfind(b"PK\x05\x06")
+        outer[eocd + 20 : eocd + 22] = len(benign).to_bytes(2, "little")
+        return {
+            "inner_in_comment": bytes(outer[: eocd + 22]) + benign,
+            "evil_then_benign": evil + benign,
+            "benign_then_evil": benign + evil,
+            "trailing_junk": evil + b"JUNK" * 10,
+            "leading_junk": b"JUNK" * 10 + benign,
+            "empty_with_leading_junk": b"JUNK" + self._plain_zip([]),
+        }
+
+    def test_data_before_or_after_the_archive_is_not_accepted(self):
+        for name, data in self._hidden_archive_cases().items():
+            findings = ContentValidator().validate(UploadInput("a.zip", data))
+            assert [f.check for f in findings if not f.passed] == ["archive_integrity"], name
+
+    def test_a_plain_archive_comment_and_nested_zips_are_fine(self):
+        inner = self._plain_zip([("in.txt", b"x")])
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:  # stored: inner bytes visible
+            zf.writestr("nested.dat", inner)
+            zf.comment = b"made by a tool"
+        for data in [buf.getvalue(), self._plain_zip([]), self._plain_zip([("a.txt", b"x")])]:
+            findings = ContentValidator().validate(UploadInput("a.zip", data))
+            assert not [f for f in findings if not f.passed]
+
     def test_symlink_is_reported_after_traversal_and_dangerous_findings(self):
         data = self._zip_with_mode(
             [("link", b"/etc", 0o120777), ("run.php", b"x", 0o100644), ("../x", b"x", 0o100644)]

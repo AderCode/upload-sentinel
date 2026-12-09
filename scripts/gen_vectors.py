@@ -111,6 +111,23 @@ def make_zip(entries: list[tuple[str, bytes]], compress: bool = True) -> bytes:
     return buf.getvalue()
 
 
+def make_hidden_archives() -> dict[str, bytes]:
+    """Zips where one reader sees a benign archive and another sees a hostile one."""
+    benign = make_zip([("a.txt", b"hi")])
+    evil = make_zip([("../../evil.txt", b"x")])
+    outer = bytearray(evil)
+    eocd = outer.rfind(b"PK\x05\x06")
+    outer[eocd + 20 : eocd + 22] = len(benign).to_bytes(2, "little")
+    commented = bytearray(benign)
+    commented[-2:] = (14).to_bytes(2, "little")
+    return {
+        "zip_inner_in_comment.zip": bytes(outer[: eocd + 22]) + benign,
+        "zip_prefixed.zip": evil + benign,
+        "zip_trailing_junk.zip": evil + b"JUNK" * 10,
+        "zip_comment_ok.zip": bytes(commented) + b"made by a tool",
+    }
+
+
 def make_zip_modes(entries: list[tuple[str, bytes, int]], create_system: int = 3) -> bytes:
     """A zip whose entries carry the given Unix modes in the high 16 bits of external_attr."""
     buf = io.BytesIO()
@@ -136,6 +153,7 @@ def write_files() -> None:
         "zip_slip_drive.zip": make_zip([("C:/evil.txt", b"x")]),
         "zip_slip_backslash.zip": make_zip([("a\\..\\evil.txt", b"x")]),
         "zip_dotdot_in_name_ok.zip": make_zip([("notes..final.txt", b"x"), ("d/a..b.txt", b"x")]),
+        **make_hidden_archives(),
         "zip_symlink.zip": make_zip_modes([("link", b"/etc", 0o120777), ("a.txt", b"x", 0o100644)]),
         "zip_symlink_dos_host.zip": make_zip_modes([("link", b"/etc", 0o120777)], create_system=0),
         "zip_modes_ok.zip": make_zip_modes(
@@ -743,6 +761,24 @@ def build_cases() -> None:
         "'..' inside a name is not traversal",
         "a.zip",
         [fl("zip_dotdot_in_name_ok.zip")],
+        C,
+    )
+    case(
+        s,
+        "hidden_in_comment",
+        "benign archive hidden in the end record's comment",
+        "a.zip",
+        [fl("zip_inner_in_comment.zip")],
+        C,
+    )
+    case(s, "prefixed", "data before the archive", "a.zip", [fl("zip_prefixed.zip")], C)
+    case(s, "trailing_junk", "data after the end record", "a.zip", [fl("zip_trailing_junk.zip")], C)
+    case(
+        s,
+        "comment_ok",
+        "an archive comment that reaches the end is fine",
+        "a.zip",
+        [fl("zip_comment_ok.zip")],
         C,
     )
     case(s, "symlink", "symbolic link entry", "a.zip", [fl("zip_symlink.zip")], C)

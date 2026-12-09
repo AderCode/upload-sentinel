@@ -49,6 +49,28 @@ _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
 _SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
 
+_EOCD_SIGNATURE = b"PK\x05\x06"
+_EOCD_SIZE = 22
+
+
+def _is_canonical_zip(data: bytes, entries: list[zipfile.ZipInfo]) -> bool:
+    """True if the end record is the last thing in the data and the entries start at offset 0.
+
+    The last end-of-central-directory record must be followed by exactly its declared comment,
+    and the first entry (after any prefix correction the reader applied) must sit at offset 0;
+    an archive with no entries must be just its end record plus comment.
+    """
+    eocd = data.rfind(_EOCD_SIGNATURE)
+    if eocd < 0 or eocd + _EOCD_SIZE > len(data):
+        return False
+    comment_length = int.from_bytes(data[eocd + 20 : eocd + 22], "little")
+    if eocd + _EOCD_SIZE + comment_length != len(data):
+        return False
+    if entries:
+        return min(e.header_offset for e in entries) == 0
+    return eocd == 0
+
+
 _S_IFMT = 0o170000
 _S_IFLNK = 0o120000
 
@@ -151,6 +173,20 @@ class ContentValidator:
                     "archive_integrity",
                     ValidationSeverity.HIGH,
                     "File has an archive extension but is not a valid ZIP archive",
+                )
+            ]
+
+        # Data before the first entry or after the end record lets two readers see two different
+        # archives: a reader that takes the last end record (Python, unzip) and one that walks
+        # the entries in file order. A real document or archive has neither.
+        if not _is_canonical_zip(data, entries):
+            return [
+                _fail(
+                    "archive_integrity",
+                    ValidationSeverity.HIGH,
+                    "Archive has data before its first entry or after its end record",
+                    "Readers can disagree about which archive this is, so its entry list "
+                    "cannot be trusted.",
                 )
             ]
 

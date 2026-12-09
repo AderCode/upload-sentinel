@@ -141,7 +141,7 @@ In order:
 ### 4.6 Content
 If the input is truncated: exactly one finding `content_not_inspected`, failed (high); nothing else. Otherwise, with `ext = split_ext(basename(filename)).ext`, emit in this order:
 
-**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly), or any entry name, taken from the file *before* any truncation, contains a NUL byte: one `archive_integrity` failed (high), and nothing else from this group. Else, using the sizes **declared** in the central directory:
+**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly), or any entry name, taken from the file *before* any truncation, contains a NUL byte: one `archive_integrity` failed (high), and nothing else from this group. The same goes for an archive that is **not canonical**: the last end-of-central-directory record (found by searching from the end of the data) must be followed by exactly its declared comment length, and the first entry must start at offset 0, counted after correcting for data before the archive the way Python's `zipfile` does (end record position minus central directory size minus central directory offset, minus the ZIP64 record and locator when present) (an archive with no entries must start with its end record), so nothing may come before the first entry or after the end record. Else, using the sizes **declared** in the central directory:
 
 | Finding | Rule | Failed severity |
 |---|---|---|
@@ -211,6 +211,7 @@ regeneration by eye** — the corpus is only as right as that review.
 ## 6. Known limitations
 
 - `archive_symlink` reads only the Unix mode in the central directory. A link defined by anything else (for example an extra field) is not detected.
+- The canonical-ZIP rule only covers the edges of the file. Local headers that the central directory does not list, gaps between entries, and a local header whose name or sizes differ from the central directory are **not** detected, so a streaming reader and a central-directory reader can still disagree about entries inside the body.
 - Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
 - ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
