@@ -91,6 +91,10 @@ INVALID = [
     {"rules": {"malware": {"engine": "clamd", "timeout": True}}},
     {"rules": {"malware": {"engine": "clamd", "timeout": "10"}}},
     {"rules": {"malware": {"engine": "clamd", "enabled": False}}},
+    {"rules": {"malware": {"engine": "clamd", "address": " h:1"}}},
+    {"rules": {"malware": {"engine": "clamd", "timeout": 86401}}},
+    {"rules": {"malware": {"engine": ["clamd"]}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": 5}}},
 ]
 
 

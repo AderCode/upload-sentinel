@@ -72,9 +72,9 @@
           "required": ["engine"],
           "properties": {
             "engine": {"enum": ["clamd", "yara"]},
-            "address": {"type": "string", "minLength": 1, "description": "clamd only: host:port or an absolute Unix socket path. Default 127.0.0.1:3310."},
+            "address": {"type": "string", "minLength": 1, "pattern": "^\\S([\\s\\S]*\\S)?$", "description": "clamd only: host:port or an absolute Unix socket path. Default 127.0.0.1:3310."},
             "rules_path": {"type": "string", "minLength": 1, "description": "yara only, required: a rule file or a directory of .yar/.yara files. Relative paths are resolved against the policy file's directory."},
-            "timeout": {"type": "number", "exclusiveMinimum": 0, "description": "Seconds allowed for one scan (default 10)."}
+            "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": 86400, "description": "Seconds allowed for one scan (default 10, at most 86400)."}
           },
           "if": {"properties": {"engine": {"const": "yara"}}, "required": ["engine"]},
           "then": {"required": ["rules_path"], "not": {"type": "object", "required": ["address"]}},

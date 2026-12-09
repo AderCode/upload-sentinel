@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,6 +56,9 @@ def _str_list(where: str, value: object) -> list[str] | None:
     return value
 
 
+MAX_MALWARE_TIMEOUT = 86400  # one day; keeps the value inside what sockets and YARA accept
+
+
 def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     engine = mal.get("engine")
     if engine not in ("clamd", "yara"):
@@ -74,14 +76,19 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
             raise ValueError(f"Invalid policy: rules.malware.{key} must be a non-empty string")
     if engine == "yara" and "rules_path" not in mal:
         raise ValueError("Invalid policy: rules.malware.rules_path is required with engine: yara")
+    address = mal.get("address")
+    if isinstance(address, str) and address != address.strip():
+        raise ValueError("Invalid policy: rules.malware.address has leading or trailing whitespace")
     timeout = mal.get("timeout")
     if "timeout" in mal and (
         isinstance(timeout, bool)
         or not isinstance(timeout, (int, float))
-        or not math.isfinite(timeout)
-        or timeout <= 0
+        or not 0 < timeout <= MAX_MALWARE_TIMEOUT
     ):
-        raise ValueError("Invalid policy: rules.malware.timeout must be a number greater than zero")
+        raise ValueError(
+            f"Invalid policy: rules.malware.timeout must be a number of seconds "
+            f"greater than zero and at most {MAX_MALWARE_TIMEOUT}"
+        )
     policy.malware_engine = engine
     policy.malware_address = mal.get("address")
     policy.malware_rules_path = mal.get("rules_path")
@@ -160,7 +167,7 @@ class Policy:
 
         policy = cls._from_dict(data)
         if policy.malware_rules_path is not None:
-            policy.malware_rules_path = str(path.parent / policy.malware_rules_path)
+            policy.malware_rules_path = str(path.resolve().parent / policy.malware_rules_path)
         return policy
 
     @classmethod
