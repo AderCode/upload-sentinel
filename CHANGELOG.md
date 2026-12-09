@@ -7,19 +7,36 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
+Optional malware scanning, a much stricter ZIP check, and an OWASP ASVS mapping. Still alpha.
+
 ### Security
 
 - Loading a file from disk no longer trusts a size measured before reading: if the file grew while being read, it is now treated as truncated (content checks fail closed) instead of being inspected as if complete.
-- A ZIP with data before its first entry or after its end record (for example a second archive hidden in the end record's comment, or one archive appended to another) now fails as `archive_integrity`. This closes the case where a reader that takes the last end record and one that walks the entries in order see two different archives at the edges of the file. Entries must also tile the file with no gaps, and each local header must agree with the central directory (name, method, flags, sizes), so an entry the directory does not list can no longer hide between entries. Entries that use a data descriptor are also inflated (in small pieces, stopping at their declared size, and only when the archive's declared sizes are within its limits) and must end exactly where the directory says, with a matching CRC and descriptor, so data cannot hide inside one; stored, bzip2, LZMA and encrypted entries with a descriptor are rejected. The end record must also confirm the directory offset and entry count that were parsed. I checked archives from Python, Info-ZIP and bsdtar, including streaming and ZIP64 output, and they pass. Padding between entries is rejected.
+- ZIP archives are now checked for **structure**, so the entry list the checks inspect is the one an extractor would see. Each of these fails as `archive_integrity` (high):
+  - data before the first entry or after the end record (for example one archive hidden in another's end-record comment, or appended to it);
+  - entries that do not tile the file with no gap, overlap or duplicate, or whose local header disagrees with the central directory (signature, method, flags, name, sizes, CRC);
+  - an end record that does not confirm the directory offset and entry count that were parsed, or that spans more than one disk;
+  - an entry that uses a data descriptor but is not deflate (stored, bzip2, LZMA and encrypted ones are rejected), whose stream does not end exactly where the directory says, or whose size, CRC or descriptor do not match. These are inflated in small pieces, stopping at the declared size, and only when the archive's declared sizes are within the limits.
+- A ZIP entry that is a symbolic link is now a HIGH `archive_symlink` finding (ASVS 5.2.5), read from the Unix mode in the central directory.
+
+Not covered, and stated in `spec/SPEC.md` section 6: entries without a data descriptor are tied to the directory by size only (not inflated), links defined through extra fields, ZIP64 end records skip the declared-offset comparison, and formats other than ZIP are not parsed.
 
 ### Added
 
-- A ZIP entry that is a symbolic link is now a HIGH `archive_symlink` finding (ASVS 5.2.5). It reads the Unix mode in the central directory, so a link entry that an extractor would recreate is now rejected. Links defined any other way (extra fields) and non-ZIP formats are not detected.
-- `examples/clamav/`: a docker-compose example running the HTTP service next to a ClamAV daemon, and a README section on malware scanning.
-- Policy files can turn on malware scanning: `rules.malware` with `engine: clamd` (optional `address`, `timeout`) or `engine: yara` (`rules_path`, `timeout`). It is off unless the section is present, the policy schema and strict parser reject typos, a missing engine and keys for the other engine, and an unusable YARA rule set stops start-up. The CLI (`--policy`) and the HTTP service use it, and `audit` reports an "Antivirus / Sandbox" control.
-- `upload_sentinel.scanners.YaraScanner`: a YARA engine for the malware check (`pip install 'upload-sentinel[yara]'`). Rules come from a file, a directory of `.yar`/`.yara` files or a string, are compiled once at start-up, and a broken, empty or `include`-using rule set is an error instead of a scanner that says clean. A timeout or engine error is a scan failure.
-- `upload_sentinel.scanners.ClamdScanner`: a ClamAV engine for the malware check. It speaks clamd's INSTREAM protocol over TCP or a Unix socket using only the standard library (no extra dependency), enforces one total time budget per scan, and treats anything but an exact `OK` or `FOUND` reply as a scan failure.
-- Optional malware check: `UploadSentinel(scan_malware=scanner)` passes the file's bytes to a `Scanner` (an engine such as ClamAV or YARA, supplied by the integrator) and fails closed on a detection, an error, an unusable reply or a file too large to scan. Off by default; no engine ships yet.
+- Optional malware scanning. It is off unless you turn it on.
+  - `UploadSentinel(scan_malware=scanner)` passes the file's bytes to a `Scanner` and fails closed on a detection, an error, an unusable reply or a file too large to scan.
+  - `upload_sentinel.scanners.ClamdScanner` speaks clamd's INSTREAM protocol over TCP or a Unix socket using only the standard library, with one total time budget per scan.
+  - `upload_sentinel.scanners.YaraScanner` (`pip install 'upload-sentinel[yara]'`) takes rules from a file, a directory or a string, compiles them once at start-up, and refuses an empty, broken, private-only or `include`-using rule set.
+  - Policy files: `rules.malware` with `engine: clamd` (optional `address`, `timeout`) or `engine: yara` (`rules_path`, `timeout`). The schema and strict parser reject typos, a missing engine and the other engine's keys; the CLI (`--policy`) and the HTTP service use it, and `audit` reports an "Antivirus / Sandbox" control.
+  - `examples/clamav/`: a docker-compose example running the HTTP service next to a ClamAV daemon.
+- `docs/asvs-mapping.md`: how Upload Sentinel lines up with the OWASP ASVS 5.0 file-handling requirements, with what is supported, partial, left to the integrator or not covered.
+
+### Changed
+
+- **Stricter ZIP handling (may reject files that passed before):** ZIPs with symlink entries, self-extractors and launcher prefixes, padding between entries, or stored/bzip2/LZMA entries that use a data descriptor now fail. Ordinary documents, jars and archives from Python, Info-ZIP and bsdtar passed my checks, including streaming and ZIP64 output; Office, LibreOffice and `jar` output was not tested.
+- The README no longer says the HTTP service validates in a temporary directory: the validators work on bytes in memory, though the multipart parser may spool a large upload to a temporary file.
 
 ## [0.1.0] - 2026-12-09
 
@@ -59,5 +76,6 @@ First release (alpha).
 - Content checks are on by default.
 - Validators take an `UploadInput` (filename, bytes, content type) instead of a path.
 
-[Unreleased]: https://github.com/AderCode/upload-sentinel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/AderCode/upload-sentinel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AderCode/upload-sentinel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AderCode/upload-sentinel/releases/tag/v0.1.0
