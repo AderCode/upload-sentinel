@@ -46,12 +46,21 @@ dev = [
     "mypy>=1.0",
     "Pillow>=10.0",
     "types-PyYAML",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
 ]
 rich = [
     "rich>=13.0",
 ]
 image = [
     "Pillow>=10.0",
+]
+serve = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
 ]
 
 [project.scripts]

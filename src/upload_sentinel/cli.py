@@ -243,27 +243,7 @@ def scan(
     if json_output:
         import json
 
-        output = []
-        for r in results:
-            output.append(
-                {
-                    "filename": r.filename,
-                    "file_size": r.file_size,
-                    "passed": r.passed if not strict else len(r.failed_checks) == 0,
-                    "score": r.score,
-                    "findings": [
-                        {
-                            "check": f.check,
-                            "severity": f.severity.value,
-                            "message": f.message,
-                            "passed": f.passed,
-                            "owasp_reference": f.owasp_reference,
-                            "details": f.details,
-                        }
-                        for f in r.findings
-                    ],
-                }
-            )
+        output = [r.to_dict(strict=strict) for r in results]
         click.echo(json.dumps(output, indent=2))
 
     sys.exit(0 if all_passed else 1)
@@ -370,3 +350,45 @@ def audit(policy: str | None) -> None:
         "  in your application infrastructure."
     )
     click.echo()
+
+
+@main.command()
+@click.option(
+    "-p",
+    "--policy",
+    envvar="UPLOAD_SENTINEL_POLICY",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="YAML policy file (or set UPLOAD_SENTINEL_POLICY). Required: a server must not run "
+    "with implicit rules.",
+)
+@click.option("--host", default="127.0.0.1", show_default=True, help="Interface to bind.")
+@click.option("--port", default=8080, show_default=True, type=int, help="Port to listen on.")
+@click.option(
+    "--api-key-env",
+    default="UPLOAD_SENTINEL_API_KEY",
+    show_default=True,
+    help="Name of the environment variable holding the API key. If it is set, every "
+    "/v1/validate request must send it as 'Authorization: Bearer <key>' or 'X-API-Key'.",
+)
+def serve(policy: str, host: str, port: int, api_key_env: str) -> None:
+    """Run an HTTP validation service (requires: pip install upload-sentinel[serve])."""
+    import os
+
+    try:
+        import uvicorn
+
+        from upload_sentinel.server import create_app
+    except ImportError as e:
+        raise click.ClickException(
+            "The server needs extra dependencies. Install with: "
+            "pip install 'upload-sentinel[serve]'"
+        ) from e
+
+    app = create_app(policy, api_key=os.environ.get(api_key_env) or None)
+    if not os.environ.get(api_key_env) and host not in ("127.0.0.1", "localhost", "::1"):
+        click.echo(
+            f"Warning: listening on {host} with no API key ({api_key_env} is unset).",
+            err=True,
+        )
+    uvicorn.run(app, host=host, port=port, log_level="info")

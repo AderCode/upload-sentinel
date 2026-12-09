@@ -55,3 +55,23 @@ jobs:
 
       - name: Check linting
         run: ruff check src/ tests/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t upload-sentinel .
+
+      - name: Smoke test
+        run: |
+          docker run -d --name sentinel -p 8080:8080 -e UPLOAD_SENTINEL_API_KEY=ci-key upload-sentinel
+          for i in $(seq 1 20); do
+            curl -fs http://127.0.0.1:8080/healthz && break || sleep 1
+          done
+          printf '%%PDF-1.4\n%%%%EOF\n' > ok.pdf
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@ok.pdf http://127.0.0.1:8080/v1/validate)" = 401
+          curl -fs -H 'X-API-Key: ci-key' -F file=@ok.pdf http://127.0.0.1:8080/v1/validate | tee out.json
+          grep -q '"passed":true' out.json
+

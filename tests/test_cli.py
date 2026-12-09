@@ -48,3 +48,22 @@ def test_json_output_exit_code_reflects_failure(tmp_path):
 def test_max_size_default_is_documented_in_help():
     result = CliRunner().invoke(main, ["scan", "--help"])
     assert "default: 10MB" in result.output
+
+
+def test_serve_requires_policy():
+    result = CliRunner().invoke(main, ["serve"])
+    assert result.exit_code != 0
+    assert "policy" in result.output.lower()
+
+
+def test_json_output_matches_to_dict(tmp_path):
+    ok = tmp_path / "ok.pdf"
+    ok.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    result = CliRunner().invoke(main, ["scan", "--json", "-e", ".pdf", str(ok)])
+    assert set(json.loads(result.output)[0]) == {
+        "filename",
+        "file_size",
+        "passed",
+        "score",
+        "findings",
+    }
