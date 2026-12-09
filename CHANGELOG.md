@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org); while it is pre-1.0, a minor version may include
+breaking changes, which are called out here.
+
+## [Unreleased]
+
+Nothing has been released yet. The first release will be 0.1.0.
+
+### Added
+
+- Library, command line (`scan`, `init`, `audit`, `serve`) and HTTP service (`POST /v1/validate`,
+  API key, request-size limit) that validate uploads against the OWASP File Upload Cheat Sheet:
+  extension allowlist/blocklist, double extensions, null bytes, Content-Type, size limits,
+  filename sanitisation, magic bytes, and content checks (ZIP bombs, Zip Slip, SVG scripts, image
+  polyglots, HTML).
+- Docker image (non-root, health check) and a development container.
+- A language-neutral specification (`spec/SPEC.md`), shared data tables, a policy JSON Schema
+  and 200+ conformance vectors, with a Python runner.
+- Property-based tests (Hypothesis) for the validators' core invariants.
+- `CONTRIBUTING.md`, `SECURITY.md`, a pull request template, and Claude Code project settings
+  (instructions, workflow hooks and skills).
+
+### Security
+
+- A ZIP entry name containing a NUL byte is rejected (`archive_integrity`); Python's zip reader
+  truncates such names, which could hide an entry's real extension or path.
+- Trailing dots and spaces in a filename are ignored when finding its extension (Windows ignores
+  them), so `shell.php.` can no longer evade an extension check or skip the content checks.
+- Content checks fail closed: an unparseable archive, a UTF-16/32 SVG, and a file too large to
+  inspect are all rejected rather than passed.
+- Filenames: a trailing newline no longer passes the character check; control characters and
+  empty names fail; reserved names are matched on the part before the first dot (`CON.tar.gz`).
+- Policy files are parsed strictly: unknown keys, wrong types, empty allowlists and mode/list
+  mismatches are errors instead of silently disabling a control.
+- `validate_bytes` no longer writes to disk, which removes a path-handling attack surface.
+
+### Changed
+
+- Requires Python 3.10 or newer.
+- Content checks are on by default.
+- Validators take an `UploadInput` (filename, bytes, content type) instead of a path.

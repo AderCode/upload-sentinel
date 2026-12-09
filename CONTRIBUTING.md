@@ -149,6 +149,20 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 - **New dependencies need a reason.** The core library has few dependencies on purpose. Heavy or optional ones belong in an extra (like `serve` or `image`).
 - **Severity matters.** A result fails only on a CRITICAL or HIGH finding. Think about which one a new check should be, and say why in the pull request.
 
+## Releasing (maintainers)
+
+Releases are published to PyPI by `.github/workflows/release.yml` when a version tag is pushed. It uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored in the repository. Nothing is published until the one-time setup below is done.
+
+**One-time setup (maintainer):** on PyPI, add a trusted publisher for this repository (owner `AderCode`, repository `upload-sentinel`, workflow `release.yml`, environment `pypi`), and create a GitHub environment named `pypi` (Settings → Environments), ideally with yourself as a required reviewer so every publish needs a manual approval.
+
+**For each release:**
+
+1. In a pull request, move the `Unreleased` entries in `CHANGELOG.md` under the new version heading and date, and set `version` in `pyproject.toml`. Merge it.
+2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The tag must equal `v` plus the version in `pyproject.toml`, or the workflow stops.
+3. The workflow rebuilds from the tag, runs the spec-data check and the tests, checks the distributions with `twine check`, and waits for the `pypi` environment approval before publishing.
+
+A published version cannot be replaced, only yanked, so check the build output before approving.
+
 ## Style
 
 `ruff` enforces formatting, import order and a set of lint rules (including the `flake8-bandit` security rules); `mypy` runs in strict mode. Line length is 100. Public functions need type annotations and short docstrings that say what they guarantee, not how they work.
