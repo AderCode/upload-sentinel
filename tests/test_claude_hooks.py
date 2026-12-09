@@ -188,6 +188,7 @@ def test_absolute_paths_are_made_relative():
     assert "sync" in guard.relevant_for_edit("/repo/spec/data/rules.json", "/repo")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the hook parses POSIX shell commands")
 def test_workdir_follows_cd_and_git_dash_c_only_into_own_worktrees(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()

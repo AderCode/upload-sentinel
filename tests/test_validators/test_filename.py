@@ -24,17 +24,17 @@ class TestPathTraversal:
 
 
 class TestDangerousChars:
-    def test_angle_brackets(self, tmp_file):
-        f = tmp_file("file<script>.txt")
+    def test_angle_brackets(self):
+        # Built in memory: Windows cannot create a file with this name on disk.
         validator = FilenameValidator()
-        findings = validator.validate(UploadInput.from_path(f))
+        findings = validator.validate(UploadInput("file<script>.txt", b"x"))
         chars = next(f for f in findings if f.check == "dangerous_characters")
         assert not chars.passed
 
-    def test_pipe_char(self, tmp_file):
-        f = tmp_file("file|cmd.txt")
+    def test_pipe_char(self):
+        # Built in memory: Windows cannot create a file with this name on disk.
         validator = FilenameValidator()
-        findings = validator.validate(UploadInput.from_path(f))
+        findings = validator.validate(UploadInput("file|cmd.txt", b"x"))
         chars = next(f for f in findings if f.check == "dangerous_characters")
         assert not chars.passed
 
