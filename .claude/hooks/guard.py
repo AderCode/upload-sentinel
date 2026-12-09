@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Claude Code hook that enforces this repository's git workflow rules.
+"""Claude Code hooks that enforce this repository's workflow rules.
 
-Wired up in ``.claude/settings.json`` as a PreToolUse hook on Bash. It blocks commands that
-break CONTRIBUTING.md (> Branching and workflow): commits or pushes on ``main``, force
-pushes, ``--no-verify``, badly named branches, and rebasing a pushed branch.
+Wired up in ``.claude/settings.json``:
 
-Blocking is done with exit code 2 and a message on stderr, which Claude Code feeds back to
-the model. Standard library only, so it runs anywhere Python 3.10+ does. Malformed hook input
-never blocks anything.
+* ``pre-bash``  (PreToolUse, Bash): blocks commands that break CONTRIBUTING.md
+  (commits or pushes on ``main``, force pushes, ``--no-verify``, badly named branches,
+  rebasing a pushed branch, oversized pull requests) and runs the quick checks
+  before ``git commit``.
+* ``post-edit`` (PostToolUse, Edit/Write): lints edited Python, re-syncs edited
+  ``spec/data`` files and reminds about the spec when behaviour files change.
+
+Blocking is done with exit code 2 and a message on stderr, which Claude Code feeds
+back to the model. Standard library only, so it runs anywhere Python 3.10+ does.
+A hook that cannot run its tool (for example ruff is not installed) says so and
+lets the action continue rather than blocking all work.
 """
 
 from __future__ import annotations
@@ -16,13 +22,20 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 PROTECTED = {"main", "master"}
+HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
 BRANCH_RE = re.compile(r"^(feat|fix|docs|test|refactor|chore)/[a-z0-9][a-z0-9._-]*$")
+GENERATED_PREFIXES = ("src/upload_sentinel/_data/",)
+PR_WARN_LINES = 300
+PR_BLOCK_LINES = 500
+REGEN_HINT_PATHS = ("src/upload_sentinel/validators/", "src/upload_sentinel/policy.py")
 
 
 @dataclass
@@ -31,11 +44,14 @@ class Context:
 
     branch: str
     branch_pushed: Callable[[], bool] = lambda: False
+    diff_lines: Callable[[], int] = lambda: 0
 
 
 @dataclass
 class Decision:
     block: str | None = None
+    notes: list[str] = field(default_factory=list)
+    run_checks: bool = False
 
 
 # --------------------------------------------------------------------------- parsing
@@ -44,6 +60,7 @@ class Decision:
 def split_commands(command: str) -> list[list[str]]:
     """Split a shell command line into simple commands, each as a token list."""
     out: list[list[str]] = []
+    command = HEREDOC_RE.sub("\n", command)  # heredoc bodies are data, not commands
     for part in re.split(r"&&|\|\||;|\||\n", command):
         try:
             tokens = shlex.split(part)
@@ -123,6 +140,43 @@ def _check_branch_creation(sub: str, args: list[str]) -> str | None:
     return None
 
 
+def _switch_target(args: list[str]) -> str | None:
+    """The branch a ``switch``/``checkout`` moves to, or None (e.g. restoring files)."""
+    if "--" in args:
+        return None
+    for i, a in enumerate(args):
+        if a in ("-c", "-C", "-b", "-B", "--create", "--force-create") and i + 1 < len(args):
+            return args[i + 1]
+    positional = [a for a in args if not a.startswith("-")]
+    return positional[0] if positional else None
+
+
+def _check_pr_create(ctx: Context) -> tuple[str | None, list[str]]:
+    if ctx.branch in PROTECTED:
+        return "Open pull requests from a feature branch, not from main.", []
+    if not BRANCH_RE.match(ctx.branch):
+        return (
+            f"Current branch '{ctx.branch}' does not follow the naming convention "
+            "(feat|fix|docs|test|refactor|chore)/kebab-case. Rename it with `git branch -m`.",
+            [],
+        )
+    lines = ctx.diff_lines()
+    if lines > PR_BLOCK_LINES:
+        return (
+            f"This branch changes {lines} lines against main (limit {PR_BLOCK_LINES}, "
+            "generated _data excluded). Pull requests must be small enough for a human to "
+            "review. Split it into stacked pull requests (see the /split-pr skill and "
+            "CONTRIBUTING.md > Keep pull requests small), or ask the maintainer to open it.",
+            [],
+        )
+    if lines > PR_WARN_LINES:
+        return None, [
+            f"This branch changes {lines} lines against main; the target is about "
+            f"{PR_WARN_LINES} or fewer. Consider splitting it before opening the pull request."
+        ]
+    return None, []
+
+
 def decide_bash(command: str, ctx: Context) -> Decision:
     """Decide what to do with a Bash command. Pure: all repository state is in ``ctx``."""
     decision = Decision()
@@ -143,16 +197,66 @@ def decide_bash(command: str, ctx: Context) -> Decision:
                         f"You are on '{ctx.branch}'. Do not commit to main; create a branch "
                         "first, e.g. `git switch -c fix/short-description`."
                     )
+                else:
+                    decision.run_checks = True
             elif sub in ("switch", "checkout"):
                 decision.block = _check_branch_creation(sub, args)
+                target = _switch_target(args)
+                if target:  # later commands in this chain run on the new branch
+                    ctx = replace(ctx, branch=target)
             elif sub == "rebase" and ctx.branch_pushed():
                 decision.block = (
                     "Do not rebase a branch that has been pushed; merge main into it instead "
                     "(CONTRIBUTING.md > Branching and workflow)."
                 )
+        elif len(tokens) >= 3 and tokens[0] == "gh" and tokens[1] == "pr" and tokens[2] == "create":
+            decision.block, notes = _check_pr_create(ctx)
+            decision.notes += notes
         if decision.block:
             return decision
     return decision
+
+
+def detect_workdir(command: str, root: str) -> str:
+    """The directory a command runs git in: its first ``cd <dir>`` or ``git -C <dir>``.
+
+    Lets the guard judge commands run in a git worktree by that worktree's branch, not by the
+    branch checked out in the main working copy. Only the project itself or one of its own
+    registered worktrees is accepted: the hook runs checks there before the user is asked to
+    approve the command, so it must never run code from an arbitrary directory.
+    """
+    known = {os.path.realpath(root)}
+    for line in _git(root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            known.add(os.path.realpath(line.removeprefix("worktree ")))
+    command = HEREDOC_RE.sub("\n", command)
+    for tokens in split_commands(command):
+        target = None
+        if tokens[0] == "cd" and len(tokens) > 1:
+            target = tokens[1]
+        elif os.path.basename(tokens[0]) == "git" and "-C" in tokens[1:-1]:
+            target = tokens[tokens.index("-C") + 1]
+        if target:
+            path = os.path.normpath(os.path.join(root, os.path.expanduser(target)))
+            if os.path.realpath(path) in known:
+                return path
+    return root
+
+
+def relevant_for_edit(path: str, root: str) -> list[str]:
+    """Return the follow-up actions for an edited file: lint, sync, regen, spec."""
+    rel = os.path.relpath(path, root) if os.path.isabs(path) else path
+    rel = rel.replace(os.sep, "/")
+    actions: list[str] = []
+    if rel.endswith(".py") and rel.split("/")[0] in ("src", "tests", "scripts"):
+        actions.append("lint")
+    if rel.startswith("spec/data/") and rel.endswith(".json"):
+        actions.append("sync")
+    if rel.startswith(REGEN_HINT_PATHS):
+        actions.append("spec-reminder")
+    if rel in ("scripts/gen_vectors.py", "spec/SPEC.md"):
+        actions.append("regen-reminder")
+    return actions
 
 
 # --------------------------------------------------------------------------- environment
@@ -173,16 +277,116 @@ def _git(root: str, *args: str) -> str:
     return out if code == 0 else ""
 
 
+def find_python(root: str) -> str:
+    venv = Path(root) / ".venv" / "bin" / "python"
+    return str(venv) if venv.exists() else (shutil.which("python3") or sys.executable)
+
+
+def _tool(root: str, module: str) -> list[str] | None:
+    exe = shutil.which(module)
+    if exe:
+        return [exe]
+    py = find_python(root)
+    code, _ = _run([py, "-m", module, "--version"], root, timeout=20)
+    return [py, "-m", module] if code == 0 else None
+
+
 def real_context(root: str) -> Context:
     branch = _git(root, "branch", "--show-current")
 
     def pushed() -> bool:
         return bool(_git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}"))
 
-    return Context(branch=branch, branch_pushed=pushed)
+    def diff_lines() -> int:
+        base = (
+            "origin/main"
+            if _git(root, "rev-parse", "--verify", "--quiet", "origin/main")
+            else "main"
+        )
+        total = 0
+        for row in _git(root, "diff", "--numstat", f"{base}...HEAD").splitlines():
+            added, deleted, path = (row.split("\t") + ["", "", ""])[:3]
+            if path.startswith(GENERATED_PREFIXES) or not (added.isdigit() and deleted.isdigit()):
+                continue
+            total += int(added) + int(deleted)
+        return total
+
+    return Context(branch=branch, branch_pushed=pushed, diff_lines=diff_lines)
+
+
+def run_precommit_checks(root: str) -> str | None:
+    """Run the quick checks CI runs. Returns a failure report, or None if all passed."""
+    failures: list[str] = []
+    skipped: list[str] = []
+    py = find_python(root)
+    steps: list[tuple[str, list[str] | None]] = []
+    ruff = _tool(root, "ruff")
+    steps.append(("ruff format --check", ruff and [*ruff, "format", "--check", "src/", "tests/"]))
+    steps.append(("ruff check", ruff and [*ruff, "check", "src/", "tests/"]))
+    steps.append(("spec data sync", [py, "scripts/sync_spec_data.py", "--check"]))
+    code, _ = _run([py, "-c", "import pytest, upload_sentinel"], root, timeout=20)
+    steps.append(
+        (
+            "pytest",
+            [py, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"] if code == 0 else None,
+        )
+    )
+    for name, cmd in steps:
+        if cmd is None:
+            skipped.append(name)
+            continue
+        rc, out = _run(cmd, root)
+        if rc != 0:
+            failures.append(f"--- {name} failed ---\n{out[-1500:]}")
+    if skipped:
+        print(f"[guard] skipped (tool not installed): {', '.join(skipped)}", file=sys.stderr)
+    if failures:
+        return "Checks failed; fix them before committing:\n\n" + "\n\n".join(failures)
+    return None
+
+
+def post_edit(path: str, root: str) -> tuple[str | None, list[str]]:
+    actions = relevant_for_edit(path, root)
+    notes: list[str] = []
+    problems: list[str] = []
+    if "lint" in actions and Path(path).exists():
+        ruff = _tool(root, "ruff")
+        if ruff:
+            for label, cmd in (
+                ("ruff check", [*ruff, "check", path]),
+                ("ruff format --check", [*ruff, "format", "--check", path]),
+            ):
+                rc, out = _run(cmd, root, timeout=40)
+                if rc != 0:
+                    problems.append(f"{label} on {path}:\n{out[-1200:]}")
+    if "sync" in actions:
+        rc, out = _run([find_python(root), "scripts/sync_spec_data.py"], root, timeout=40)
+        if rc != 0:
+            problems.append(f"sync_spec_data.py failed:\n{out[-800:]}")
+        else:
+            notes.append("spec/data changed and was synced into src/upload_sentinel/_data/.")
+    if "spec-reminder" in actions:
+        notes.append(
+            "Behaviour files changed: update spec/SPEC.md and the cases in "
+            "scripts/gen_vectors.py (then regenerate and review spec/vectors/), and add a "
+            "test that fails without the change."
+        )
+    if "regen-reminder" in actions:
+        notes.append(
+            "Run `python scripts/gen_vectors.py --table` and review the spec/vectors/ diff by hand."
+        )
+    return ("\n\n".join(problems) or None), notes
 
 
 # --------------------------------------------------------------------------- entry point
+
+
+def _emit_context(event: str, notes: list[str]) -> None:
+    if notes:
+        payload = {
+            "hookSpecificOutput": {"hookEventName": event, "additionalContext": " ".join(notes)}
+        }
+        print(json.dumps(payload))
 
 
 def main(argv: list[str]) -> int:
@@ -199,10 +403,23 @@ def main(argv: list[str]) -> int:
         tool_input = {}
 
     if mode == "pre-bash":
-        decision = decide_bash(str(tool_input.get("command", "")), real_context(root))
+        command = str(tool_input.get("command", ""))
+        root = detect_workdir(command, root)
+        decision = decide_bash(command, real_context(root))
+        if decision.block is None and decision.run_checks:
+            decision.block = run_precommit_checks(root)
         if decision.block:
             print(decision.block, file=sys.stderr)
             return 2
+        _emit_context("PreToolUse", decision.notes)
+    elif mode == "post-edit":
+        path = str(tool_input.get("file_path", ""))
+        if path:
+            problem, notes = post_edit(path, root)
+            if problem:
+                print(problem, file=sys.stderr)
+                return 2
+            _emit_context("PostToolUse", notes)
     return 0
 
 
