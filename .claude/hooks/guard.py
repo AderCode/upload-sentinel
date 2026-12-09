@@ -32,6 +32,15 @@ from pathlib import Path
 PROTECTED = {"main", "master"}
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
 BRANCH_RE = re.compile(r"^(feat|fix|docs|test|refactor|chore)/[a-z0-9][a-z0-9._-]*$")
+# Long-lived branches that carry patch releases for an older version, e.g. release/0.1.x. They are
+# only ever changed through pull requests, like main, but are created by a maintainer.
+RELEASE_RE = re.compile(r"^release/[0-9]+\.[0-9]+\.x$")
+
+
+def _is_release_branch(name: str) -> bool:
+    return bool(RELEASE_RE.match(name))
+
+
 GENERATED_PREFIXES = ("src/upload_sentinel/_data/",)
 PR_WARN_LINES = 300
 PR_BLOCK_LINES = 500
@@ -131,11 +140,12 @@ def _check_branch_creation(sub: str, args: list[str]) -> str | None:
         for i, a in enumerate(args):
             if a in ("-b", "-B") and i + 1 < len(args):
                 name = args[i + 1]
-    if name and not BRANCH_RE.match(name):
+    if name and not (BRANCH_RE.match(name) or RELEASE_RE.match(name)):
         return (
             f"Branch name '{name}' does not follow the convention. Use "
             "feat/, fix/, docs/, test/, refactor/ or chore/ followed by a lowercase "
-            "kebab-case description, e.g. fix/trailing-dot-extension."
+            "kebab-case description, e.g. fix/trailing-dot-extension (or release/X.Y.x "
+            "for a patch branch of an older release)."
         )
     return None
 
@@ -152,8 +162,8 @@ def _switch_target(args: list[str]) -> str | None:
 
 
 def _check_pr_create(ctx: Context) -> tuple[str | None, list[str]]:
-    if ctx.branch in PROTECTED:
-        return "Open pull requests from a feature branch, not from main.", []
+    if ctx.branch in PROTECTED or _is_release_branch(ctx.branch):
+        return "Open pull requests from a feature branch, not from main or a release branch.", []
     if not BRANCH_RE.match(ctx.branch):
         return (
             f"Current branch '{ctx.branch}' does not follow the naming convention "
@@ -192,10 +202,10 @@ def decide_bash(command: str, ctx: Context) -> Decision:
             elif sub == "push":
                 decision.block = _check_push(args, ctx)
             elif sub == "commit":
-                if ctx.branch in PROTECTED:
+                if ctx.branch in PROTECTED or _is_release_branch(ctx.branch):
                     decision.block = (
-                        f"You are on '{ctx.branch}'. Do not commit to main; create a branch "
-                        "first, e.g. `git switch -c fix/short-description`."
+                        f"You are on '{ctx.branch}'. Do not commit to main or a release "
+                        "branch; create a branch first, e.g. `git switch -c fix/short-description`."
                     )
                 else:
                     decision.run_checks = True

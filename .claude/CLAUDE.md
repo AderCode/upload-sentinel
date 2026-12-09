@@ -37,8 +37,8 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 
 ## Workflow rules (enforced by hooks)
 
-- Never commit or push to `main`; never force-push; never use `--no-verify`; never rebase a pushed branch (merge `main` in instead).
-- Branch names: `feat/ fix/ docs/ test/ refactor/ chore/` plus lowercase kebab-case.
+- Never commit or push to `main`, and never commit on a `release/X.Y.x` patch branch (changes reach it through pull requests, see CONTRIBUTING.md, Patching an older release; the branch rules on GitHub enforce this); never force-push; never use `--no-verify`; never rebase a pushed branch (merge `main` in instead).
+- Branch names: `feat/ fix/ docs/ test/ refactor/ chore/` plus lowercase kebab-case. Patch branches for old releases are `release/X.Y.x`, created by the maintainer only.
 - **Keep pull requests small:** one logical change, about 300 changed lines or fewer, split anything past 500 (generated `_data` excluded). Large changes become stacked PRs. Prefer many small PRs over one big one.
 - Commit messages: imperative summary of 72 characters or fewer, a body explaining why. End with the attribution line your instructions give.
 - The PR description says what changed and why, calls out behaviour changes, says where reviewers should look hardest and what you could not verify.
