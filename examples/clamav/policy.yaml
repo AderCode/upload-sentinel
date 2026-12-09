@@ -1,0 +1,16 @@
+# Policy for the ClamAV compose example (examples/clamav/docker-compose.yml).
+version: "1"
+rules:
+  extensions:
+    mode: allowlist
+    allowed: [".pdf", ".png", ".jpg", ".jpeg", ".txt"]
+
+  file_size:
+    # Keep this at or below clamd's StreamMaxLength (25M by default). A bigger file would be
+    # refused by clamd and fail the upload as malware_scan_failed.
+    max: "20MB"
+
+  malware:
+    engine: clamd
+    address: "clamav:3310"   # the compose service name; clamd is not published outside the network
+    timeout: 30              # seconds per scan; a timeout fails the upload

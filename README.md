@@ -47,6 +47,7 @@ Optional extras:
 ```bash
 pip install upload-sentinel[rich]    # Rich terminal output with colors/tables
 pip install upload-sentinel[image]   # Image rewriting support (Pillow)
+pip install upload-sentinel[yara]    # YARA rules for the optional malware check
 ```
 
 ## Quick Start
@@ -174,7 +175,7 @@ Status codes: `401` bad or missing API key, `413` body larger than the policy's 
 
 - A policy is **required** (`-p` or `UPLOAD_SENTINEL_POLICY`); the server won't run with implicit rules.
 - Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server binds to `127.0.0.1` by default; the Docker image binds `0.0.0.0`, so set a key or keep it on a private network.
-- Nothing is stored: bytes are validated in a private temp dir and discarded. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
+- Nothing is stored by the validators, which work on bytes in memory. The multipart parser behind the service may spool a large upload to a temporary file while it is received. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
 - Use the validator **in addition to** your own storage rules: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
 
 ### Java example
@@ -227,6 +228,34 @@ rules:
     check: true
     rewrite_images: false
 ```
+
+## Malware Scanning (optional)
+
+Off by default. Turn it on with a `malware` section, using a ClamAV daemon or your own YARA rules:
+
+```yaml
+rules:
+  malware:
+    engine: clamd              # or: yara
+    address: "127.0.0.1:3310"  # clamd: host:port or a Unix socket path
+    timeout: 10                # seconds per scan
+```
+
+```yaml
+rules:
+  malware:
+    engine: yara               # pip install 'upload-sentinel[yara]'
+    rules_path: ./rules        # a rule file, or a directory of .yar/.yara files
+```
+
+From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))` or `YaraScanner("rules/")`, both from `upload_sentinel.scanners`.
+
+What to know:
+
+- **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
+- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon that is down is only noticed per upload.
+- **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (25M by default). YARA rules are trusted configuration; keep them where uploads can never be written.
+- **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 
 Content checks (archives, SVG, image polyglots, HTML) are on by default in the library, policy files and CLI. Disable them with `check_content=False`, `content: {check: false}`, or `--no-content`.
 
