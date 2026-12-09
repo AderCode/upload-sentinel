@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
 from upload_sentinel.cli import main
@@ -48,3 +49,34 @@ def test_json_output_exit_code_reflects_failure(tmp_path):
 def test_max_size_default_is_documented_in_help():
     result = CliRunner().invoke(main, ["scan", "--help"])
     assert "default: 10MB" in result.output
+
+
+def test_serve_requires_policy():
+    result = CliRunner().invoke(main, ["serve"])
+    assert result.exit_code != 0
+    assert "policy" in result.output.lower()
+
+
+def test_json_output_matches_to_dict(tmp_path):
+    ok = tmp_path / "ok.pdf"
+    ok.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    result = CliRunner().invoke(main, ["scan", "--json", "-e", ".pdf", str(ok)])
+    assert set(json.loads(result.output)[0]) == {
+        "filename",
+        "file_size",
+        "passed",
+        "score",
+        "findings",
+    }
+
+
+@pytest.mark.parametrize("module", ["upload_sentinel", "upload_sentinel.cli"])
+def test_python_dash_m_runs_cli(module):
+    import subprocess
+    import sys
+
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", module, "--help"], capture_output=True, text=True, check=False
+    )
+    assert out.returncode == 0
+    assert "scan" in out.stdout

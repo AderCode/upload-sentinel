@@ -1,0 +1,16 @@
+# Example: run the service next to your app.
+#   UPLOAD_SENTINEL_API_KEY=changeme docker compose up --build
+services:
+  upload-sentinel:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      UPLOAD_SENTINEL_API_KEY: ${UPLOAD_SENTINEL_API_KEY:?set an API key}
+    volumes:
+      - ./examples/policy.yaml:/etc/upload-sentinel/policy.yaml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

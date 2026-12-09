@@ -144,6 +144,56 @@ clean_name = sanitize_filename("../../etc/passwd.pdf")
 # → "passwd.pdf" (directory components are stripped)
 ```
 
+## HTTP Service (any language)
+
+Not using Python? Run Upload Sentinel as a small service and call it over HTTP from Java, Go, Node, or anything else.
+
+```bash
+pip install 'upload-sentinel[serve]'
+upload-sentinel serve -p upload-sentinel.yaml --port 8080
+```
+
+Or with Docker (mount your own policy over the default):
+
+```bash
+docker build -t upload-sentinel .
+docker run -p 8080:8080 -e UPLOAD_SENTINEL_API_KEY=changeme \
+  -v "$PWD/upload-sentinel.yaml:/etc/upload-sentinel/policy.yaml:ro" upload-sentinel
+```
+
+```bash
+curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/validate
+```
+
+| Endpoint | Description |
+|---|---|
+| `POST /v1/validate` | multipart form, field `file`. Returns the same JSON as `scan --json` (one object). **Always 200 when the request was valid; check `passed`.** |
+| `GET /healthz` | Liveness check, never needs a key. |
+
+Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field.
+
+- A policy is **required** (`-p` or `UPLOAD_SENTINEL_POLICY`); the server won't run with implicit rules.
+- Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server binds to `127.0.0.1` by default; the Docker image binds `0.0.0.0`, so set a key or keep it on a private network.
+- Nothing is stored: bytes are validated in a private temp dir and discarded. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
+- Use the validator **in addition to** your own storage rules: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
+
+### Java example
+
+```java
+HttpClient client = HttpClient.newHttpClient();
+String boundary = UUID.randomUUID().toString();
+byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
+        + originalName + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(UTF_8);
+byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(UTF_8);
+HttpRequest req = HttpRequest.newBuilder(URI.create("http://upload-sentinel:8080/v1/validate"))
+    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+    .header("X-API-Key", apiKey)
+    .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(head, fileBytes, tail)))
+    .build();
+JsonNode result = mapper.readTree(client.send(req, BodyHandlers.ofString()).body());
+if (!result.get("passed").asBoolean()) { /* reject the upload */ }
+```
+
 ## Policy File
 
 Upload Sentinel uses a YAML policy file to configure which OWASP controls to enforce:

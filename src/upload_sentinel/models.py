@@ -58,3 +58,26 @@ class ValidationResult:
         total = len(self.findings)
         passed = len(self.passed_checks)
         return f"{passed}/{total}"
+
+    def to_dict(self, strict: bool = False) -> dict:  # type: ignore[type-arg]
+        """JSON-serialisable form (shared by the CLI's --json output and the HTTP server).
+
+        With ``strict`` the result only counts as passed if no check failed at all.
+        """
+        return {
+            "filename": self.filename,
+            "file_size": self.file_size,
+            "passed": not self.failed_checks if strict else self.passed,
+            "score": self.score,
+            "findings": [
+                {
+                    "check": f.check,
+                    "severity": f.severity.value,
+                    "message": f.message,
+                    "passed": f.passed,
+                    "owasp_reference": f.owasp_reference,
+                    "details": f.details,
+                }
+                for f in self.findings
+            ],
+        }
