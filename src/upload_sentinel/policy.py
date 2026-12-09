@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from upload_sentinel.validators.file_size import parse_size
+
 _SECTION_KEYS: dict[str, set[str]] = {
     "extensions": {"mode", "allowed", "blocked", "check_double_extensions", "check_null_bytes"},
     "content_types": {"allowed"},
@@ -34,6 +36,22 @@ def _section(parent: dict, name: str) -> dict:  # type: ignore[type-arg]
         return {}
     if not isinstance(value, dict):
         raise ValueError(f"Invalid policy: '{name}' must be a mapping, got {type(value).__name__}")
+    return value
+
+
+def _bool(section: dict, key: str, default: bool) -> bool:  # type: ignore[type-arg]
+    value = section.get(key, default)
+    if not isinstance(value, bool):
+        raise ValueError(f"Invalid policy: '{key}' must be true or false, got {value!r}")
+    return value
+
+
+def _str_list(where: str, value: object) -> list[str] | None:
+    """None if absent; otherwise a non-empty list of non-empty strings."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
+        raise ValueError(f"Invalid policy: {where} must be a non-empty list of non-empty strings")
     return value
 
 
@@ -113,8 +131,17 @@ class Policy:
 
     @classmethod
     def _from_dict(cls, data: dict) -> Policy:  # type: ignore[type-arg]
-        """Build a Policy from a parsed YAML dict."""
+        """Build a Policy from a parsed YAML dict, rejecting anything the schema forbids.
+
+        spec/policy.schema.json is the language-neutral definition of what is valid;
+        every check here mirrors it so typos and wrong types fail loudly instead of
+        silently disabling a control.
+        """
         _check_keys("policy", data, {"version", "rules"})
+        if "version" in data and data["version"] != "1":
+            raise ValueError(
+                f'Invalid policy: version must be the string "1", got {data["version"]!r}'
+            )
         rules = _section(data, "rules")
         _check_keys("rules", rules, set(_SECTION_KEYS))
         policy = cls()
@@ -130,41 +157,58 @@ class Policy:
                 f"Invalid policy: rules.extensions.mode must be 'allowlist' or 'blocklist', "
                 f"got {mode!r}"
             )
-        if mode == "allowlist":
-            allowed = ext_rules.get("allowed")
-            if allowed:
-                policy.allowed_extensions = [e if e.startswith(".") else f".{e}" for e in allowed]
-        elif mode == "blocklist":
-            blocked = ext_rules.get("blocked")
-            if blocked:
-                policy.blocked_extensions = [e if e.startswith(".") else f".{e}" for e in blocked]
-        policy.check_double_extensions = ext_rules.get("check_double_extensions", True)
-        policy.check_null_bytes = ext_rules.get("check_null_bytes", True)
+        other = "blocked" if mode == "allowlist" else "allowed"
+        if other in ext_rules:
+            raise ValueError(
+                f"Invalid policy: rules.extensions.{other} is not valid with mode: {mode}"
+            )
+        listed = _str_list(
+            "rules.extensions." + ("allowed" if mode == "allowlist" else "blocked"),
+            ext_rules.get("allowed" if mode == "allowlist" else "blocked"),
+        )
+        if listed:
+            normalized = [e if e.startswith(".") else f".{e}" for e in listed]
+            if mode == "allowlist":
+                policy.allowed_extensions = normalized
+            else:
+                policy.blocked_extensions = normalized
+        policy.check_double_extensions = _bool(ext_rules, "check_double_extensions", True)
+        policy.check_null_bytes = _bool(ext_rules, "check_null_bytes", True)
 
         # Content types
-        ct_rules = sections["content_types"]
-        if ct_rules.get("allowed"):
-            policy.allowed_content_types = ct_rules["allowed"]
+        policy.allowed_content_types = _str_list(
+            "rules.content_types.allowed", sections["content_types"].get("allowed")
+        )
 
         # File size
-        size_rules = sections["file_size"]
-        if size_rules.get("max"):
-            policy.max_file_size = size_rules["max"]
+        size = sections["file_size"].get("max")
+        if size is not None:
+            if isinstance(size, bool) or not isinstance(size, (int, str)):
+                raise ValueError("Invalid policy: rules.file_size.max must be an integer or string")
+            if parse_size(size) <= 0:
+                raise ValueError("Invalid policy: rules.file_size.max must be greater than zero")
+            policy.max_file_size = size
 
         # Filename
         fn_rules = sections["filename"]
-        policy.sanitize_filename = fn_rules.get("sanitize", True)
-        policy.max_filename_length = fn_rules.get("max_length", 255)
-        policy.allowed_filename_chars = fn_rules.get("allowed_chars")
+        policy.sanitize_filename = _bool(fn_rules, "sanitize", True)
+        max_length = fn_rules.get("max_length", 255)
+        if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 1:
+            raise ValueError("Invalid policy: rules.filename.max_length must be an integer >= 1")
+        policy.max_filename_length = max_length
+        chars = fn_rules.get("allowed_chars")
+        if chars is not None and (not isinstance(chars, str) or not chars):
+            raise ValueError(
+                "Invalid policy: rules.filename.allowed_chars must be a non-empty string"
+            )
+        policy.allowed_filename_chars = chars
 
         # Magic bytes
-        mb_rules = sections["magic_bytes"]
-        policy.check_magic_bytes = mb_rules.get("enabled", True)
+        policy.check_magic_bytes = _bool(sections["magic_bytes"], "enabled", True)
 
         # Content
-        content_rules = sections["content"]
-        policy.check_content = content_rules.get("check", True)
-        policy.rewrite_images = content_rules.get("rewrite_images", False)
+        policy.check_content = _bool(sections["content"], "check", True)
+        policy.rewrite_images = _bool(sections["content"], "rewrite_images", False)
 
         return policy
 

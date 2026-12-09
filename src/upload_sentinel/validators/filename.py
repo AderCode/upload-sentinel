@@ -33,7 +33,7 @@ RESERVED_NAMES = _spec.reserved_names()
 
 def _default_char_class() -> str:
     safe = _RULES["default_safe_filename_chars"]
-    return "[" + "".join(safe["ranges"]) + re.escape(safe["extra"]) + "]"
+    return "[" + "".join(safe["ranges"]) + re.escape(str(safe["extra"])) + "]"
 
 
 class FilenameValidator:

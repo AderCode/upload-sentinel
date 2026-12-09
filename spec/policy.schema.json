@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Upload Sentinel policy",
+  "description": "Language-neutral definition of a policy file (YAML or JSON). Every implementation must reject whatever this schema rejects; unknown keys are errors so a typo can never silently disable a control.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {"const": "1", "description": "Policy format version; must be the string \"1\"."},
+    "rules": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {"enum": ["allowlist", "blocklist"], "default": "allowlist"},
+            "allowed": {"$ref": "#/$defs/stringList"},
+            "blocked": {"$ref": "#/$defs/stringList"},
+            "check_double_extensions": {"type": "boolean", "default": true},
+            "check_null_bytes": {"type": "boolean", "default": true}
+          },
+          "if": {"properties": {"mode": {"const": "blocklist"}}, "required": ["mode"]},
+          "then": {"not": {"type": "object", "required": ["allowed"]}},
+          "else": {"not": {"type": "object", "required": ["blocked"]}}
+        },
+        "content_types": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {"allowed": {"$ref": "#/$defs/stringList"}}
+        },
+        "file_size": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated).",
+              "oneOf": [
+                {"type": "integer", "exclusiveMinimum": 0},
+                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]+(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
+                {"type": "null"}
+              ]
+            }
+          }
+        },
+        "filename": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "sanitize": {"type": "boolean", "default": true},
+            "max_length": {"type": "integer", "minimum": 1, "default": 255, "description": "Maximum length in UTF-8 bytes."},
+            "allowed_chars": {"type": ["string", "null"], "minLength": 1, "description": "Every character of the filename must be one of these."}
+          }
+        },
+        "magic_bytes": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean", "default": true}}
+        },
+        "content": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "check": {"type": "boolean", "default": true},
+            "rewrite_images": {"type": "boolean", "default": false}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stringList": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "minLength": 1},
+      "minItems": 1
+    }
+  }
+}
