@@ -111,6 +111,18 @@ def make_zip(entries: list[tuple[str, bytes]], compress: bool = True) -> bytes:
     return buf.getvalue()
 
 
+def make_zip_modes(entries: list[tuple[str, bytes, int]], create_system: int = 3) -> bytes:
+    """A zip whose entries carry the given Unix modes in the high 16 bits of external_attr."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        for name, data, mode in entries:
+            zi = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            zi.create_system = create_system
+            zi.external_attr = mode << 16
+            zf.writestr(zi, data)
+    return buf.getvalue()
+
+
 def write_files() -> None:
     FILES.mkdir(parents=True, exist_ok=True)
     out = {
@@ -124,6 +136,11 @@ def write_files() -> None:
         "zip_slip_drive.zip": make_zip([("C:/evil.txt", b"x")]),
         "zip_slip_backslash.zip": make_zip([("a\\..\\evil.txt", b"x")]),
         "zip_dotdot_in_name_ok.zip": make_zip([("notes..final.txt", b"x"), ("d/a..b.txt", b"x")]),
+        "zip_symlink.zip": make_zip_modes([("link", b"/etc", 0o120777), ("a.txt", b"x", 0o100644)]),
+        "zip_symlink_dos_host.zip": make_zip_modes([("link", b"/etc", 0o120777)], create_system=0),
+        "zip_modes_ok.zip": make_zip_modes(
+            [("a.txt", b"x", 0o100644), ("run", b"x", 0o100755), ("d/", b"", 0o040755)]
+        ),
         "zip_dangerous_exe.zip": make_zip([("setup.exe", b"MZ"), ("ok.txt", b"x")]),
         "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
         "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
@@ -726,6 +743,23 @@ def build_cases() -> None:
         "'..' inside a name is not traversal",
         "a.zip",
         [fl("zip_dotdot_in_name_ok.zip")],
+        C,
+    )
+    case(s, "symlink", "symbolic link entry", "a.zip", [fl("zip_symlink.zip")], C)
+    case(
+        s,
+        "symlink_dos_host",
+        "symlink mode bits with a non-Unix 'created by' byte",
+        "a.zip",
+        [fl("zip_symlink_dos_host.zip")],
+        C,
+    )
+    case(
+        s,
+        "modes_ok",
+        "regular file, executable file and directory modes are not links",
+        "a.zip",
+        [fl("zip_modes_ok.zip")],
         C,
     )
     case(s, "dangerous_exe", "dangerous entry extension", "a.zip", [fl("zip_dangerous_exe.zip")], C)

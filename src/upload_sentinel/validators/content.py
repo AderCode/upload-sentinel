@@ -49,6 +49,19 @@ _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
 _SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
 
+_S_IFMT = 0o170000
+_S_IFLNK = 0o120000
+
+
+def _is_symlink_entry(info: zipfile.ZipInfo) -> bool:
+    """True if the entry's Unix mode (the high 16 bits of external_attr) says symbolic link.
+
+    The "created by" system byte is ignored on purpose: an extractor that trusts the mode
+    bits would create the link whatever that byte says.
+    """
+    return (info.external_attr >> 16) & _S_IFMT == _S_IFLNK
+
+
 def _is_unsafe_entry(name: str) -> bool:
     """True if an archive entry name could extract outside the target directory.
 
@@ -233,6 +246,21 @@ class ContentValidator:
                     f"Archive contains path traversal entries: {traversal_entries[:5]}",
                     "Zip Slip vulnerability — archive entries attempt to write outside "
                     "the target directory.",
+                )
+            )
+
+        # Symbolic links: an extractor that honours them can be steered outside the target
+        # directory by a link entry followed by a file written "through" it.
+        symlinks = [e.filename for e in entries if _is_symlink_entry(e)]
+        if symlinks:
+            findings.append(
+                _fail(
+                    "archive_symlink",
+                    ValidationSeverity.HIGH,
+                    f"Archive contains symbolic link entries: {symlinks[:5]}",
+                    "An extractor that recreates links can be made to write outside the target "
+                    "directory. Legitimate uploads (documents, images, archives of files) do not "
+                    "need them.",
                 )
             )
 
