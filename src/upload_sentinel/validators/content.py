@@ -18,6 +18,7 @@ import io
 import re
 import struct
 import zipfile
+import zlib
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
@@ -157,6 +158,81 @@ def _entries_are_contiguous(
     return True
 
 
+_INFLATE_CHUNK = 64 * 1024
+_DESCRIPTOR_SIGNATURE = b"PK\x07\x08"
+
+
+def _descriptor_entries_are_sound(
+    data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo], max_total: int
+) -> bool:
+    """True if every entry that uses a data descriptor really ends where the directory says.
+
+    For these entries a streaming reader finds the end of the data itself (the local header
+    carries no sizes), so the directory's compressed size is not enough: the deflate stream
+    must end exactly there, inflate to exactly the declared size and CRC, and the descriptor
+    must repeat the directory's CRC and sizes. Other methods, and encrypted entries, fail
+    closed. Output is capped at the declared size, and the check is skipped when the declared
+    sizes already exceed the archive limits (the size findings fail those archives anyway).
+    """
+    ordered = sorted(entries, key=lambda e: e.header_offset)
+    members = [
+        (e, (ordered[i + 1].header_offset if i + 1 < len(ordered) else zf.start_dir))
+        for i, e in enumerate(ordered)
+        if e.flag_bits & 0x8
+    ]
+    if sum(e.file_size for e, _ in members) > max_total:
+        return True
+    for e, following in members:
+        if e.flag_bits & 0x1 or e.compress_type != zipfile.ZIP_DEFLATED:
+            return False
+        start = e.header_offset
+        nlen, elen = struct.unpack("<HH", data[start + 26 : start + 30])
+        body = start + _LOCAL_HEADER_SIZE + nlen + elen
+        end = body + e.compress_size
+        inflater = zlib.decompressobj(-15)
+        pending, produced, crc = data[body:end], 0, 0
+        try:
+            while True:
+                piece = inflater.decompress(pending, _INFLATE_CHUNK)
+                produced += len(piece)
+                if produced > e.file_size:
+                    return False
+                crc = zlib.crc32(piece, crc)
+                pending = inflater.unconsumed_tail
+                if inflater.eof or not pending:
+                    break
+        except zlib.error:
+            return False
+        if not inflater.eof or inflater.unused_data or produced != e.file_size or crc != e.CRC:
+            return False
+        if not _descriptor_follows(data, end, e, following - end):
+            return False
+    return True
+
+
+def _descriptor_follows(data: bytes, end: int, e: zipfile.ZipInfo, width: int) -> bool:
+    """True if the `width` bytes after the data are a descriptor repeating the directory's
+    values. The width says the layout: 12 or 20 bytes have no signature, 16 or 24 have
+    ``PK\\x07\\x08``, and 20 or 24 carry 64-bit sizes."""
+    if width not in _DATA_DESCRIPTOR_SIZES:
+        return False
+    nxt = end + width
+    if nxt > len(data):
+        return False
+    block = data[end:nxt]
+    signed = width in (16, 24)
+    if signed:
+        if block[:4] != _DESCRIPTOR_SIGNATURE:
+            return False
+        block = block[4:]
+    wide = width in (20, 24)
+    fmt = "<LQQ" if wide else "<LLL"
+    if len(block) != struct.calcsize(fmt):
+        return False
+    crc, csize, usize = struct.unpack(fmt, block)
+    return (crc, csize, usize) == (e.CRC, e.compress_size, e.file_size)
+
+
 _S_IFMT = 0o170000
 _S_IFLNK = 0o120000
 
@@ -266,8 +342,10 @@ class ContentValidator:
         # archives: a reader that takes the last end record (Python, unzip) and one that walks
         # the entries in file order. A real document or archive has neither.
         try:
-            canonical = _is_canonical_zip(data, zf, entries) and _entries_are_contiguous(
-                data, zf, entries
+            canonical = (
+                _is_canonical_zip(data, zf, entries)
+                and _entries_are_contiguous(data, zf, entries)
+                and _descriptor_entries_are_sound(data, zf, entries, self.max_decompress_size)
             )
         except Exception:  # an unexpected shape is never a pass
             canonical = False

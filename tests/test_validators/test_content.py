@@ -407,6 +407,154 @@ class TestFalsePositives:
         data[eocd + 4 : eocd + 6] = struct.pack("<H", 1)  # this disk is number 1
         assert self._failed(data) == ["archive_integrity"]
 
+    @staticmethod
+    def _descriptor_zip(
+        payload,
+        usize,
+        crc,
+        method=8,
+        name=b"a.txt",
+        cd_csize=None,
+        descriptor="default",
+        flags=0x8,
+    ):
+        """One entry written the streaming way: sizes zero in the local header, a data
+        descriptor after the data, the real values in the central directory."""
+        csize = len(payload) if cd_csize is None else cd_csize
+        local = struct.pack(
+            "<4s5H3L2H", b"PK\x03\x04", 20, flags, method, 0, 0x21, 0, 0, 0, len(name), 0
+        )
+        if descriptor == "default":
+            descriptor = struct.pack("<4s3L", b"PK\x07\x08", crc, csize, usize)
+        body = local + name + payload + descriptor
+        directory = (
+            struct.pack(
+                "<4s6H3L5H2L",
+                b"PK\x01\x02", 20, 20, flags, method, 0, 0x21,
+                crc, csize, usize, len(name), 0, 0, 0, 0, 0, 0,
+            )
+            + name
+        )  # fmt: skip
+        eocd = struct.pack("<4s4H2LH", b"PK\x05\x06", 0, 0, 1, 1, len(directory), len(body), 0)
+        return body + directory + eocd
+
+    @staticmethod
+    def _deflate(data):
+        import zlib
+
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        return c.compress(data) + c.flush()
+
+    def test_a_well_formed_descriptor_entry_passes(self):
+        import zlib
+
+        content = b"hello world " * 50
+        data = self._descriptor_zip(self._deflate(content), len(content), zlib.crc32(content))
+        assert zipfile.ZipFile(io.BytesIO(data)).read("a.txt") == content
+        assert not self._failed(data)
+
+    def test_a_hidden_header_after_the_deflate_stream_is_not_accepted(self):
+        import zlib
+
+        content = b"hello world " * 50
+        real = self._deflate(content)
+        hidden = (
+            struct.pack("<4s5H3L2H", b"PK\x03\x04", 20, 0, 0, 0, 0x21, 0, 0, 0, 9, 0)
+            + b"shell.php"
+            + b"<?php ?>"
+        )
+        # the directory claims the compressed data runs to the end of the hidden entry
+        data = self._descriptor_zip(real + hidden, len(content), zlib.crc32(content))
+        assert zipfile.ZipFile(io.BytesIO(data)).read("a.txt") == content
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_stored_entry_with_a_descriptor_is_not_accepted(self):
+        import zlib
+
+        content = b"plain text"
+        data = self._descriptor_zip(content, len(content), zlib.crc32(content), method=0)
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_a_descriptor_that_disagrees_with_the_directory_is_not_accepted(self):
+        import zlib
+
+        content = b"hello world " * 50
+        payload = self._deflate(content)
+        crc = zlib.crc32(content)
+        wrong = {
+            "usize": struct.pack("<4s3L", b"PK\x07\x08", crc, len(payload), 1),
+            "csize": struct.pack("<4s3L", b"PK\x07\x08", crc, 1, len(content)),
+            "crc": struct.pack("<4s3L", b"PK\x07\x08", crc ^ 1, len(payload), len(content)),
+            "no signature but 16 bytes": struct.pack("<4L", 0, crc, len(payload), len(content)),
+        }
+        for label, descriptor in wrong.items():
+            data = self._descriptor_zip(payload, len(content), crc, descriptor=descriptor)
+            assert self._failed(data) == ["archive_integrity"], label
+
+    def test_a_directory_crc_or_size_that_the_data_does_not_match_is_not_accepted(self):
+        import zlib
+
+        content = b"hello world " * 50
+        payload = self._deflate(content)
+        for label, (usize, crc) in {
+            "size": (len(content) - 1, zlib.crc32(content)),
+            "crc": (len(content), zlib.crc32(content) ^ 1),
+        }.items():
+            data = self._descriptor_zip(payload, usize, crc)
+            assert self._failed(data) == ["archive_integrity"], label
+
+    def test_a_stream_shorter_than_the_declared_size_is_not_accepted(self):
+        import zlib
+
+        content = b"hello world " * 50
+        # directory and descriptor both claim 5 bytes more than the stream holds
+        data = self._descriptor_zip(self._deflate(content), len(content) + 5, zlib.crc32(content))
+        assert self._failed(data) == ["archive_integrity"]
+
+    def test_inflating_stops_at_the_declared_size(self, monkeypatch):
+        import zlib
+
+        content = b"\x00" * 5_000_000
+        payload = self._deflate(content)
+        produced = []
+        real = zlib.decompressobj
+
+        class Spy:
+            def __init__(self):
+                self._d = real(-15)
+
+            def __getattr__(self, name):
+                return getattr(self._d, name)
+
+            def decompress(self, data, max_length=0):
+                out = self._d.decompress(data, max_length)
+                produced.append(len(out))
+                return out
+
+        monkeypatch.setattr(zlib, "decompressobj", lambda *a, **k: Spy())
+        data = self._descriptor_zip(payload, 10, zlib.crc32(content))
+        assert self._failed(data) == ["archive_integrity"]
+        assert sum(produced) < 200_000  # one 64 KiB chunk, not the 5 MB the stream holds
+
+    def test_descriptor_entries_are_not_inflated_when_the_size_limits_already_fail_it(self):
+        import zlib
+
+        content = b"hello world " * 50
+        real = self._deflate(content)
+        data = self._descriptor_zip(real + b"x" * 3, len(content), zlib.crc32(content))
+        small = ContentValidator(max_decompress_size=100)
+        failed = [f.check for f in small.validate(UploadInput("a.zip", data)) if not f.passed]
+        assert "archive_size" in failed and "archive_integrity" not in failed
+
+    def test_output_beyond_the_declared_size_is_not_inflated_without_limit(self):
+        import zlib
+
+        content = b"\x00" * 5_000_000
+        payload = self._deflate(content)
+        # directory claims 10 bytes: inflating must stop and fail, not allocate 5 MB
+        data = self._descriptor_zip(payload, 10, zlib.crc32(content))
+        assert self._failed(data) == ["archive_integrity"]
+
     def test_an_unexpected_error_in_the_structure_checks_fails_closed(self, monkeypatch):
         from upload_sentinel.validators import content
 
