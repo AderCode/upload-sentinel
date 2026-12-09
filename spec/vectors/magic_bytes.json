@@ -1214,6 +1214,74 @@
    }
   },
   {
+   "id": "magic_bytes/trailing_dot_still_checked",
+   "description": "trailing dot does not skip the signature check",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png.",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "magic_bytes/trailing_space_still_checked",
+   "description": "trailing space does not skip the signature check",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "magic_bytes",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "magic_bytes/disabled",
    "description": "magic-byte check can be disabled",
    "policy": {

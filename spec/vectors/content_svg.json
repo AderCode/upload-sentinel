@@ -791,6 +791,74 @@
      }
     ]
    }
+  },
+  {
+   "id": "content_svg/trailing_dot_scanned",
+   "description": "trailing dot does not skip the SVG scan",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg.",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>x</script></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/trailing_space_scanned",
+   "description": "trailing space does not skip the SVG scan",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>x</script></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
   }
  ]
 }

@@ -176,7 +176,32 @@ def build_cases() -> None:
     case(s, "no_extension", "no extension is not in the allowlist", "README", [t("x")], P)
     case(s, "hidden_file", ".bashrc has no extension", ".bashrc", [t("x")], P)
     case(s, "hidden_with_ext", ".hidden.txt has extension .txt", ".hidden.txt", [t("x")], P)
-    case(s, "trailing_dot", "trailing dot gives extension '.'", "a.pdf.", PDF, P)
+    case(s, "trailing_dot", "trailing dot is ignored (Windows), so this is a.pdf", "a.pdf.", PDF, P)
+    case(
+        s,
+        "trailing_space",
+        "trailing space is ignored (Windows), so this is a.pdf",
+        "a.pdf ",
+        PDF,
+        P,
+    )
+    case(
+        s,
+        "trailing_dot_other",
+        "trailing dot cannot launder a disallowed extension",
+        "a.php.",
+        [t("x")],
+        P,
+    )
+    case(
+        s,
+        "trailing_space_other",
+        "trailing space cannot launder a disallowed extension",
+        "a.php ",
+        [t("x")],
+        P,
+    )
+    case(s, "trailing_mixed", "mixed trailing dots and spaces", "a.php. .", [t("x")], P)
     case(s, "double_dangerous_first", "dangerous extension before the last", "a.php.png", PNG, P)
     case(
         s, "double_dangerous_last", "dangerous extension last, not allowlisted", "a.png.php", PNG, P
@@ -245,10 +270,26 @@ def build_cases() -> None:
     case(
         s,
         "blocklist_trailing_dot",
-        "'.' is not on the blocklist (filename_format catches it)",
+        "trailing dot cannot hide a blocked extension",
         "a.php.",
         [t("x")],
         pol(blocked=[".bak"], magic=False, content=False),
+    )
+    case(
+        s,
+        "blocklist_trailing_space",
+        "trailing space cannot hide a blocked extension",
+        "x.php ",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
+    )
+    case(
+        s,
+        "blocklist_trailing_mixed",
+        "mixed trailing dots and spaces cannot hide a blocked extension",
+        "x.php. .",
+        [t("x")],
+        pol(blocked=[".bak"], magic=False, content=False, filename=False),
     )
     case(s, "kelvin_sign", "non-ASCII lookalike is not folded to ASCII", "a.pdf\u212a", PDF, P)
     case(
@@ -539,6 +580,22 @@ def build_cases() -> None:
     case(s, "upper_ext", "extension lookup is case-insensitive", "A.PNG", PNG, M)
     case(
         s,
+        "trailing_dot_still_checked",
+        "trailing dot does not skip the signature check",
+        "a.png.",
+        [t("<?php ?>")],
+        M,
+    )
+    case(
+        s,
+        "trailing_space_still_checked",
+        "trailing space does not skip the signature check",
+        "a.png ",
+        [t("<?php ?>")],
+        M,
+    )
+    case(
+        s,
         "disabled",
         "magic-byte check can be disabled",
         "a.png",
@@ -701,6 +758,14 @@ def build_cases() -> None:
         [t("PK\u0003\u0004")],
         C,
         declared_size=50_000_000,
+    )
+    case(
+        s,
+        "trailing_space_scanned",
+        "trailing space does not skip the archive scan",
+        "a.zip ",
+        [fl("zip_slip_dotdot.zip")],
+        C,
     )
     case(
         s,
@@ -905,6 +970,22 @@ def build_cases() -> None:
         "several threats, one finding each in list order",
         "a.svg",
         [t('<svg onload="x"><script></script><a href="javascript:x"/></svg>')],
+        C,
+    )
+    case(
+        s,
+        "trailing_dot_scanned",
+        "trailing dot does not skip the SVG scan",
+        "a.svg.",
+        [t(SV.format("<script>x</script>"))],
+        C,
+    )
+    case(
+        s,
+        "trailing_space_scanned",
+        "trailing space does not skip the SVG scan",
+        "a.svg ",
+        [t(SV.format("<script>x</script>"))],
         C,
     )
     s = "content_html"

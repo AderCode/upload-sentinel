@@ -37,6 +37,28 @@ class TestFilenameSemantics:
         res = UploadSentinel(blocked_extensions=[".exe"]).validate_bytes(b"x", "shell.php.")
         assert any(not f.passed for f in _checks(res, "filename_format"))
 
+    @pytest.mark.parametrize("name", ["x.php ", "x.php.", "x.php. .", "x.PHP "])
+    def test_trailing_dot_or_space_does_not_hide_blocked_extension(self, name):
+        # Windows ignores trailing dots/spaces, so these run as x.php.
+        res = UploadSentinel(blocked_extensions=[".bak"]).validate_bytes(b"x", name)
+        assert any(not f.passed for f in _checks(res, "extension_blocklist"))
+        assert not res.passed
+
+    @pytest.mark.parametrize("name", ["x.php ", "x.php."])
+    def test_trailing_dot_or_space_does_not_pass_allowlist_for_other_type(self, name):
+        res = UploadSentinel(allowed_extensions=[".pdf"]).validate_bytes(b"x", name)
+        assert any(not f.passed for f in _checks(res, "extension_allowlist"))
+
+    def test_trailing_space_does_not_skip_content_checks(self):
+        svg = b"<svg><script>alert(1)</script></svg>"
+        for name in ["a.svg ", "a.svg."]:
+            findings = ContentValidator().validate(UploadInput(name, svg))
+            assert any(f.check == "svg_script" and not f.passed for f in findings), name
+
+    def test_trailing_space_does_not_skip_magic_bytes(self):
+        res = UploadSentinel(allowed_extensions=[".png"]).validate_bytes(b"<?php ?>", "a.png ")
+        assert any(not f.passed for f in _checks(res, "magic_bytes"))
+
     def test_backslash_separator_is_traversal(self):
         res = UploadSentinel(allowed_extensions=[".txt"]).validate_bytes(b"x", "dir\\a.txt")
         assert not res.passed

@@ -388,7 +388,7 @@
   },
   {
    "id": "extensions/trailing_dot",
-   "description": "trailing dot gives extension '.'",
+   "description": "trailing dot is ignored (Windows), so this is a.pdf",
    "policy": {
     "version": "1",
     "rules": {
@@ -421,7 +421,7 @@
     ]
    },
    "expect": {
-    "passed": false,
+    "passed": true,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -432,6 +432,226 @@
       "check": "double_extension",
       "passed": true,
       "severity": "low"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/trailing_space",
+   "description": "trailing space is ignored (Windows), so this is a.pdf",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".txt",
+       ".gz"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/trailing_dot_other",
+   "description": "trailing dot cannot launder a disallowed extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".txt",
+       ".gz"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.php.",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/trailing_space_other",
+   "description": "trailing space cannot launder a disallowed extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".txt",
+       ".gz"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.php ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/trailing_mixed",
+   "description": "mixed trailing dots and spaces",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".png",
+       ".txt",
+       ".gz"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.php. .",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
      },
      {
       "check": "extension_allowlist",
@@ -1233,7 +1453,7 @@
   },
   {
    "id": "extensions/blocklist_trailing_dot",
-   "description": "'.' is not on the blocklist (filename_format catches it)",
+   "description": "trailing dot cannot hide a blocked extension",
    "policy": {
     "version": "1",
     "rules": {
@@ -1275,8 +1495,8 @@
      },
      {
       "check": "extension_blocklist",
-      "passed": true,
-      "severity": "info"
+      "passed": false,
+      "severity": "high"
      },
      {
       "check": "path_traversal",
@@ -1307,6 +1527,112 @@
       "check": "reserved_name",
       "passed": true,
       "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/blocklist_trailing_space",
+   "description": "trailing space cannot hide a blocked extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "mode": "blocklist",
+      "blocked": [
+       ".bak"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.php ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/blocklist_trailing_mixed",
+   "description": "mixed trailing dots and spaces cannot hide a blocked extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "mode": "blocklist",
+      "blocked": [
+       ".bak"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.php. .",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
