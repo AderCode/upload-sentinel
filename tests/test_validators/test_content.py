@@ -212,6 +212,23 @@ class TestFalsePositives:
         findings = ContentValidator().validate(UploadInput("a.zip", data))
         assert not [f for f in findings if f.check == "archive_symlink"]
 
+    def test_symlink_is_reported_after_traversal_and_dangerous_findings(self):
+        data = self._zip_with_mode(
+            [("link", b"/etc", 0o120777), ("run.php", b"x", 0o100644), ("../x", b"x", 0o100644)]
+        )
+        checks = [f.check for f in ContentValidator().validate(UploadInput("a.zip", data))]
+        failed = [c for c in checks if c.startswith("archive_") and c != "archive_bomb"]
+        assert failed == ["archive_dangerous_contents", "archive_path_traversal", "archive_symlink"]
+
+    def test_more_than_five_symlinks_are_still_one_finding_listing_five(self):
+        data = self._zip_with_mode([(f"l{i}", b"/etc", 0o120777) for i in range(8)])
+        hit = [
+            f
+            for f in ContentValidator().validate(UploadInput("a.zip", data))
+            if f.check == "archive_symlink"
+        ]
+        assert len(hit) == 1 and "l4" in hit[0].message and "l5" not in hit[0].message
+
     def test_the_symlink_check_covers_office_and_jar_extensions(self):
         data = self._zip_with_mode([("link", b"/etc", 0o120777)])
         for name in ["a.docx", "a.jar", "a.xlsx"]:

@@ -210,6 +210,7 @@ regeneration by eye** — the corpus is only as right as that review.
 
 ## 6. Known limitations
 
+- `archive_symlink` reads only the Unix mode in the central directory. A link defined by anything else (for example an extra field) is not detected.
 - Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
 - ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
