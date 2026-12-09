@@ -46,13 +46,16 @@ class YaraScanner:
             raise ValueError("timeout must be a number of seconds")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive, finite number of seconds")
+        if rules_path is not None and not str(rules_path).strip():
+            raise ValueError("rules_path is empty")
         if (rules_path is None) == (source is None):
             raise ValueError("give exactly one of rules_path or source")
-        self._timeout = max(1, math.ceil(timeout))
+        self._timeout = min(2**31 - 1, max(1, math.ceil(timeout)))
         self._yara = yara
         self._rules: Any = self._compile(rules_path, source)
-        if not any(True for _ in self._rules):
-            raise ValueError("the rules contain no rule, so every file would look clean")
+        # match() never reports private rules, so a set of only private rules says clean forever
+        if not any(not r.is_private for r in self._rules):
+            raise ValueError("the rules contain no public rule, so every file would look clean")
 
     def _compile(self, rules_path: str | Path | None, source: str | None) -> Any:
         yara = self._yara

@@ -112,6 +112,23 @@ class TestRuleLoading:
         with pytest.raises(ValueError):
             YaraScanner(main)
 
+    def test_only_private_rules_is_an_error(self):
+        rule = 'private rule p { strings: $a = "X" condition: $a }'
+        with pytest.raises(ValueError):
+            YaraScanner(source=rule)
+
+    def test_a_private_rule_used_by_a_public_one_is_fine(self):
+        rule = 'private rule p { strings: $a = "X" condition: $a }\nrule q { condition: p }'
+        assert YaraScanner(source=rule).scan(b"X") == ["q"]
+
+    @pytest.mark.parametrize("empty", ["", "   "])
+    def test_an_empty_rules_path_is_an_error(self, empty):
+        with pytest.raises(ValueError):
+            YaraScanner(empty)
+
+    def test_a_huge_timeout_still_scans(self):
+        assert YaraScanner(source=EVIL, timeout=1e12).scan(b"EVIL_MARKER_123") == ["evil_marker"]
+
     def test_both_a_path_and_source_is_ambiguous(self, tmp_path):
         with pytest.raises(ValueError):
             YaraScanner(tmp_path, source=EVIL)
@@ -131,8 +148,9 @@ class TestFailClosed:
         slow = "rule slow { strings: $a = /a.*a.*a.*a.*a.*b/ condition: $a }"
         scanner = YaraScanner(source=slow, timeout=1)
         start = time.monotonic()
-        with pytest.raises(ScanError):
+        with pytest.raises(ScanError) as excinfo:
             scanner.scan(b"a" * 10_000_000)
+        assert isinstance(excinfo.value.__cause__, yara.TimeoutError)
         assert time.monotonic() - start < 10
 
     def test_an_engine_error_raises(self):
@@ -141,7 +159,7 @@ class TestFailClosed:
         with pytest.raises(ScanError):
             scanner.scan(b"data")
 
-    def test_the_whole_buffer_is_handed_to_the_engine(self, monkeypatch):
+    def test_the_whole_buffer_is_handed_to_the_engine(self):
         scanner = YaraScanner(source=EVIL)
         seen = {}
 
