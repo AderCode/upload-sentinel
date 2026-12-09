@@ -141,6 +141,18 @@ class ContentValidator:
                 )
             ]
 
+        # Python's zip reader cuts an entry name at the first NUL, other extractors do not,
+        # so such a name can hide its real extension or path. Judge the original name.
+        if any("\x00" in e.orig_filename for e in entries):
+            return [
+                _fail(
+                    "archive_integrity",
+                    ValidationSeverity.HIGH,
+                    "Archive contains an entry whose name has a NUL byte",
+                    "Parsers disagree on where such a name ends, so the real name is ambiguous.",
+                )
+            ]
+
         # Check entry count
         if len(entries) > MAX_ARCHIVE_ENTRIES:
             findings.append(
