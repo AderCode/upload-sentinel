@@ -324,6 +324,8 @@ Upload Sentinel is one layer of defence, not a complete one. Know what it does n
 - **Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this guidance but cannot enforce it.
 - **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`).
 
+For how these limits line up with OWASP ASVS file-handling requirements, see [docs/asvs-mapping.md](docs/asvs-mapping.md).
+
 Found a bypass? Please report it privately, see [SECURITY.md](SECURITY.md).
 
 ## Specification and conformance
