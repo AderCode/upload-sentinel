@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
 from upload_sentinel.cli import main
@@ -67,3 +68,15 @@ def test_json_output_matches_to_dict(tmp_path):
         "score",
         "findings",
     }
+
+
+@pytest.mark.parametrize("module", ["upload_sentinel", "upload_sentinel.cli"])
+def test_python_dash_m_runs_cli(module):
+    import subprocess
+    import sys
+
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", module, "--help"], capture_output=True, text=True, check=False
+    )
+    assert out.returncode == 0
+    assert "scan" in out.stdout

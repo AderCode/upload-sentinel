@@ -392,3 +392,7 @@ def serve(policy: str, host: str, port: int, api_key_env: str) -> None:
             err=True,
         )
     uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()
