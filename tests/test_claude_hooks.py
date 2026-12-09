@@ -101,6 +101,8 @@ def test_nobody_commits_or_opens_a_pr_from_a_release_branch():
 
 
 def test_a_release_branch_can_be_created_from_a_tag_and_pushed():
+    # Intent: the maintainer must be able to create release/X.Y.x with a push. Blocking pushes to
+    # release/* wholesale would make that impossible; the server-side ruleset guards the branch.
     assert not blocked("git push origin v0.1.0:refs/heads/release/0.1.x", branch="main")
     assert not blocked("git push -u origin release/0.1.x", branch="fix/x")
     assert blocked("git push origin fix/x:main", branch="fix/x")  # main stays protected

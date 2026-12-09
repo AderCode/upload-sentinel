@@ -48,7 +48,7 @@ We use a trunk-based flow (often called GitHub flow): one long-lived branch, `ma
 - **Keep your branch current by merging `main` into it**, not by rebasing, once anyone has looked at it. Never force-push a branch that is under review.
 - **Merging:** a maintainer merges with a merge commit once CI is green and the review is done. The branch is deleted after the merge. Do not merge your own pull request unless you are a maintainer and the review is complete.
 - **Hotfixes follow the same flow.** A fix is an ordinary `fix/` branch, reviewed and merged as quickly as it can be done safely. If an older release also needs it, the fix is then backported to that version's `release/` branch. Vulnerabilities are first reported and fixed privately (see [Reporting security issues](#reporting-security-issues)).
-- **Releases** are cut by maintainers by tagging `main` as `vMAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org); while the project is pre-1.0, a minor version may include breaking changes, which the release notes will call out).
+- **Releases** are cut by maintainers by tagging `main` (or, for a patch to an older version, its `release/` branch) as `vMAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org); while the project is pre-1.0, a minor version may include breaking changes, which the release notes will call out).
 
 ## Before you open a pull request
 
@@ -159,11 +159,12 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 2. **GitHub environment `pypi`** (Settings, Environments): add yourself as a **required reviewer** (so every publish needs a manual approval) and limit deployments to tags matching `v*`. Without a reviewer, the environment would approve itself.
 3. **Tag ruleset** (Settings, Rules): restrict creating, updating and deleting `v*` tags to maintainers.
 4. Turn on branch protection for `main` (require a pull request and the CI checks, block force-pushes), which is what makes "from `main`" mean reviewed code.
+5. Add a branch ruleset for `release/**` with the same rules (require a pull request and the CI checks, block force-pushes and deletion) and restrict who can create those branches. The release check trusts a commit on `release/X.Y.x` exactly as it trusts one on `main`, so these branches need the same protection.
 
 **For each release:**
 
 1. In a pull request, move the `Unreleased` entries in `CHANGELOG.md` under the new version heading and date, and set `version` in `pyproject.toml`. Merge it.
-2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The workflow stops unless the tag equals `v` plus the version in `pyproject.toml` **and** the tagged commit is on `main`.
+2. From an up-to-date `main`, tag and push: `git tag v0.1.0 && git push origin v0.1.0`. The workflow stops unless the tag equals `v` plus the version in `pyproject.toml` **and** the tagged commit is on `main` (or on the matching `release/X.Y.x` branch).
 3. The workflow rebuilds from the tag, runs the spec-data check and the tests, checks the distributions with `twine check`, and waits for your approval in the `pypi` environment before publishing. Check the build output before you approve.
 4. Once PyPI has accepted the files, the workflow creates the GitHub Release for the tag with the changelog notes, the built files and signed build provenance. If you turned on *release immutability* (Settings, General), the tag and those files are locked from then on. The release is only created after a successful publish, so a failed publish never leaves a locked release behind.
 
@@ -172,7 +173,7 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 Only the latest release and `main` are normally supported, but when an older version needs a fix (for example a security fix for 0.1.x while `main` is already 0.2), do it as a routine release rather than improvising under pressure. The tooling is ready: CI runs for pull requests into `release/**`, and `release.yml` accepts a tag whose commit is on `release/MAJOR.MINOR.x` for that tag's own MAJOR.MINOR.
 
 1. **Fix it on `main` first** with an ordinary `fix/` pull request, unless `main` no longer contains the code. Vulnerabilities are fixed privately first.
-2. **Create the patch branch once**, from the last release tag of that line: `git switch -c release/0.1.x v0.1.0 && git push -u origin release/0.1.x`. Do not commit on it directly. The branch is protected, like `main`.
+2. **Create the patch branch once**, from the last release tag of that line: `git switch -c release/0.1.x v0.1.0 && git push -u origin release/0.1.x`. Do not commit on it directly. The branch is protected, like `main`. **Bring the tooling up to date first:** a workflow runs from the commit it is triggered on, so a branch cut from a tag that predates `release/**` support still has the old `ci.yml` and `release.yml` (no CI, and a tag there would be refused). Open a pull request into the new branch that copies `.github/workflows/ci.yml` and `.github/workflows/release.yml` from `main`, and merge it before backporting anything. This is already done for `release/0.1.x` if that branch exists.
 3. **Backport.** Branch from it (`git switch -c fix/backport-thing release/0.1.x`), cherry-pick the fix with `git cherry-pick -x <sha>`, and open a pull request **into `release/0.1.x`**. Bump `version` in `pyproject.toml` (`0.1.1`) and add a `CHANGELOG.md` entry for it in the same pull request.
 4. **Tag and publish** after it merges: `git tag v0.1.1 <merge-commit> && git push origin v0.1.1`, then approve the publish. The workflow refuses the tag unless the commit is on `main` or on `release/0.1.x` and the tag matches `pyproject.toml`.
 5. **Update `main`'s `CHANGELOG.md`** so the 0.1.1 entry is there too.
