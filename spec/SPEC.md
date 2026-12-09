@@ -141,7 +141,7 @@ In order:
 ### 4.6 Content
 If the input is truncated: exactly one finding `content_not_inspected`, failed (high); nothing else. Otherwise, with `ext = split_ext(basename(filename)).ext`, emit in this order:
 
-**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly), or any entry name, taken from the file *before* any truncation, contains a NUL byte: one `archive_integrity` failed (high), and nothing else from this group. Else, using the sizes **declared** in the central directory:
+**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly), or any entry name, taken from the file *before* any truncation, contains a NUL byte: one `archive_integrity` failed (high), and nothing else from this group. The same goes for an archive that is **not canonical**: the last end-of-central-directory record (found by searching from the end of the data) must be followed by exactly its declared comment length, and the first entry must start at offset 0 (an archive with no entries must start with its end record), so nothing may come before the first entry or after the end record. Else, using the sizes **declared** in the central directory:
 
 | Finding | Rule | Failed severity |
 |---|---|---|

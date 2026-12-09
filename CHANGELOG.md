@@ -10,6 +10,7 @@ breaking changes, which are called out here.
 ### Security
 
 - Loading a file from disk no longer trusts a size measured before reading: if the file grew while being read, it is now treated as truncated (content checks fail closed) instead of being inspected as if complete.
+- A ZIP with data before its first entry or after its end record (for example a second archive hidden in the end record's comment, or one archive appended to another) now fails as `archive_integrity`. Readers that take the last end record and readers that walk the entries in order could otherwise see two different archives, defeating the entry checks.
 
 ### Added
 
