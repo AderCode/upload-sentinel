@@ -53,3 +53,10 @@ rules:
   content:
     check: true
     rewrite_images: false  # Requires: pip install upload-sentinel[image]
+
+  # §Antivirus / Sandbox (optional, off unless this section is present)
+  # malware:
+  #   engine: clamd             # or: yara
+  #   address: "127.0.0.1:3310"  # clamd only (host:port or a socket path)
+  #   # rules_path: ./rules     # yara only: a rule file or a directory of .yar/.yara files
+  #   timeout: 10               # seconds per scan; a timeout fails the upload

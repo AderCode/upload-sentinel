@@ -39,6 +39,10 @@ VALID = [
     {"rules": {"filename": {"sanitize": False, "max_length": 100, "allowed_chars": "abc"}}},
     {"rules": {"magic_bytes": {"enabled": False}}},
     {"rules": {"content": {"check": False, "rewrite_images": True}}},
+    {"rules": {"malware": None}},
+    {"rules": {"malware": {"engine": "clamd"}}},
+    {"rules": {"malware": {"engine": "clamd", "address": "10.0.0.5:3310", "timeout": 2.5}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": "/etc/rules", "timeout": 5}}},
 ]
 
 INVALID = [
@@ -73,6 +77,24 @@ INVALID = [
     {"rules": {"filename": {"sanitize": 1}}},
     {"rules": {"magic_bytes": {"enabled": "false"}}},
     {"rules": {"content": {"check": None}}},
+    {"rules": {"malware": {}}},
+    {"rules": {"malware": []}},
+    {"rules": {"malware": {"engine": "clamav"}}},
+    {"rules": {"malware": {"engine": None}}},
+    {"rules": {"malware": {"address": "h:1"}}},
+    {"rules": {"malware": {"engine": "clamd", "rules_path": "/r"}}},
+    {"rules": {"malware": {"engine": "yara"}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": "/r", "address": "h:1"}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": ""}}},
+    {"rules": {"malware": {"engine": "clamd", "address": ""}}},
+    {"rules": {"malware": {"engine": "clamd", "timeout": 0}}},
+    {"rules": {"malware": {"engine": "clamd", "timeout": True}}},
+    {"rules": {"malware": {"engine": "clamd", "timeout": "10"}}},
+    {"rules": {"malware": {"engine": "clamd", "enabled": False}}},
+    {"rules": {"malware": {"engine": "clamd", "address": " h:1"}}},
+    {"rules": {"malware": {"engine": "clamd", "timeout": 86401}}},
+    {"rules": {"malware": {"engine": ["clamd"]}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": 5}}},
 ]
 
 

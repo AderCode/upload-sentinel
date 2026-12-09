@@ -135,6 +135,14 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
     console.print()
 
 
+def _from_policy(path: str) -> UploadSentinel:
+    """Load a policy; a bad policy or engine is a clean error, not a traceback."""
+    try:
+        return UploadSentinel.from_policy(path)
+    except (ValueError, ImportError, OSError) as e:
+        raise click.ClickException(f"Cannot use this policy: {e}") from e
+
+
 @click.group()
 @click.version_option(package_name="upload-sentinel")
 def main() -> None:
@@ -202,7 +210,7 @@ def scan(
     """Scan file(s) against OWASP File Upload Cheat Sheet controls."""
     # Build sentinel from policy or CLI args
     if policy:
-        sentinel = UploadSentinel.from_policy(policy)
+        sentinel = _from_policy(policy)
     else:
         allowed_ext = None
         if extensions:
@@ -307,12 +315,16 @@ def audit(policy: str | None) -> None:
         ("Filename Sanitization", "Sanitize or replace user-provided filenames"),
         ("File Content Validation", "Deep content analysis (embedded scripts, polyglots)"),
         ("Upload and Download Limits", "Maximum file size enforcement"),
+        ("Antivirus / Sandbox", "Scan uploads with ClamAV or YARA (optional rules.malware)"),
         ("File Storage Location", "Store outside webroot / separate host (architectural)"),
         ("User Permissions", "Authenticate and authorize uploaders (architectural)"),
         ("Filesystem Permissions", "Least-privilege file permissions (architectural)"),
     ]
 
-    p = Policy.load(policy) if policy else Policy()
+    try:
+        p = Policy.load(policy) if policy else Policy()
+    except (ValueError, OSError) as e:
+        raise click.ClickException(f"Invalid policy: {e}") from e
 
     checks = {
         "Extension Validation": bool(p.allowed_extensions or p.blocked_extensions),
@@ -321,6 +333,7 @@ def audit(policy: str | None) -> None:
         "Filename Sanitization": p.sanitize_filename,
         "File Content Validation": p.check_content,
         "Upload and Download Limits": p.max_file_size is not None,
+        "Antivirus / Sandbox": p.malware_engine is not None,
         "File Storage Location": None,  # Architectural
         "User Permissions": None,  # Architectural
         "Filesystem Permissions": None,  # Architectural
@@ -385,7 +398,10 @@ def serve(policy: str, host: str, port: int, api_key_env: str) -> None:
             "pip install 'upload-sentinel[serve]'"
         ) from e
 
-    app = create_app(policy, api_key=os.environ.get(api_key_env) or None)
+    try:
+        app = create_app(policy, api_key=os.environ.get(api_key_env) or None)
+    except (ValueError, ImportError, OSError) as e:
+        raise click.ClickException(f"Cannot start with this policy: {e}") from e
     if not os.environ.get(api_key_env) and host not in ("127.0.0.1", "localhost", "::1"):
         click.echo(
             f"Warning: listening on {host} with no API key ({api_key_env} is unset).",

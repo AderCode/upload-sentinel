@@ -16,6 +16,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
+    "malware": {"engine", "address", "rules_path", "timeout"},
 }
 
 
@@ -53,6 +54,45 @@ def _str_list(where: str, value: object) -> list[str] | None:
     if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
         raise ValueError(f"Invalid policy: {where} must be a non-empty list of non-empty strings")
     return value
+
+
+MAX_MALWARE_TIMEOUT = 86400  # one day; keeps the value inside what sockets and YARA accept
+
+
+def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
+    engine = mal.get("engine")
+    if engine not in ("clamd", "yara"):
+        raise ValueError(
+            f"Invalid policy: rules.malware.engine must be 'clamd' or 'yara', got {engine!r}"
+        )
+    other = "rules_path" if engine == "clamd" else "address"
+    if other in mal:
+        raise ValueError(
+            f"Invalid policy: rules.malware.{other} is not valid with engine: {engine}"
+        )
+    for key in ("address", "rules_path"):
+        value = mal.get(key)
+        if key in mal and (not isinstance(value, str) or not value):
+            raise ValueError(f"Invalid policy: rules.malware.{key} must be a non-empty string")
+    if engine == "yara" and "rules_path" not in mal:
+        raise ValueError("Invalid policy: rules.malware.rules_path is required with engine: yara")
+    address = mal.get("address")
+    if isinstance(address, str) and address != address.strip():
+        raise ValueError("Invalid policy: rules.malware.address has leading or trailing whitespace")
+    timeout = mal.get("timeout")
+    if "timeout" in mal and (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not 0 < timeout <= MAX_MALWARE_TIMEOUT
+    ):
+        raise ValueError(
+            f"Invalid policy: rules.malware.timeout must be a number of seconds "
+            f"greater than zero and at most {MAX_MALWARE_TIMEOUT}"
+        )
+    policy.malware_engine = engine
+    policy.malware_address = mal.get("address")
+    policy.malware_rules_path = mal.get("rules_path")
+    policy.malware_timeout = timeout
 
 
 @dataclass
@@ -106,6 +146,12 @@ class Policy:
     check_content: bool = True
     rewrite_images: bool = False
 
+    # Malware scanning (opt-in: no engine means no scan)
+    malware_engine: str | None = None  # "clamd" or "yara"
+    malware_address: str | None = None  # clamd
+    malware_rules_path: str | None = None  # yara
+    malware_timeout: float | None = None
+
     @classmethod
     def load(cls, path: str | Path) -> Policy:
         """Load a policy from a YAML file."""
@@ -119,7 +165,10 @@ class Policy:
         if not isinstance(data, dict):
             raise ValueError(f"Invalid policy file: expected a mapping, got {type(data).__name__}")
 
-        return cls._from_dict(data)
+        policy = cls._from_dict(data)
+        if policy.malware_rules_path is not None:
+            policy.malware_rules_path = str(path.resolve().parent / policy.malware_rules_path)
+        return policy
 
     @classmethod
     def from_yaml(cls, yaml_string: str) -> Policy:
@@ -210,6 +259,11 @@ class Policy:
         policy.check_content = _bool(sections["content"], "check", True)
         policy.rewrite_images = _bool(sections["content"], "rewrite_images", False)
 
+        # Malware (a null section means off; a mapping must name an engine)
+        mal = sections["malware"]
+        if rules.get("malware") is not None:
+            _parse_malware(mal, policy)
+
         return policy
 
     def to_dict(self) -> dict:  # type: ignore[type-arg]
@@ -253,6 +307,17 @@ class Policy:
             "check": self.check_content,
             "rewrite_images": self.rewrite_images,
         }
+
+        # Malware
+        if self.malware_engine is not None:
+            malware: dict = {"engine": self.malware_engine}  # type: ignore[type-arg]
+            if self.malware_address is not None:
+                malware["address"] = self.malware_address
+            if self.malware_rules_path is not None:
+                malware["rules_path"] = self.malware_rules_path
+            if self.malware_timeout is not None:
+                malware["timeout"] = self.malware_timeout
+            rules["malware"] = malware
 
         return {"version": "1", "rules": rules}
 

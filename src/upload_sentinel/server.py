@@ -118,7 +118,7 @@ def create_app(
     server never buffers more than the policy would allow anyway.
     """
     policy = Policy.load(policy_path)
-    sentinel = UploadSentinel.from_policy(policy_path)
+    sentinel = UploadSentinel.from_policy(policy)
     if max_upload_bytes is None:
         max_upload_bytes = (
             parse_size(policy.max_file_size)

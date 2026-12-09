@@ -67,6 +67,7 @@ in allowlist mode (or `allowed` in blocklist mode) etc. are errors. Defaults:
 | `magic_bytes.enabled` | `true` |
 | `content.check` | `true` |
 | `content.rewrite_images` | `false` (optional capability, outside conformance) |
+| `malware` | absent or `null`: no scanning |
 
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
 "all defaults". `file_size.max` is bytes or `<number><unit>` with unit `B|KB|MB|GB`
@@ -81,6 +82,7 @@ Validators that are enabled, in this order (the pipeline):
 4. **Filename** — iff `filename.sanitize`.
 5. **Magic bytes** — iff `magic_bytes.enabled`.
 6. **Content** — iff `content.check` or `content.rewrite_images`.
+7. **Malware** — iff a scanner is supplied (§4.7), either by the integrator or by `malware.engine` in the policy.
 
 ## 4. Validators
 
@@ -162,7 +164,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 **Polyglot** (always, last): if the first `header_read_bytes` bytes start with `GIF` and contain `PK\x03\x04`: `polyglot_detection` failed (critical).
 
 ### 4.7 Malware (optional)
-Not part of the default pipeline and not configurable through the policy file in this version: an implementation runs it only when the integrator supplies a **scanner** (an engine that takes the whole file's bytes and returns the names of the signatures or rules that matched, an empty list meaning none). It runs **last**, after the Content group, and never writes the file to disk.
+Not part of the default pipeline: an implementation runs it only when the integrator supplies a **scanner** or the policy has a `malware` section (below) (an engine that takes the whole file's bytes and returns the names of the signatures or rules that matched, an empty list meaning none). It runs **last**, after the Content group, and never writes the file to disk.
 
 | Situation | Findings (nothing else from this group) |
 |---|---|
@@ -174,7 +176,9 @@ Not part of the default pipeline and not configurable through the policy file in
 
 Rules: fail closed, so only an empty list from the scanner passes. Signature names come from the engine and are untrusted: when shown in a message, anything outside printable ASCII is replaced with `?`, each name is cut at 100 characters, an empty name is shown as `(unnamed)`, and at most 10 names are listed followed by "and N more". Scanners enforce their own timeouts. A clean result means "this engine matched nothing", never "the file is safe".
 
-Because the scanner is supplied by the integrator and not named in a policy, this group has no conformance vectors yet; they arrive with the policy keys. Ports test the table above with a fake scanner.
+**Policy section.** `rules.malware` is optional; absent or `null` means no scanning, and a mapping must name an `engine`. `engine: clamd` takes an optional `address` (`host:port` or an absolute Unix socket path, default `127.0.0.1:3310`); `engine: yara` takes a required `rules_path` (a rule file, or a directory of `.yar`/`.yara` files). Each engine rejects the other's key. `timeout` (seconds, a number greater than zero, default 10) is optional for both. A relative `rules_path` is resolved against the directory of the policy file when the policy is loaded from a file. An implementation builds the engine when it loads the policy, so an unusable YARA rule set (missing, empty, no public rule, syntax error) stops start-up instead of scanning with nothing. A ClamAV daemon that cannot be reached is **not** detected at start-up: every upload then fails with `malware_scan_failed`. Engines are optional capabilities; a port that lacks one must reject a policy that names it.
+
+Because the result depends on an external engine, this group has no conformance vectors. Ports test the table above with a fake scanner, and the policy keys through `policy.schema.json`.
 
 ## 5. Conformance vectors
 
