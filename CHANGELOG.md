@@ -13,6 +13,7 @@ breaking changes, which are called out here.
 
 ### Added
 
+- A ZIP entry that is a symbolic link is now a HIGH `archive_symlink` finding (ASVS 5.2.5). It reads the Unix mode in the central directory, so a link entry that an extractor would recreate is now rejected. Links defined any other way (extra fields) and non-ZIP formats are not detected.
 - `examples/clamav/`: a docker-compose example running the HTTP service next to a ClamAV daemon, and a README section on malware scanning.
 - Policy files can turn on malware scanning: `rules.malware` with `engine: clamd` (optional `address`, `timeout`) or `engine: yara` (`rules_path`, `timeout`). It is off unless the section is present, the policy schema and strict parser reject typos, a missing engine and keys for the other engine, and an unusable YARA rule set stops start-up. The CLI (`--policy`) and the HTTP service use it, and `audit` reports an "Antivirus / Sandbox" control.
 - `upload_sentinel.scanners.YaraScanner`: a YARA engine for the malware check (`pip install 'upload-sentinel[yara]'`). Rules come from a file, a directory of `.yar`/`.yara` files or a string, are compiled once at start-up, and a broken, empty or `include`-using rule set is an error instead of a scanner that says clean. A timeout or engine error is a scan failure.

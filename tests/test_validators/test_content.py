@@ -174,6 +174,67 @@ class TestFalsePositives:
             findings = ContentValidator().validate(UploadInput.from_path(zip_path))
             assert any(f.check == "archive_path_traversal" and not f.passed for f in findings), name
 
+    @staticmethod
+    def _zip_with_mode(entries):
+        """entries: (name, data, unix mode) -> zip bytes with those modes in external_attr."""
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            for name, data, mode in entries:
+                zi = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+                zi.create_system = 3
+                zi.external_attr = mode << 16
+                zf.writestr(zi, data)
+        return buf.getvalue()
+
+    def test_a_symlink_entry_is_flagged(self):
+        data = self._zip_with_mode([("link", b"/etc", 0o120777), ("ok.txt", b"x", 0o100644)])
+        findings = ContentValidator().validate(UploadInput("a.zip", data))
+        hit = [f for f in findings if f.check == "archive_symlink"]
+        assert len(hit) == 1 and not hit[0].passed
+        assert hit[0].severity.value == "high"
+
+    def test_a_symlink_is_flagged_even_if_the_system_byte_says_not_unix(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zi = zipfile.ZipInfo("link", date_time=(2020, 1, 1, 0, 0, 0))
+            zi.create_system = 0  # claims MS-DOS, but the mode bits say symlink
+            zi.external_attr = 0o120777 << 16
+            zf.writestr(zi, b"/etc")
+        findings = ContentValidator().validate(UploadInput("a.zip", buf.getvalue()))
+        assert any(f.check == "archive_symlink" and not f.passed for f in findings)
+
+    def test_ordinary_modes_are_not_symlinks(self):
+        # regular, executable, directory, none, and the other special types (fifo, char, block,
+        # socket): none of them is a symbolic link
+        modes = [0o100644, 0o100755, 0o040755, 0o000000, 0o107777]
+        modes += [0o010644, 0o020644, 0o060644, 0o140644]
+        data = self._zip_with_mode([(f"f{i}.txt", b"x", m) for i, m in enumerate(modes)])
+        findings = ContentValidator().validate(UploadInput("a.zip", data))
+        assert not [f for f in findings if f.check == "archive_symlink"]
+
+    def test_symlink_is_reported_after_traversal_and_dangerous_findings(self):
+        data = self._zip_with_mode(
+            [("link", b"/etc", 0o120777), ("run.php", b"x", 0o100644), ("../x", b"x", 0o100644)]
+        )
+        checks = [f.check for f in ContentValidator().validate(UploadInput("a.zip", data))]
+        failed = [c for c in checks if c.startswith("archive_") and c != "archive_bomb"]
+        assert failed == ["archive_dangerous_contents", "archive_path_traversal", "archive_symlink"]
+
+    def test_more_than_five_symlinks_are_still_one_finding_listing_five(self):
+        data = self._zip_with_mode([(f"l{i}", b"/etc", 0o120777) for i in range(8)])
+        hit = [
+            f
+            for f in ContentValidator().validate(UploadInput("a.zip", data))
+            if f.check == "archive_symlink"
+        ]
+        assert len(hit) == 1 and "l4" in hit[0].message and "l5" not in hit[0].message
+
+    def test_the_symlink_check_covers_office_and_jar_extensions(self):
+        data = self._zip_with_mode([("link", b"/etc", 0o120777)])
+        for name in ["a.docx", "a.jar", "a.xlsx"]:
+            findings = ContentValidator().validate(UploadInput(name, data))
+            assert any(f.check == "archive_symlink" and not f.passed for f in findings), name
+
     def test_svg_internal_xlink_fragment_ok(self, tmp_file):
         svg = (
             b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'

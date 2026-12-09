@@ -150,6 +150,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 | `archive_size` | only if the sum `> max_decompress_size` | high |
 | `archive_dangerous_contents` | only if some entry's `split_ext(basename(entry)).ext` is in the dangerous list | high |
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
+| `archive_symlink` | only if some entry's Unix mode is a symbolic link: `(external_attr >> 16) & 0o170000 == 0o120000`, whatever the "created by" system byte says | high |
 
 **Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). (Rewrite check, if enabled, afterwards; outside conformance.)
 
@@ -209,6 +210,7 @@ regeneration by eye** — the corpus is only as right as that review.
 
 ## 6. Known limitations
 
+- `archive_symlink` reads only the Unix mode in the central directory. A link defined by anything else (for example an extra field) is not detected.
 - Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
 - ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
