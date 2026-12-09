@@ -1,0 +1,28 @@
+---
+name: pre-pr
+description: Run before opening a pull request in this repo. Verifies the branch name, runs every check CI runs, measures the diff against the size limit, self-reviews the diff, and drafts the PR description. Use when the user says "open a PR", "ready for review", or "ship it".
+---
+
+# Pre-PR checklist
+
+Follow `CONTRIBUTING.md` (Branching and workflow, Keep pull requests small, Using AI tools). Stop and fix at the first failure; do not open the PR until everything here passes.
+
+1. **Branch.** `git branch --show-current` must match `(feat|fix|docs|test|refactor|chore)/kebab-case`. If it is `main`, create a branch first. Commits are meaningful: imperative summary of 72 characters or fewer, a body that explains *why*. Squash "wip" or "fix typo" commits that have **not** been pushed.
+2. **Checks.** Run all of these and read the output:
+   ```bash
+   pytest
+   ruff check src/ tests/
+   ruff format --check src/ tests/
+   mypy src/upload_sentinel --ignore-missing-imports
+   python scripts/sync_spec_data.py --check
+   ```
+3. **Size.** Count changed lines against `origin/main`, excluding the generated `src/upload_sentinel/_data/`:
+   ```bash
+   git diff --numstat origin/main...HEAD -- . ':!src/upload_sentinel/_data'
+   ```
+   Around 300 lines or fewer is the target; over about 500 must be split, so use the `/split-pr` skill instead of opening it.
+4. **Self-review the whole diff** (`git diff origin/main...HEAD`) as if you were the reviewer: unrelated edits, leftover debugging, speculative options, comments that restate the code, anything you cannot explain. Remove them.
+5. **Tests prove the change.** For every bug or bypass fixed, the new test must fail without the fix. Check by stashing the source change, or by reasoning about it explicitly, and say so.
+6. **Behaviour changed?** Then `spec/SPEC.md` and the cases in `scripts/gen_vectors.py` are updated, `spec/vectors/` is regenerated, and the vector diff has been reviewed (use `/review-vectors`).
+7. **Description.** Use `.github/pull_request_template.md`: what and why (call out any behaviour change), where reviewers should look hardest, what you verified by hand and what you could not. End it with the attribution line from your instructions.
+8. Only then `git push -u origin <branch>` and `gh pr create --base main`.
