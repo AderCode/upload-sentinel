@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import hmac
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -135,9 +135,8 @@ def create_app(
     app.add_middleware(BodyLimitMiddleware, max_body=max_upload_bytes + _MULTIPART_OVERHEAD)
 
     def require_key(
-        # FastAPI evaluates these at runtime, so use Optional[] (``X | None`` breaks on 3.9).
-        authorization: Optional[str] = Header(default=None),  # noqa: UP045
-        x_api_key: Optional[str] = Header(default=None),  # noqa: UP045
+        authorization: str | None = Header(default=None),
+        x_api_key: str | None = Header(default=None),
     ) -> None:
         if api_key is None:
             return
