@@ -131,6 +131,11 @@ def write_files() -> None:
             [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
         ),
     }
+    # An entry name with a NUL byte, built by patching a same-length placeholder in both the
+    # local header and the central directory (zipfile itself would truncate the name).
+    nul = make_zip([("ok.txt_evil.exe", b"x")]).replace(b"ok.txt_evil.exe", b"ok.txt\x00evil.exe")
+    assert nul.count(b"ok.txt\x00evil.exe") == 2
+    out["zip_nul_in_entry_name.zip"] = nul
     corrupt = make_zip([("a.txt", b"hello")])
     out["docx_corrupt.docx"] = corrupt[:-10]
     for name, data in out.items():
@@ -691,6 +696,14 @@ def build_cases() -> None:
     case(s, "normal", "ordinary zip", "a.zip", [fl("zip_normal.zip")], C)
     case(s, "docx_normal", "ordinary docx", "a.docx", [fl("docx_normal.docx")], C)
     case(s, "empty_zip", "zip with no entries", "a.zip", [fl("zip_empty.zip")], C)
+    case(
+        s,
+        "nul_in_entry_name",
+        "an entry name containing NUL is ambiguous across parsers, so it fails closed",
+        "a.zip",
+        [fl("zip_nul_in_entry_name.zip")],
+        C,
+    )
     case(s, "bomb", "high compression ratio", "bomb.zip", [fl("zip_bomb.zip")], C)
     case(
         s,

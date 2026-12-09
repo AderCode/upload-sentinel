@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import zipfile
 
 from upload_sentinel.models import UploadInput
@@ -144,6 +145,19 @@ class TestHTMLChecks:
 
 
 class TestFalsePositives:
+    def test_nul_byte_in_entry_name_fails_closed(self, tmp_path):
+        """zipfile truncates 'ok.txt\\0evil.exe' to 'ok.txt'; other extractors do not."""
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("ok.txt_evil.exe", "x")
+        data = buf.getvalue().replace(b"ok.txt_evil.exe", b"ok.txt\x00evil.exe")
+        # sanity: the library really does hide the second half of the name
+        assert zipfile.ZipFile(io.BytesIO(data)).namelist() == ["ok.txt"]
+
+        findings = ContentValidator().validate(UploadInput("a.zip", data))
+        assert [f.check for f in findings if not f.passed] == ["archive_integrity"]
+        assert not any(f.passed for f in findings)
+
     def test_dotdot_in_entry_name_is_not_zip_slip(self, tmp_path):
         zip_path = tmp_path / "ok.zip"
         with zipfile.ZipFile(zip_path, "w") as zf:

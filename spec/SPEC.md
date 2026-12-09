@@ -139,7 +139,7 @@ In order:
 ### 4.6 Content
 If the input is truncated: exactly one finding `content_not_inspected`, failed (high); nothing else. Otherwise, with `ext = split_ext(basename(filename)).ext`, emit in this order:
 
-**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly): one `archive_integrity` failed (high), and nothing else from this group. Else, using the sizes **declared** in the central directory:
+**Archive** (`ext` in `archive_extensions`). If the data is not a well-formed ZIP (anything the parser cannot read cleanly), or any entry name, taken from the file *before* any truncation, contains a NUL byte: one `archive_integrity` failed (high), and nothing else from this group. Else, using the sizes **declared** in the central directory:
 
 | Finding | Rule | Failed severity |
 |---|---|---|
@@ -191,7 +191,7 @@ regeneration by eye** — the corpus is only as right as that review.
 ## 6. Known limitations
 
 - Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
-- ZIP parsers disagree on malformed input (e.g. entry names with NUL). Python's parser truncates such names at the NUL, so this is not caught yet. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
+- ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
 - Image rewriting needs an imaging library and is optional; it is outside the vectors.
 - Magic bytes, content scans and MIME maps are best-effort defence in depth, not malware detection.

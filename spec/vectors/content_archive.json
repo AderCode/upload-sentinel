@@ -104,6 +104,40 @@
    }
   },
   {
+   "id": "content_archive/nul_in_entry_name",
+   "description": "an entry name containing NUL is ambiguous across parsers, so it fails closed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_nul_in_entry_name.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/bomb",
    "description": "high compression ratio",
    "policy": {
