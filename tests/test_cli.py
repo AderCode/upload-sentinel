@@ -1,0 +1,50 @@
+"""Tests for the CLI."""
+
+from __future__ import annotations
+
+import json
+
+from click.testing import CliRunner
+
+from upload_sentinel.cli import main
+
+
+def _scan(path, *args):
+    result = CliRunner().invoke(main, ["scan", "--json", "-e", ".svg", *args, str(path)])
+    return result, json.loads(result.output)[0]
+
+
+def _evil_svg(tmp_path):
+    p = tmp_path / "evil.svg"
+    p.write_bytes(b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    return p
+
+
+def test_content_checks_run_by_default(tmp_path):
+    result, report = _scan(_evil_svg(tmp_path))
+    assert result.exit_code == 1
+    assert any(f["check"] == "svg_script" and not f["passed"] for f in report["findings"])
+
+
+def test_no_content_flag_skips_content_checks(tmp_path):
+    _, report = _scan(_evil_svg(tmp_path), "--no-content")
+    assert not any(f["check"] == "svg_script" for f in report["findings"])
+
+
+def test_init_enables_content_checks(tmp_path):
+    out = tmp_path / "policy.yaml"
+    result = CliRunner().invoke(main, ["init", "-o", str(out), "-e", ".pdf", "-s", "5MB"])
+    assert result.exit_code == 0
+    assert "check: true" in out.read_text()
+
+
+def test_json_output_exit_code_reflects_failure(tmp_path):
+    ok = tmp_path / "ok.pdf"
+    ok.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    result = CliRunner().invoke(main, ["scan", "--json", "-e", ".pdf", str(ok)])
+    assert result.exit_code == 0
+
+
+def test_max_size_default_is_documented_in_help():
+    result = CliRunner().invoke(main, ["scan", "--help"])
+    assert "default: 10MB" in result.output

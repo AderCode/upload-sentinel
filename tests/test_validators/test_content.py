@@ -1,0 +1,207 @@
+"""Tests for content validation — OWASP File Content Validation."""
+
+from __future__ import annotations
+
+import zipfile
+
+from upload_sentinel.validators.content import ContentValidator
+
+
+class TestArchiveChecks:
+    def test_zip_bomb_detected(self, tmp_path):
+        """Create a file with suspicious compression ratio."""
+        zip_path = tmp_path / "bomb.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            # Write highly compressible data
+            zf.writestr("big.txt", "A" * (10 * 1024 * 1024))
+
+        validator = ContentValidator(max_decompress_ratio=5)
+        findings = validator.validate(zip_path)
+        bomb_finding = next(
+            (f for f in findings if f.check == "archive_bomb"),
+            None,
+        )
+        assert bomb_finding is not None
+        assert not bomb_finding.passed
+
+    def test_normal_zip_passes(self, tmp_path):
+        """A normal zip should pass."""
+        zip_path = tmp_path / "normal.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("readme.txt", "Hello, world!")
+            zf.writestr("data.csv", "a,b,c\n1,2,3\n")
+
+        validator = ContentValidator()
+        findings = validator.validate(zip_path)
+        bomb_finding = next(
+            (f for f in findings if f.check == "archive_bomb"),
+            None,
+        )
+        assert bomb_finding is not None
+        assert bomb_finding.passed
+
+    def test_dangerous_contents_detected(self, tmp_path):
+        """Archives containing dangerous file types should be flagged."""
+        zip_path = tmp_path / "dangerous.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("innocent.txt", "hello")
+            zf.writestr("backdoor.php", "<?php system($_GET['cmd']); ?>")
+
+        validator = ContentValidator()
+        findings = validator.validate(zip_path)
+        dangerous = next(
+            (f for f in findings if f.check == "archive_dangerous_contents"),
+            None,
+        )
+        assert dangerous is not None
+        assert not dangerous.passed
+
+    def test_path_traversal_in_archive(self, tmp_path):
+        """Archives with path traversal entries should be flagged (Zip Slip)."""
+        zip_path = tmp_path / "zipslip.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("../../etc/passwd", "root:x:0:0:root:/root:/bin/bash")
+
+        validator = ContentValidator()
+        findings = validator.validate(zip_path)
+        traversal = next(
+            (f for f in findings if f.check == "archive_path_traversal"),
+            None,
+        )
+        assert traversal is not None
+        assert not traversal.passed
+        assert traversal.severity.value == "critical"
+
+
+class TestSVGChecks:
+    def test_svg_with_script_fails(self, tmp_file):
+        svg_content = b"""<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <script>alert('xss')</script>
+  <rect width="100" height="100"/>
+</svg>"""
+        f = tmp_file("evil.svg", svg_content)
+        validator = ContentValidator()
+        findings = validator.validate(f)
+        script_finding = next(
+            (f for f in findings if f.check == "svg_script" and not f.passed),
+            None,
+        )
+        assert script_finding is not None
+        assert script_finding.severity.value == "critical"
+
+    def test_svg_with_onload_fails(self, tmp_file):
+        svg_content = b"""<svg xmlns="http://www.w3.org/2000/svg" onload="alert('xss')">
+  <rect width="100" height="100"/>
+</svg>"""
+        f = tmp_file("onload.svg", svg_content)
+        validator = ContentValidator()
+        findings = validator.validate(f)
+        has_failed = any(f.check == "svg_script" and not f.passed for f in findings)
+        assert has_failed
+
+    def test_clean_svg_passes(self, tmp_file):
+        svg_content = b"""<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" fill="blue"/>
+</svg>"""
+        f = tmp_file("clean.svg", svg_content)
+        validator = ContentValidator()
+        findings = validator.validate(f)
+        all_passed = all(f.passed for f in findings if f.check == "svg_script")
+        assert all_passed
+
+
+class TestImageChecks:
+    def test_image_with_php_detected(self, tmp_file):
+        """Image files containing PHP code should be flagged."""
+        # PNG header + PHP code
+        data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100 + b"<?php system('id'); ?>"
+        f = tmp_file("polyglot.png", data)
+        validator = ContentValidator()
+        findings = validator.validate(f)
+        embedded = next(
+            (f for f in findings if f.check == "image_embedded_content"),
+            None,
+        )
+        assert embedded is not None
+        assert not embedded.passed
+
+
+class TestHTMLChecks:
+    def test_html_upload_flagged(self, tmp_file):
+        f = tmp_file("page.html", b"<html><body>Hello</body></html>")
+        validator = ContentValidator()
+        findings = validator.validate(f)
+        html_finding = next(
+            (f for f in findings if f.check == "html_upload"),
+            None,
+        )
+        assert html_finding is not None
+        assert not html_finding.passed
+        assert html_finding.severity.value == "high"
+
+
+class TestFalsePositives:
+    def test_dotdot_in_entry_name_is_not_zip_slip(self, tmp_path):
+        zip_path = tmp_path / "ok.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("notes..final.txt", "hello")
+            zf.writestr("dir/a..b.txt", "hello")
+        findings = ContentValidator().validate(zip_path)
+        assert not [f for f in findings if f.check == "archive_path_traversal"]
+
+    def test_real_traversal_variants_flagged(self, tmp_path):
+        for name in ["../x.txt", "a/../../x.txt", "a\\..\\x.txt", "/etc/x", "C:/x.txt"]:
+            zip_path = tmp_path / "slip.zip"
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                zf.writestr(name, "x")
+            findings = ContentValidator().validate(zip_path)
+            assert any(f.check == "archive_path_traversal" and not f.passed for f in findings), name
+
+    def test_svg_internal_xlink_fragment_ok(self, tmp_file):
+        svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+            b'<defs><circle id="c" r="5"/></defs><use xlink:href="#c"/></svg>'
+        )
+        findings = ContentValidator().validate(tmp_file("ok.svg", svg))
+        assert all(f.passed for f in findings)
+
+    def test_svg_external_href_flagged(self, tmp_file):
+        svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg"><image href="http://evil.example/x.png"/>'
+            b"</svg>"
+        )
+        findings = ContentValidator().validate(tmp_file("ext.svg", svg))
+        assert any(f.check == "svg_script" and not f.passed for f in findings)
+
+
+class TestImageRewrite:
+    def test_rewrite_leaves_no_files_and_strips_trailing_data(self, tmp_path):
+        import io
+
+        import pytest
+
+        pil_image = pytest.importorskip("PIL.Image")
+        from upload_sentinel.sanitizers.image import rewrite_image
+
+        buf = io.BytesIO()
+        pil_image.new("RGB", (4, 4), "red").save(buf, format="PNG")
+        dirty = buf.getvalue() + b"<?php system($_GET['c']); ?>"
+        path = tmp_path / "pic.png"
+        path.write_bytes(dirty)
+
+        findings = ContentValidator(rewrite_images=True).validate(path)
+
+        assert [p.name for p in tmp_path.iterdir()] == ["pic.png"]
+        assert any(f.check == "image_rewrite" and f.passed for f in findings)
+        assert b"<?php" not in rewrite_image(dirty)
+
+    def test_undecodable_image_fails(self, tmp_path):
+        import pytest
+
+        pytest.importorskip("PIL")
+        path = tmp_path / "bad.png"
+        path.write_bytes(b"\x89PNG\r\n\x1a\nnot really a png")
+        findings = ContentValidator(rewrite_images=True).validate(path)
+        assert any(f.check == "image_rewrite" and not f.passed for f in findings)

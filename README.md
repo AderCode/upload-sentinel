@@ -1,0 +1,279 @@
+# Upload Sentinel
+
+**Validate file uploads against the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).**
+
+Upload Sentinel is a Python library and CLI tool that checks uploaded files against every security control in the OWASP File Upload Cheat Sheet. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, or in CI/CD pipelines.
+
+```
+$ upload-sentinel scan -e .pdf,.png,.jpg resume.pdf
+
+======================================================================
+  Upload Sentinel — OWASP File Upload Cheat Sheet Compliance
+  resume.pdf  •  245,891 bytes  •  PASS  •  Score: 11/11
+======================================================================
+  ✓ [INFO    ] extension_allowlist: Extension '.pdf' is allowed
+  ✓ [INFO    ] magic_bytes: File signature matches expected type: PDF document
+  ✓ [INFO    ] file_size: File size OK: 240.1 KB (max: 10.0 MB)
+  ✓ [INFO    ] path_traversal: No path traversal patterns detected
+  ...
+```
+
+## Why This Exists
+
+Most file upload implementations check one or two things — maybe the extension, maybe the size — and call it done. The OWASP File Upload Cheat Sheet documents **9 categories of controls** that should work together as defense-in-depth. Upload Sentinel implements the ones that can be automated and maps every finding back to the specific OWASP section it enforces.
+
+## OWASP Control Coverage
+
+| OWASP Control | Upload Sentinel Check | Status |
+|---|---|---|
+| Extension Validation | Allowlist/blocklist, double extension detection, null-byte injection | ✅ Automated |
+| Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
+| File Signature Validation | Magic bytes verification for 40+ file types | ✅ Automated |
+| Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
+| File Content Validation | SVG script detection, image polyglots, archive bomb detection, Zip Slip, embedded code | ✅ Automated |
+| Upload and Download Limits | File size enforcement with human-readable config | ✅ Automated |
+| File Storage Location | Guidance only (architectural decision) | 📋 Documented |
+| User Permissions | Guidance only (application-level) | 📋 Documented |
+| Filesystem Permissions | Guidance only (OS-level) | 📋 Documented |
+
+## Installation
+
+```bash
+pip install upload-sentinel
+```
+
+Optional extras:
+
+```bash
+pip install upload-sentinel[rich]    # Rich terminal output with colors/tables
+pip install upload-sentinel[image]   # Image rewriting support (Pillow)
+```
+
+## Quick Start
+
+### CLI
+
+Scan a file with an extension allowlist:
+
+```bash
+upload-sentinel scan -e .pdf,.png,.jpg document.pdf
+```
+
+Scan with a policy file:
+
+```bash
+upload-sentinel scan -p upload-sentinel.yaml document.pdf
+```
+
+Generate a starter policy:
+
+```bash
+upload-sentinel init
+```
+
+Audit which OWASP controls your policy covers:
+
+```bash
+upload-sentinel audit -p upload-sentinel.yaml
+```
+
+### Python Library
+
+```python
+from upload_sentinel import UploadSentinel
+
+# Configure programmatically
+sentinel = UploadSentinel(
+    allowed_extensions=[".pdf", ".docx", ".png", ".jpg"],
+    max_file_size="10MB",
+    check_magic_bytes=True,
+    sanitize_filename=True,
+    check_content=True,
+)
+
+# Validate a file
+result = sentinel.validate("uploaded_file.pdf")
+
+if result.passed:
+    print(f"File is safe — score: {result.score}")
+else:
+    for finding in result.failed_checks:
+        print(f"[{finding.severity.value}] {finding.message}")
+```
+
+### From a Policy File
+
+```python
+sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
+result = sentinel.validate("uploaded_file.pdf")
+```
+
+### Validate Bytes (In-Memory)
+
+For web frameworks where you have the file content in memory:
+
+```python
+result = sentinel.validate_bytes(
+    data=file_content,
+    filename=original_filename,
+    content_type=request_content_type,  # Optional
+)
+```
+
+### Rewrite Images
+
+With `rewrite_images: true` the validator checks that an image re-encodes cleanly and writes nothing to disk. To get the clean bytes (metadata and trailing data stripped) and store those instead of the original:
+
+```python
+from upload_sentinel.sanitizers.image import rewrite_image
+
+clean_bytes = rewrite_image(uploaded_bytes)  # requires upload-sentinel[image]
+```
+
+### Generate Safe Filenames
+
+```python
+from upload_sentinel.sanitizers.filename import generate_filename, sanitize_filename
+
+# OWASP-recommended: replace with a generated name
+safe_name = generate_filename("user_upload.pdf")
+# → "a1b2c3d4e5f6789012345678abcdef01.pdf"
+
+# Alternative: sanitize the original name
+clean_name = sanitize_filename("../../etc/passwd.pdf")
+# → "passwd.pdf" (directory components are stripped)
+```
+
+## Policy File
+
+Upload Sentinel uses a YAML policy file to configure which OWASP controls to enforce:
+
+```yaml
+version: "1"
+rules:
+  extensions:
+    mode: allowlist
+    allowed: [".pdf", ".docx", ".png", ".jpg", ".jpeg"]
+    check_double_extensions: true
+    check_null_bytes: true
+
+  content_types:
+    allowed:
+      - application/pdf
+      - image/png
+      - image/jpeg
+
+  file_size:
+    max: "10MB"
+
+  filename:
+    sanitize: true
+    max_length: 200
+
+  magic_bytes:
+    enabled: true
+
+  content:
+    check: true
+    rewrite_images: false
+```
+
+Content checks (archives, SVG, image polyglots, HTML) are on by default in the library, policy files and CLI. Disable them with `check_content=False`, `content: {check: false}`, or `--no-content`.
+
+## Framework Integration
+
+Upload Sentinel works with any Python web framework. See the `examples/` directory for complete integration examples:
+
+- **Flask**: [`examples/flask_example.py`](examples/flask_example.py)
+- **FastAPI**: [`examples/fastapi_example.py`](examples/fastapi_example.py)
+
+### Flask (Quick Example)
+
+```python
+from upload_sentinel import UploadSentinel
+from upload_sentinel.sanitizers.filename import generate_filename
+
+sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    file = request.files["file"]
+    result = sentinel.validate_bytes(
+        data=file.read(),
+        filename=file.filename,
+        content_type=file.content_type,
+    )
+    if not result.passed:
+        return {"error": "Validation failed", "findings": [
+            {"check": f.check, "message": f.message}
+            for f in result.failed_checks
+        ]}, 422
+
+    safe_name = generate_filename(file.filename)
+    file.seek(0)
+    file.save(f"uploads/{safe_name}")
+    return {"filename": safe_name}, 201
+```
+
+## JSON Output
+
+For CI/CD integration:
+
+```bash
+upload-sentinel scan -p policy.yaml upload.pdf --json
+```
+
+```json
+[
+  {
+    "filename": "upload.pdf",
+    "file_size": 245891,
+    "passed": true,
+    "score": "11/11",
+    "findings": [
+      {
+        "check": "extension_allowlist",
+        "severity": "info",
+        "message": "Extension '.pdf' is allowed",
+        "passed": true,
+        "owasp_reference": "Extension Validation"
+      }
+    ]
+  }
+]
+```
+
+## What Gets Caught
+
+Here's what Upload Sentinel detects in practice:
+
+| Attack | Check | Severity |
+|---|---|---|
+| `shell.php` uploaded as allowed type | Extension allowlist | CRITICAL |
+| `payload.php.jpg` (double extension) | Double extension detection | CRITICAL |
+| `shell.php%00.jpg` (null byte injection) | Null byte detection | CRITICAL |
+| PHP code in a `.png` file | Magic bytes mismatch | HIGH |
+| SVG with `<script>` tags | SVG script detection | CRITICAL |
+| Zip bomb (high compression ratio) | Archive bomb detection | CRITICAL |
+| `../../etc/passwd` (path traversal) | Filename path traversal | CRITICAL |
+| Archive with path traversal entries | Zip Slip detection | CRITICAL |
+| `.exe` in a ZIP archive | Dangerous archive contents | HIGH |
+| 500MB file on a 10MB limit | File size enforcement | HIGH |
+| `CON.txt` (Windows reserved name) | Reserved name check | MEDIUM |
+
+## Development
+
+```bash
+git clone https://github.com/AderCode/upload-sentinel.git
+cd upload-sentinel
+pip install -e ".[dev]"
+pytest
+```
+
+## License
+
+MIT
+
+## Acknowledgments
+
+Built on the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) by the OWASP Foundation.

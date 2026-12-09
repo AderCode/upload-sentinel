@@ -1,0 +1,372 @@
+"""CLI for Upload Sentinel — validate files against OWASP File Upload Cheat Sheet."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import click
+
+from upload_sentinel.core import UploadSentinel
+from upload_sentinel.models import ValidationResult, ValidationSeverity
+from upload_sentinel.policy import Policy
+
+try:
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+    from rich.text import Text
+
+    HAS_RICH = True
+    console = Console()
+except ImportError:
+    HAS_RICH = False
+    console = None
+
+SEVERITY_ICONS = {
+    ValidationSeverity.CRITICAL: "✗",
+    ValidationSeverity.HIGH: "✗",
+    ValidationSeverity.MEDIUM: "⚠",
+    ValidationSeverity.LOW: "ℹ",
+    ValidationSeverity.INFO: "✓",
+}
+
+
+def _render_result(result: ValidationResult, verbose: bool = False) -> None:
+    """Render a validation result to the terminal."""
+
+    if HAS_RICH:
+        _render_result_rich(result, verbose)
+    else:
+        _render_result_plain(result, verbose)
+
+
+def _render_result_plain(result: ValidationResult, verbose: bool = False) -> None:
+    """Plain text output (no rich dependency)."""
+    status_text = "PASS" if result.passed else "FAIL"
+    click.echo()
+    click.echo(f"{'=' * 70}")
+    click.echo("  Upload Sentinel — OWASP File Upload Cheat Sheet Compliance")
+    click.echo(
+        f"  {result.filename}  •  {result.file_size:,} bytes  •  {status_text}  •  Score: "
+        f"{result.score}"
+    )
+    click.echo(f"{'=' * 70}")
+
+    for finding in result.findings:
+        if not verbose and finding.passed and finding.severity == ValidationSeverity.INFO:
+            continue
+        icon = SEVERITY_ICONS[finding.severity]
+        click.echo(
+            f"  {icon} [{finding.severity.value.upper():8s}] {finding.check}: {finding.message}"
+        )
+        if verbose and finding.details:
+            click.echo(f"             {finding.details}")
+
+    failed = result.failed_checks
+    if failed:
+        click.echo()
+        click.echo(f"  {len(failed)} check(s) failed:")
+        for f in failed:
+            click.echo(f"    • [{f.severity.value.upper()}] {f.message}")
+    click.echo()
+
+
+def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None:
+    """Rich formatted output."""
+    severity_colors = {
+        ValidationSeverity.CRITICAL: "red bold",
+        ValidationSeverity.HIGH: "red",
+        ValidationSeverity.MEDIUM: "yellow",
+        ValidationSeverity.LOW: "blue",
+        ValidationSeverity.INFO: "green",
+    }
+
+    status_color = "green" if result.passed else "red"
+    status_text = "PASS" if result.passed else "FAIL"
+
+    console.print()
+    console.print(
+        Panel(
+            f"[bold]{result.filename}[/bold]  •  {result.file_size:,} bytes  •  "
+            f"[{status_color} bold]{status_text}[/{status_color} bold]  •  "
+            f"Score: {result.score}",
+            title="[bold]Upload Sentinel[/bold]",
+            subtitle="OWASP File Upload Cheat Sheet Compliance",
+        )
+    )
+
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("", width=3, justify="center")
+    table.add_column("Check", style="bold", min_width=25)
+    table.add_column("Severity", min_width=10)
+    table.add_column("Result", min_width=40)
+    table.add_column("OWASP Reference", min_width=20)
+
+    for finding in result.findings:
+        if not verbose and finding.passed and finding.severity == ValidationSeverity.INFO:
+            continue
+
+        icon = SEVERITY_ICONS[finding.severity]
+        severity_style = severity_colors[finding.severity]
+        icon_style = "green" if finding.passed else severity_style
+
+        table.add_row(
+            Text(icon, style=icon_style),
+            finding.check,
+            Text(finding.severity.value.upper(), style=severity_style),
+            finding.message,
+            finding.owasp_reference,
+        )
+
+        if verbose and finding.details:
+            table.add_row("", "", "", Text(finding.details, style="dim"), "")
+
+    console.print(table)
+
+    failed = result.failed_checks
+    if failed:
+        console.print()
+        console.print(f"[red bold]{len(failed)} check(s) failed:[/red bold]")
+        for f in failed:
+            console.print(
+                f"  [{severity_colors[f.severity]}]• [{f.severity.value.upper()}] {f.message}[/]"
+            )
+    console.print()
+
+
+@click.group()
+@click.version_option(package_name="upload-sentinel")
+def main() -> None:
+    """Upload Sentinel — Validate file uploads against the OWASP File Upload Cheat Sheet."""
+    pass
+
+
+@main.command()
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True))
+@click.option(
+    "-p",
+    "--policy",
+    type=click.Path(exists=True),
+    help="Path to a YAML policy file.",
+)
+@click.option(
+    "-e",
+    "--extensions",
+    help="Comma-separated list of allowed extensions (e.g., .pdf,.png,.jpg).",
+)
+@click.option(
+    "-s",
+    "--max-size",
+    default="10MB",
+    show_default=True,
+    help="Maximum file size (e.g., 10MB, 500KB). Ignored when --policy is given.",
+)
+@click.option(
+    "--content-type",
+    help="Content-Type header to validate against.",
+)
+@click.option(
+    "-v",
+    "--verbose",
+    is_flag=True,
+    help="Show all checks including passed ones with details.",
+)
+@click.option(
+    "--json",
+    "json_output",
+    is_flag=True,
+    help="Output results as JSON.",
+)
+@click.option(
+    "--no-content",
+    is_flag=True,
+    help="Skip deep content checks (archives, SVG, image polyglots) when no policy is given.",
+)
+@click.option(
+    "--strict",
+    is_flag=True,
+    help="Fail on any finding (including LOW and MEDIUM severity).",
+)
+def scan(
+    files: tuple[str, ...],
+    policy: str | None,
+    extensions: str | None,
+    max_size: str | None,
+    content_type: str | None,
+    verbose: bool,
+    json_output: bool,
+    no_content: bool,
+    strict: bool,
+) -> None:
+    """Scan file(s) against OWASP File Upload Cheat Sheet controls."""
+    # Build sentinel from policy or CLI args
+    if policy:
+        sentinel = UploadSentinel.from_policy(policy)
+    else:
+        allowed_ext = None
+        if extensions:
+            allowed_ext = [
+                e.strip() if e.strip().startswith(".") else f".{e.strip()}"
+                for e in extensions.split(",")
+            ]
+
+        sentinel = UploadSentinel(
+            allowed_extensions=allowed_ext,
+            max_file_size=max_size,
+            check_magic_bytes=True,
+            sanitize_filename=True,
+            check_content=not no_content,
+        )
+
+    all_passed = True
+    results = []
+
+    for file_path in files:
+        try:
+            result = sentinel.validate(file_path, content_type=content_type)
+            results.append(result)
+
+            if (strict and result.failed_checks) or not result.passed:
+                all_passed = False
+
+            if not json_output:
+                _render_result(result, verbose=verbose)
+
+        except FileNotFoundError as e:
+            click.echo(f"Error: {e}", err=True)
+            all_passed = False
+        except Exception as e:
+            click.echo(f"Error validating {file_path}: {e}", err=True)
+            all_passed = False
+
+    if json_output:
+        import json
+
+        output = []
+        for r in results:
+            output.append(
+                {
+                    "filename": r.filename,
+                    "file_size": r.file_size,
+                    "passed": r.passed if not strict else len(r.failed_checks) == 0,
+                    "score": r.score,
+                    "findings": [
+                        {
+                            "check": f.check,
+                            "severity": f.severity.value,
+                            "message": f.message,
+                            "passed": f.passed,
+                            "owasp_reference": f.owasp_reference,
+                            "details": f.details,
+                        }
+                        for f in r.findings
+                    ],
+                }
+            )
+        click.echo(json.dumps(output, indent=2))
+
+    sys.exit(0 if all_passed else 1)
+
+
+@main.command()
+@click.option(
+    "-o",
+    "--output",
+    type=click.Path(),
+    default="upload-sentinel.yaml",
+    help="Output path for the policy file.",
+)
+@click.option(
+    "-e",
+    "--extensions",
+    help="Comma-separated list of allowed extensions.",
+    prompt="Allowed extensions (comma-separated, e.g., .pdf,.png,.jpg)",
+)
+@click.option(
+    "-s",
+    "--max-size",
+    help="Maximum file size.",
+    prompt="Maximum file size (e.g., 10MB)",
+)
+def init(output: str, extensions: str, max_size: str) -> None:
+    """Generate a starter policy file."""
+    allowed_ext = [
+        e.strip() if e.strip().startswith(".") else f".{e.strip()}" for e in extensions.split(",")
+    ]
+
+    policy = Policy(
+        allowed_extensions=allowed_ext,
+        max_file_size=max_size,
+        check_magic_bytes=True,
+        sanitize_filename=True,
+        check_content=True,
+        max_filename_length=200,
+        check_double_extensions=True,
+        check_null_bytes=True,
+    )
+
+    Path(output).write_text(policy.to_yaml())
+    click.echo(f"✓ Policy written to {output}")
+    click.echo(f"  Run: upload-sentinel scan -p {output} <file>")
+
+
+@main.command()
+@click.option(
+    "-p",
+    "--policy",
+    type=click.Path(exists=True),
+    help="Path to a policy file to audit.",
+)
+def audit(policy: str | None) -> None:
+    """Show which OWASP controls are configured in your policy."""
+    owasp_controls = [
+        ("Extension Validation", "Allowlist of permitted file extensions"),
+        ("Content-Type Validation", "Validate Content-Type headers (usability, not security)"),
+        ("File Signature Validation", "Check magic bytes match expected file type"),
+        ("Filename Sanitization", "Sanitize or replace user-provided filenames"),
+        ("File Content Validation", "Deep content analysis (embedded scripts, polyglots)"),
+        ("Upload and Download Limits", "Maximum file size enforcement"),
+        ("File Storage Location", "Store outside webroot / separate host (architectural)"),
+        ("User Permissions", "Authenticate and authorize uploaders (architectural)"),
+        ("Filesystem Permissions", "Least-privilege file permissions (architectural)"),
+    ]
+
+    p = Policy.load(policy) if policy else Policy()
+
+    checks = {
+        "Extension Validation": bool(p.allowed_extensions or p.blocked_extensions),
+        "Content-Type Validation": bool(p.allowed_content_types),
+        "File Signature Validation": p.check_magic_bytes,
+        "Filename Sanitization": p.sanitize_filename,
+        "File Content Validation": p.check_content,
+        "Upload and Download Limits": p.max_file_size is not None,
+        "File Storage Location": None,  # Architectural
+        "User Permissions": None,  # Architectural
+        "Filesystem Permissions": None,  # Architectural
+    }
+
+    click.echo()
+    click.echo("OWASP File Upload Cheat Sheet — Control Coverage")
+    click.echo("=" * 70)
+
+    for control, _desc in owasp_controls:
+        status = checks[control]
+        if status is None:
+            icon = "—"
+            status_label = "Architectural"
+        elif status:
+            icon = "✓"
+            status_label = "Configured"
+        else:
+            icon = "✗"
+            status_label = "Not configured"
+
+        click.echo(f"  {icon} {control:35s} {status_label}")
+
+    click.echo()
+    click.echo(
+        "  Architectural controls (Storage, Permissions) must be implemented\n"
+        "  in your application infrastructure."
+    )
+    click.echo()
