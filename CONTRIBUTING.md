@@ -21,6 +21,10 @@ pip install -e ".[dev]"
 
 The `dev` extra installs everything the tests need (the HTTP service dependencies, Pillow, `jsonschema`, `ruff` and `mypy`).
 
+### Dev container (optional)
+
+If you use VS Code, GitHub Codespaces or another tool that supports [dev containers](https://containers.dev), open the repository in the container and skip the steps above. `.devcontainer/devcontainer.json` gives you Python 3.12 with the dev extras installed, the Ruff, mypy and Python extensions, and port 8080 forwarded for `upload-sentinel serve`. It is a convenience for a consistent environment; CI is still the authority, and it also tests Python 3.10, 3.11 and 3.13.
+
 ## Before you open a pull request
 
 Run the same checks CI runs:
