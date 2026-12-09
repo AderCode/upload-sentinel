@@ -168,7 +168,7 @@ Not part of the default pipeline and not configurable through the policy file in
 |---|---|
 | Input is truncated | `malware_not_scanned` failed (high); the scanner is **not** called |
 | Scanner raises, times out or cannot be reached | `malware_scan_failed` failed (high) |
-| Scanner returns anything other than a list of strings | `malware_scan_failed` failed (high) |
+| Scanner returns anything other than a plain list of strings (a tuple, set, generator, subclass or other type) | `malware_scan_failed` failed (high) |
 | Non-empty list (even `[""]`) | `malware_detected` failed (critical) |
 | Empty list | `malware_scan` passed (info) |
 
