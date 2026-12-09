@@ -41,6 +41,33 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13. If you can, run them on t
 
 Keep each pull request to one logical change, and describe what changed and why. If the change alters behaviour (a check starts failing, a severity changes), say so explicitly in the description.
 
+## Keep pull requests small
+
+Small pull requests get merged; large ones sit. We would much rather work through 200 small pull requests than leave three huge ones that nobody has the time to review properly. This matters more, not less, now that AI tools make it easy to produce a lot of code quickly: the limit on this project is human review time, not typing.
+
+- **One logical change per pull request.** A bug fix, a new check, a refactor and a docs rewrite are four pull requests.
+- **Aim for roughly 300 changed lines or fewer** of hand-reviewed code (tests included), and expect a request to split anything past about 500. Files that are pure output of a script, such as `src/upload_sentinel/_data/`, do not count; regenerated `spec/vectors/` do, because we read them.
+- **Separate mechanical changes from behaviour changes.** Renames, moves and formatting go in their own pull request so the behaviour change is not buried.
+- **Split big features into steps that each stand on their own**: for example the data and spec first, then the check, then the CLI option. Each step should pass CI by itself. It is fine to open the next pull request on top of the previous branch while you wait, and to say so in the description.
+- **If you are unsure how to split something, open an issue first** and describe the plan. We will help you find the seams.
+
+A pull request that is too large to review will be asked to split rather than reviewed as is. That is not a judgement on the work; it is how we keep the queue moving.
+
+## Using AI tools
+
+AI assistants are welcome here and we encourage you to use them: for drafting code and tests, exploring the codebase, writing documentation, and reviewing your own change before you submit it. The rules are about accountability, not about how the code was produced.
+
+- **You are the author.** Whatever a tool wrote, the pull request is yours. You must have read every line, understand it, and be able to explain and defend it in review. "The AI did it" is not an answer to a review comment.
+- **Review the output before you submit it.** Run the checks yourself, read the diff, and delete what is unneeded: extra abstractions, speculative options, comments that restate the code, unrelated edits.
+- **Verify what the tool tells you.** Check that the libraries, functions and flags it used actually exist in the versions we support (Python 3.10+), and that any claim in the pull request description is true.
+- **Be extra careful on security-sensitive code.** For validators, parsing and archive or filename handling, generated code often looks right and has a subtle hole. Think about hostile inputs yourself rather than trusting the tool's reasoning.
+- **Do not let a tool write the tests that vouch for its own code.** A test that merely restates the implementation proves nothing. For every bypass or bug you fix, check that the new test fails without the fix, and review conformance vector changes by hand (see above).
+- **Keep it small.** AI makes large changes cheap, which is exactly why the size limits above apply to it in full.
+- **Respond to review yourself.** Don't paste review comments into a tool and push whatever comes back without reading it.
+- **No unreviewed bulk submissions.** Automated or drive-by pull requests and issues that the sender has not read will be closed.
+
+You do not need to disclose that you used an AI tool, but saying so in the description (and what you checked by hand) helps reviewers know where to look.
+
 ## How the project is laid out
 
 | Path | What it is |
@@ -93,7 +120,7 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 
 ## Pull request review
 
-A maintainer will review your change. Expect questions about edge cases, especially for anything touching the validators. Please keep your branch up to date by merging `main` rather than rebasing once review has started, and don't force-push over review comments.
+A maintainer will review your change. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). Please keep your branch up to date by merging `main` rather than rebasing once review has started, and don't force-push over review comments.
 
 ## License
 
