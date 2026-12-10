@@ -1184,6 +1184,40 @@ def build_cases() -> None:
     )
     case(
         s,
+        "foreign_object",
+        "foreignObject embeds HTML",
+        "a.svg",
+        [t(SV.format("<foreignObject><p>x</p></foreignObject>"))],
+        SVGC,
+    )
+    case(s, "iframe", "iframe element", "a.svg", [t(SV.format('<iframe src="x"/>'))], SVGC)
+    case(
+        s,
+        "js_decimal_ref",
+        "javascript: spelled with a decimal reference",
+        "a.svg",
+        [t(SV.format('<set to="&#106;avascript:x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "js_hex_ref",
+        "javascript: spelled with a hex reference",
+        "a.svg",
+        [t(SV.format('<set to="&#x6A;avascript:x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "js_tab",
+        "javascript: with a tab inside",
+        "a.svg",
+        [t(SV.format('<set to="java\tscript:x"/>'))],
+        SVGC,
+    )
+    case(s, "vbscript", "vbscript: URI", "a.svg", [t(SV.format('<set to="vbscript:x"/>'))], SVGC)
+    case(
+        s,
         "script_upper",
         "script, uppercase",
         "a.svg",

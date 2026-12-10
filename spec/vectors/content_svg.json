@@ -458,6 +458,348 @@
    }
   },
   {
+   "id": "content_svg/foreign_object",
+   "description": "foreignObject embeds HTML",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><foreignObject><p>x</p></foreignObject></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/iframe",
+   "description": "iframe element",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><iframe src=\"x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/js_decimal_ref",
+   "description": "javascript: spelled with a decimal reference",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><set to=\"&#106;avascript:x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/js_hex_ref",
+   "description": "javascript: spelled with a hex reference",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><set to=\"&#x6A;avascript:x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/js_tab",
+   "description": "javascript: with a tab inside",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><set to=\"java\tscript:x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/vbscript",
+   "description": "vbscript: URI",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><set to=\"vbscript:x\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_svg/script_upper",
    "description": "script, uppercase",
    "policy": {
