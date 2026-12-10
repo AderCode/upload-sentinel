@@ -29,7 +29,7 @@ Most file upload implementations check one or two things — maybe the extension
 | Extension Validation | Allowlist/blocklist (a built-in blocklist of dangerous extensions applies when you set no allowlist), double extension detection, null-byte injection | ✅ Automated |
 | Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
 | File Signature Validation | Magic bytes verification for 35+ file extensions | ✅ Automated |
-| Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
+| Filename Safety | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
 | File Content Validation | SVG script patterns, image polyglot patterns, ZIP bomb and Zip Slip checks (entry names and declared sizes) | ✅ Automated, with [limits](#limitations) |
 | Upload and Download Limits | File size enforcement with human-readable config (when `max_file_size` is set) | ✅ Automated |
 | Antivirus / Sandbox | ClamAV daemon, your YARA rules, any ICAP antivirus server, a scanning API over HTTPS, or your own scanner, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |

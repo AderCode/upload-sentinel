@@ -170,7 +170,7 @@ class UploadSentinel:
             self._inspect_limit = parse_size(max_file_size)
             self._validators.append(FileSizeValidator(max_size=max_file_size))
 
-        # Filename validation (OWASP: Filename Sanitization)
+        # Filename validation (OWASP: Filename Safety)
         if sanitize_filename:
             self._validators.append(
                 FilenameValidator(
