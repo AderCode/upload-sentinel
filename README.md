@@ -285,6 +285,8 @@ From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `Yar
 
 `IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Plain `icap://` only for now: `icaps://` is refused, so keep the server on a private network, like clamd.
 
+`HttpScanner` POSTs the file to a scanning API and reads the verdict from its JSON reply, for example `HttpScanner("https://scanner.example.com/v1/scan", verdict_field="result.status", clean_values=["clean"], detected_values=["infected"], signatures_field="result.threats", api_key=os.environ["SCANNER_API_KEY"])`. Only HTTP 200 with JSON whose verdict matches a configured value, with the same type, counts; an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB or a clean verdict that names a signature fails the upload. HTTPS is required with the certificate checked (`ca_file` adds a private CA); plain `http://` is allowed only to `localhost`, for a sidecar. `body="multipart"` sends a form field (`file_field`) instead of raw bytes; the real filename is never sent.
+
 ### Bring your own scanner
 
 Any engine works from Python, not just ClamAV and YARA: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:

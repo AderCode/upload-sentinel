@@ -12,6 +12,7 @@ breaking changes, which are called out here.
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.
 - Scanner plugins for policy files: an installed package can register a scanner under the `upload_sentinel.scanners` entry-point group, and `rules.malware.engine` can name it, with an optional `options` mapping passed to its factory. A plugin can never replace `clamd` or `yara`, and an unknown, duplicated or broken plugin stops start-up.
 - ICAP scanning (`engine: icap` with `url: icap://host[:port]/service` in a policy, or `IcapScanner` from Python), so any antivirus or DLP product that speaks ICAP (RFC 3507) can scan uploads. Only `204` with no threat header is clean; anything unexpected fails closed. Plain ICAP only; `icaps://` is refused. `icap` is a built-in name that a plugin cannot take.
+- `HttpScanner` for the Python API: POST the upload to a scanning API (raw bytes or multipart) and map its JSON reply to a verdict with `verdict_field`, `clean_values`, `detected_values` and an optional `signatures_field`. Only a 200 with a matching verdict of the same type counts; anything else fails closed. HTTPS with certificate checks is required, except plain HTTP to `localhost`.
 
 ## [0.2.0] - 2026-12-09
 
