@@ -15,8 +15,15 @@ import uuid
 from upload_sentinel import _spec
 from upload_sentinel.textutil import ascii_upper, basename, split_ext, utf8_len
 
-# Characters that are never kept: separators, Windows-reserved punctuation, C0 controls and DEL
-_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
+_RULES = _spec.rules()
+# Characters that are never kept: the spec's dangerous filename characters (separators and
+# Windows-reserved punctuation) and its control-character ranges (C0 and DEL).
+_UNSAFE = re.compile(
+    "["
+    + re.escape(_RULES["dangerous_filename_chars"])
+    + "".join(f"\\x{lo:02x}-\\x{hi:02x}" for lo, hi in _RULES["dangerous_filename_control_ranges"])
+    + "]"
+)
 # An extension worth keeping: a dot and 1 to 16 ASCII letters or digits
 _PLAIN_EXT = re.compile(r"\.[a-z0-9]{1,16}")
 _RESERVED = _spec.reserved_names()

@@ -2,25 +2,29 @@
 
 **Validate file uploads against the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).**
 
-Upload Sentinel is a Python library, CLI tool and HTTP service that checks uploaded files against the OWASP File Upload Cheat Sheet, automating every control that can be automated. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, in CI/CD pipelines, or from any language through the HTTP service.
+Upload Sentinel is a Python library, CLI tool and HTTP service that checks uploaded files against the OWASP File Upload Cheat Sheet, automating the checks a library can make on a file and its name. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, in CI/CD pipelines, or from any language through the HTTP service.
 
 ```
-$ upload-sentinel scan -e .pdf,.png,.jpg resume.pdf
+$ upload-sentinel scan -v -e .pdf,.png,.jpg resume.pdf
 
 ======================================================================
   Upload Sentinel — OWASP File Upload Cheat Sheet Compliance
   resume.pdf  •  245,891 bytes  •  PASS  •  Score: 11/11
 ======================================================================
+  ✓ [INFO    ] null_byte_injection: No null-byte injection detected
+  ✓ [INFO    ] double_extension: No double extension detected
   ✓ [INFO    ] extension_allowlist: Extension '.pdf' is allowed
-  ✓ [INFO    ] magic_bytes: File signature matches expected type: PDF document
   ✓ [INFO    ] file_size: File size OK: 240.1 KB (max: 10.0 MB)
   ✓ [INFO    ] path_traversal: No path traversal patterns detected
   ...
+  ✓ [INFO    ] magic_bytes: File signature matches expected type: PDF document
 ```
+
+Without `-v`, passed checks are hidden and only problems are listed.
 
 ## Why This Exists
 
-Most file upload implementations check one or two things — maybe the extension, maybe the size — and call it done. The OWASP File Upload Cheat Sheet documents **9 categories of controls** that should work together as defense-in-depth. Upload Sentinel implements the ones that can be automated and maps every finding back to the specific OWASP section it enforces.
+Most file upload implementations check one or two things — maybe the extension, maybe the size — and call it done. The OWASP File Upload Cheat Sheet documents **9 protections** that should work together as defense-in-depth, and its introduction also recommends an antivirus or sandbox. Upload Sentinel automates the checks that can be made on an uploaded file and its name, and labels every finding with the cheat sheet control it belongs to. Storage, permissions and serving stay with your application.
 
 ## OWASP Control Coverage
 
@@ -30,9 +34,9 @@ Most file upload implementations check one or two things — maybe the extension
 | Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
 | File Signature Validation | Magic bytes verification for 35+ file extensions | ✅ Automated |
 | Filename Safety | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
-| File Content Validation | SVG script patterns, image polyglot patterns, ZIP bomb and Zip Slip checks (entry names and declared sizes) | ✅ Automated, with [limits](#limitations) |
-| Upload and Download Limits | File size enforcement with human-readable config (when `max_file_size` is set) | ✅ Automated |
-| Antivirus / Sandbox | ClamAV daemon, your YARA rules, any ICAP antivirus server, a scanning API over HTTPS, or your own scanner, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
+| File Content Validation | SVG active-content patterns, image polyglot patterns, ZIP checks (bombs with entries decompressed to confirm their sizes, Zip Slip, symlinks, dangerous entry names) | ✅ Automated, with [limits](#limitations) |
+| Upload and Download Limits | Upload size limit with human-readable config (when `max_file_size` is set); download limits are your application's | ✅ Automated (uploads) |
+| Antivirus / Sandbox (recommended in the cheat sheet's introduction) | ClamAV daemon, your YARA rules, any ICAP antivirus server, a scanning API over HTTPS, a command-line scanner, or your own scanner, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
 | File Storage Location | Guidance only (architectural decision) | 📋 Documented |
 | User Permissions | Guidance only (application-level) | 📋 Documented |
 | Filesystem Permissions | Guidance only (OS-level) | 📋 Documented |
@@ -122,7 +126,7 @@ sentinel = UploadSentinel(
 result = sentinel.validate("uploaded_file.pdf")
 
 if result.passed:
-    print(f"File is safe — score: {result.score}")
+    print(f"Passed every check — score: {result.score}")  # passed is not proof of safety
 else:
     for finding in result.failed_checks:
         print(f"[{finding.severity.value}] {finding.message}")
@@ -197,11 +201,11 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 | `POST /v1/validate` | multipart form, field `file`. Returns the same JSON as `scan --json` (one object). **Always 200 when the request was valid; check `passed`.** |
 | `GET /healthz` | Liveness check, never needs a key. |
 
-Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field.
+Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field (or a part with an empty filename).
 
 - A policy is **required** (`-p` or `UPLOAD_SENTINEL_POLICY`); the server won't run with implicit rules.
 - Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server only listens on `127.0.0.1`: `serve` refuses any other `--host` (the Docker image uses `0.0.0.0`) unless a key is set or you pass `--allow-unauthenticated` because something in front of it already controls access.
-- Nothing is stored by the validators, which work on bytes in memory. The multipart parser behind the service may spool a large upload to a temporary file while it is received. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
+- Nothing is stored by the validators, which work on bytes in memory (the one exception is the command scanner's opt-in `input: file` mode, below). The multipart parser behind the service may spool a large upload to a temporary file while it is received. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
 - Use the validator **in addition to** your own storage rules: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
 
 ### Java example
@@ -244,7 +248,7 @@ rules:
     max: "10MB"
 
   filename:
-    sanitize: true
+    sanitize: true      # run the filename checks (nothing is renamed; see "Generate Safe Filenames")
     max_length: 200
 
   magic_bytes:
@@ -262,7 +266,7 @@ Off by default. Turn it on with a `malware` section, using a ClamAV daemon, your
 ```yaml
 rules:
   malware:
-    engine: clamd              # or: yara
+    engine: clamd              # other engines below
     address: "127.0.0.1:3310"  # clamd: host:port or a Unix socket path
     timeout: 10                # seconds per scan
 ```
@@ -312,7 +316,7 @@ rules:
 
 `engine: command` runs a program, so a policy is not enough on its own: also set `UPLOAD_SENTINEL_ALLOW_COMMAND=1` in the environment of the CLI or service, or start-up stops. That way, someone who can only edit a policy file cannot make the service run programs.
 
-From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
+From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")`, `IcapScanner("icap://av.internal/avscan")`, `HttpScanner(...)` or `CommandScanner(...)` (below), all from `upload_sentinel.scanners`.
 
 `IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. For servers that demand a client certificate (mutual TLS), both `IcapScanner` and `HttpScanner` take `cert_file=`, `key_file=` and `key_password=`. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
 
@@ -322,7 +326,7 @@ From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `Yar
 
 ### Bring your own scanner
 
-Any engine works from Python, not just ClamAV and YARA: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
+Any engine works from Python, not just the built-in ones: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
 
 - Return the names of what matched. An empty list means nothing matched, and it is the **only** answer that passes.
 - Raise on any problem (unreachable, timed out, unexpected reply). The upload then fails with `malware_scan_failed`.
@@ -398,6 +402,8 @@ Upload Sentinel works with any Python web framework. See the `examples/` directo
 ### Flask (Quick Example)
 
 ```python
+from pathlib import Path
+
 from upload_sentinel import UploadSentinel
 from upload_sentinel.sanitizers.filename import generate_filename
 
@@ -405,9 +411,10 @@ sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
 
 @app.route("/upload", methods=["POST"])
 def upload():
-    file = request.files["file"]
+    file = request.files["file"]  # set app.config["MAX_CONTENT_LENGTH"] to cap the size
+    data = file.read()
     result = sentinel.validate_bytes(
-        data=file.read(),
+        data=data,
         filename=file.filename,
         content_type=file.content_type,
     )
@@ -418,8 +425,7 @@ def upload():
         ]}, 422
 
     safe_name = generate_filename(file.filename)
-    file.seek(0)
-    file.save(f"uploads/{safe_name}")
+    Path("uploads", safe_name).write_bytes(data)  # exactly the bytes that were validated
     return {"filename": safe_name}, 201
 ```
 
@@ -440,20 +446,23 @@ upload-sentinel scan -p policy.yaml upload.pdf --json
     "score": "11/11",
     "findings": [
       {
-        "check": "extension_allowlist",
+        "check": "null_byte_injection",
         "severity": "info",
-        "message": "Extension '.pdf' is allowed",
+        "message": "No null-byte injection detected",
         "passed": true,
-        "owasp_reference": "Extension Validation"
+        "owasp_reference": "Extension Validation",
+        "details": null
       }
     ]
   }
 ]
 ```
 
+Every check appears in `findings`, passed or not (only the first is shown here).
+
 ## What Gets Caught
 
-Here's what Upload Sentinel detects in practice:
+Examples of what fails (with the default severities):
 
 | Attack | Check | Severity |
 |---|---|---|
@@ -480,7 +489,7 @@ Upload Sentinel is one layer of defence, not a complete one. Know what it does n
 - **Archive checks are one level deep and ZIP only.** For ZIP-based archives every entry is decompressed (with a cap) to confirm it really holds the size and CRC it declares, and entry names, sizes and count are checked. What is inside an entry is not: a renamed executable, nested archives, Office macros and embedded objects, and PDF JavaScript are not detected. Encrypted entries and compression other than stored or deflate fail. Other formats (`.7z`, `.rar`, `.tar`, `.gz` and similar) are not parsed, so they fail with `content_not_inspected` unless content checks are off. Use a document sanitiser or antivirus for what is inside.
 - **Size limits are opt-in.** There is no size check unless you set `max_file_size`. When you validate a file on disk with `validate(path)`, content is inspected only up to that limit (100 MB if none is set), and, when content checks are enabled, a larger file fails closed with a HIGH `content_not_inspected` finding. `validate_bytes` is given the whole buffer, so cap the request size yourself before you read an upload into memory.
 - **Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this guidance but cannot enforce it.
-- **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`).
+- **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`). Turning it on without Pillow stops start-up rather than skipping the check.
 
 For how these limits line up with OWASP ASVS file-handling requirements, see [docs/asvs-mapping.md](docs/asvs-mapping.md).
 

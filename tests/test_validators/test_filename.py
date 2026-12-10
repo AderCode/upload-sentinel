@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from upload_sentinel.models import UploadInput
 from upload_sentinel.validators.filename import FilenameValidator
 
@@ -116,3 +118,15 @@ def test_findings_name_the_cheat_sheet_section():
     # The OWASP File Upload Cheat Sheet's heading is "Filename Safety".
     findings = FilenameValidator().validate(UploadInput("a.txt", b"x"))
     assert {f.owasp_reference for f in findings} == {"Filename Safety"}
+
+
+class TestGenerateSafeNameIsSafe:
+    """generate_safe_name must give the same guarantees as sanitizers.generate_filename."""
+
+    @pytest.mark.parametrize("original", ["a.p<hp", 'a.p"x', "a.\x1b[2J", "x." + "b" * 300])
+    def test_an_unsafe_extension_is_dropped(self, original):
+        name = FilenameValidator.generate_safe_name(original)
+        assert "." not in name and len(name) == 32
+
+    def test_a_plain_extension_is_kept_lowercased(self):
+        assert FilenameValidator.generate_safe_name("Report.PDF").endswith(".pdf")

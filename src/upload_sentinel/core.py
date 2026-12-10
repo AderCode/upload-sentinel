@@ -48,37 +48,34 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
     return ClamdScanner(**options)  # type: ignore[arg-type]
 
 
-def _tls_settings(policy: Policy) -> dict[str, str]:
-    """The ``tls`` mapping as keyword arguments, with the key password read from the environment."""
+def _required_env(setting: str, name: str) -> str:
+    """The value of the environment variable a policy setting names; unset or empty stops
+    start-up. The value itself is never written in a policy."""
     import os
 
+    value = os.environ.get(name, "")
+    if not value:
+        raise ValueError(f"rules.malware.{setting}: environment variable {name} is not set")
+    return value
+
+
+def _tls_settings(policy: Policy) -> dict[str, str]:
+    """The ``tls`` mapping as keyword arguments, with the key password read from the environment."""
     settings = dict(policy.malware_tls or {})
     env = settings.pop("key_password_env", None)
     if env is not None:
-        password = os.environ.get(env, "")
-        if not password:
-            raise ValueError(
-                f"rules.malware.tls.key_password_env: environment variable {env} is not set"
-            )
-        settings["key_password"] = password
+        settings["key_password"] = _required_env("tls.key_password_env", env)
     return settings
 
 
 def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
     """Build the HTTP engine, reading its API key from the environment variable the policy names."""
-    import os
-
     from upload_sentinel.scanners import HttpScanner
 
     settings = dict(policy.malware_http or {})
     env = settings.pop("api_key_env", None)
     if env is not None:
-        key = os.environ.get(env, "")
-        if not key:
-            raise ValueError(
-                f"rules.malware.http.api_key_env: environment variable {env} is not set"
-            )
-        settings["api_key"] = key
+        settings["api_key"] = _required_env("http.api_key_env", env)
     settings.update(_tls_settings(policy))
     return HttpScanner(policy.malware_url, **settings, **options)  # type: ignore[arg-type]
 

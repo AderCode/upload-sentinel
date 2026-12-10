@@ -20,7 +20,7 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 
 ## Where things are
 
-- `src/upload_sentinel/validators/`: one module per control; `core.py` runs them in order (extension, content type, size, filename, magic bytes, content).
+- `src/upload_sentinel/validators/`: one module per control; `core.py` runs them in order (extension, content type, size, filename, magic bytes, content, then the optional malware check).
 - `models.py` (`UploadInput`: filename plus bytes plus content type), `policy.py` (strict policy parsing), `textutil.py` (text rules), `server.py` and `cli.py` (service and command line).
 - `spec/SPEC.md`, `spec/data/*.json`, `spec/policy.schema.json`, `spec/vectors/` are the language-neutral source of truth, kept so that any future port stays consistent. Python is the reference implementation. **Do not delete or fold this machinery back into Python.**
 - `src/upload_sentinel/_data/` is generated from `spec/data/`; never edit it by hand.

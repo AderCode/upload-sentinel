@@ -30,7 +30,9 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from upload_sentinel.scanners._common import check_timeout
 from upload_sentinel.scanners.errors import ScanError
+from upload_sentinel.textutil import ENV_NAME
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -43,7 +45,6 @@ BASE_ENV = (
     "PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP",
     "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
 )  # fmt: skip
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 _POSIX = os.name == "posix"
 # Wait for the exit without reaping it, so the process group id cannot be reused before the
 # group is killed (a zombie leader keeps it reserved).
@@ -55,7 +56,7 @@ def check_pass_env(pass_env: Sequence[str]) -> tuple[str, ...]:
     if not isinstance(pass_env, (list, tuple)):
         raise ValueError("pass_env must be a list of environment variable names")
     for name in pass_env:
-        if not isinstance(name, str) or not _ENV_NAME.fullmatch(name):
+        if not isinstance(name, str) or not ENV_NAME.fullmatch(name):
             raise ValueError(f"pass_env holds an invalid environment variable name: {name!r}")
     return tuple(pass_env)
 
@@ -130,13 +131,9 @@ class CommandScanner:
         program = shutil.which(argv[0])
         if program is None:
             raise ValueError(f"scanner program not found or not executable: {argv[0]!r}")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not timeout > 0:
-            raise ValueError("timeout must be a positive number of seconds")
-        if timeout == float("inf"):
-            raise ValueError("timeout must be finite")
+        self.timeout = check_timeout(timeout)
         self.argv = [os.path.abspath(program), *argv[1:]]
         self.input = input
-        self.timeout = float(timeout)
 
     def scan(self, data: bytes) -> list[str]:
         if self.input == "stdin":

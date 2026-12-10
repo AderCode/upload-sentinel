@@ -14,12 +14,15 @@ where only your services can reach it, as with clamd.
 
 from __future__ import annotations
 
-import math
-import socket
-import time
+from typing import TYPE_CHECKING
 
+from upload_sentinel.scanners._common import Deadline, check_timeout, connect_tcp
 from upload_sentinel.scanners._tls import check_tls_only, tls_context
 from upload_sentinel.scanners.errors import ScanError
+
+if TYPE_CHECKING:
+    import socket
+    from collections.abc import Callable
 
 DEFAULT_PORT = 1344
 DEFAULT_TLS_PORT = 11344
@@ -89,10 +92,7 @@ class IcapScanner:
         key_file: str | None = None,
         key_password: str | None = None,
     ) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a number of seconds")
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be a positive, finite number of seconds")
+        self.timeout = check_timeout(timeout)
         tls, self.host, self.port, self.url = parse_icap_url(url)
         self.default_port = DEFAULT_TLS_PORT if tls else DEFAULT_PORT
         settings = {
@@ -101,17 +101,9 @@ class IcapScanner:
         }  # fmt: skip
         check_tls_only("icaps://", tls, **settings)
         self.context = tls_context(**settings) if tls else None
-        self.timeout = float(timeout)
 
     def scan(self, data: bytes) -> list[str]:
-        deadline = time.monotonic() + self.timeout
-
-        def remaining() -> float:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                raise ScanError("scan timed out")
-            return left
-
+        remaining = Deadline(self.timeout).remaining
         try:
             sock = self._connect(remaining)
         except OSError as exc:
@@ -148,24 +140,16 @@ class IcapScanner:
             yield f"{len(chunk):x}\r\n".encode() + chunk.tobytes() + b"\r\n"
         yield b"0\r\n\r\n"
 
-    def _connect(self, remaining) -> socket.socket:  # type: ignore[no-untyped-def]
-        last: OSError = OSError("no address to connect to")
-        for family, kind, proto, _, addr in socket.getaddrinfo(
-            self.host, self.port, type=socket.SOCK_STREAM
-        ):
-            sock = socket.socket(family, kind, proto)
-            try:
-                sock.settimeout(remaining())
-                sock.connect(addr)
-                if self.context is None:
-                    return sock
-                tls_sock = self.context.wrap_socket(sock, server_hostname=self.host)
-                tls_sock.settimeout(remaining())
-                return tls_sock
-            except OSError as exc:  # includes ssl.SSLError: a refused certificate
-                sock.close()
-                last = exc
-        raise last
+    def _connect(self, remaining: Callable[[], float]) -> socket.socket:
+        context = self.context
+        if context is None:
+            return connect_tcp(self.host, self.port, remaining)
+        return connect_tcp(
+            self.host,
+            self.port,
+            remaining,
+            lambda s: context.wrap_socket(s, server_hostname=self.host),
+        )
 
     @staticmethod
     def _read_headers(sock: socket.socket, remaining) -> bytes:  # type: ignore[no-untyped-def]
