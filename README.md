@@ -2,7 +2,7 @@
 
 **Validate file uploads against the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).**
 
-Upload Sentinel is a Python library and CLI tool that checks uploaded files against every security control in the OWASP File Upload Cheat Sheet. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, or in CI/CD pipelines.
+Upload Sentinel is a Python library, CLI tool and HTTP service that checks uploaded files against the OWASP File Upload Cheat Sheet, automating every control that can be automated. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, in CI/CD pipelines, or from any language through the HTTP service.
 
 ```
 $ upload-sentinel scan -e .pdf,.png,.jpg resume.pdf
@@ -39,16 +39,41 @@ Most file upload implementations check one or two things — maybe the extension
 
 ## Installation
 
+Upload Sentinel is on [PyPI](https://pypi.org/project/upload-sentinel/) and needs Python 3.10 or newer.
+
 ```bash
 pip install upload-sentinel
+upload-sentinel --version    # check the CLI is on your PATH
 ```
 
-Optional extras:
+Optional extras (the quotes keep shells like zsh from reading the brackets):
 
 ```bash
-pip install upload-sentinel[rich]    # Rich terminal output with colors/tables
-pip install upload-sentinel[image]   # Image rewriting support (Pillow)
-pip install upload-sentinel[yara]    # YARA rules for the optional malware check
+pip install 'upload-sentinel[rich]'    # Rich terminal output with colors/tables
+pip install 'upload-sentinel[image]'   # Image rewriting support (Pillow)
+pip install 'upload-sentinel[yara]'    # YARA rules for the optional malware check
+pip install 'upload-sentinel[serve]'   # The HTTP service (FastAPI + uvicorn)
+```
+
+### Try it in a minute
+
+A file whose bytes don't match its extension, the classic disguised upload:
+
+```bash
+printf '<?php system($_GET["c"]); ?>' > avatar.png
+upload-sentinel scan -e .png,.jpg avatar.png    # FAIL: not a real PNG, and it contains PHP
+```
+
+The same check from Python, with nothing written to disk:
+
+```python
+from upload_sentinel import UploadSentinel
+
+sentinel = UploadSentinel(allowed_extensions=[".png", ".jpg"])
+result = sentinel.validate_bytes(b'<?php system($_GET["c"]); ?>', "avatar.png")
+print(result.passed)  # False
+for finding in result.failed_checks:
+    print(finding.check, "-", finding.message)
 ```
 
 ## Quick Start
@@ -251,9 +276,47 @@ rules:
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))` or `YaraScanner("rules/")`, both from `upload_sentinel.scanners`.
 
+### Bring your own scanner
+
+Any engine works from Python, not just ClamAV and YARA: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
+
+- Return the names of what matched. An empty list means nothing matched, and it is the **only** answer that passes.
+- Raise on any problem (unreachable, timed out, unexpected reply). The upload then fails with `malware_scan_failed`.
+- Anything else, such as `None`, `"CLEAN"`, a tuple or a vendor's own verdict object, also fails the upload. Translate the vendor's answer into a list yourself.
+- Enforce your own timeout, and send the bytes as they are: never write the upload to disk.
+
+<!-- example: custom-scanner -->
+```python
+import hashlib
+
+from upload_sentinel import UploadSentinel
+
+
+class HashBlocklistScanner:
+    """Block files whose SHA-256 is on a known-bad list."""
+
+    def __init__(self, bad_sha256: list[str]) -> None:
+        self.bad = {h.lower() for h in bad_sha256}
+
+    def scan(self, data: bytes) -> list[str]:
+        digest = hashlib.sha256(data).hexdigest()
+        return [f"blocklist:{digest}"] if digest in self.bad else []
+
+
+KNOWN_BAD = b"%PDF-1.7 pretend this is a known-bad file"
+sentinel = UploadSentinel(
+    allowed_extensions=[".pdf"],
+    scan_malware=HashBlocklistScanner([hashlib.sha256(KNOWN_BAD).hexdigest()]),
+)
+result = sentinel.validate_bytes(KNOWN_BAD, "report.pdf")
+print(result.passed)  # False: malware_detected
+```
+
+Custom scanners run inside your application with its full permissions, so treat them like any other dependency. To use one from a policy file, the CLI or the HTTP service, register it as below.
+
 ### Registering a scanner for policy files
 
-An installed package can make its own scanner available to policy files, and so to the CLI, the HTTP service and the Docker image. Register a factory (a class or function that returns an object with `scan(data: bytes) -> list[str]`) under the `upload_sentinel.scanners` entry-point group:
+An installed package can make its own scanner available to policy files, and so to the CLI, the HTTP service and the Docker image. Register a factory (a class like the one above, or a function that returns such an object) under the `upload_sentinel.scanners` entry-point group:
 
 ```toml
 # pyproject.toml of your package

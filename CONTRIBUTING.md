@@ -152,11 +152,11 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 
 ## Releasing (maintainers)
 
-Releases are published to PyPI by `.github/workflows/release.yml` when a version tag is pushed. It uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored in the repository. A published version cannot be replaced, only yanked, and PyPI trusts the workflow rather than a person, so the safeguards below are **required**, not optional. Nothing is published until the one-time setup is done.
+Releases are published to PyPI by `.github/workflows/release.yml` when a version tag is pushed. It uses [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no API token is stored in the repository. A published version cannot be replaced, only yanked, and PyPI trusts the workflow rather than a person, so the safeguards below are **required**, not optional.
 
-**One-time setup (maintainer):**
+**One-time setup (maintainer, already done for `upload-sentinel`; kept here for reference and for a fork or a new project name):**
 
-1. **PyPI.** The project does not exist on PyPI yet, so add a *pending* trusted publisher (your account, Publishing): project name `upload-sentinel`, owner `AderCode`, repository `upload-sentinel`, workflow `release.yml`, environment `pypi`. After the first release it becomes a normal publisher.
+1. **PyPI.** Add a trusted publisher (your account, Publishing): project name `upload-sentinel`, owner `AderCode`, repository `upload-sentinel`, workflow `release.yml`, environment `pypi`. Before a project's first release this is a *pending* publisher, which becomes a normal one once the first release is published.
 2. **GitHub environment `pypi`** (Settings, Environments): add yourself as a **required reviewer** (so every publish needs a manual approval) and limit deployments to tags matching `v*`. Without a reviewer, the environment would approve itself.
 3. **Tag ruleset** (Settings, Rules): restrict creating, updating and deleting `v*` tags to maintainers.
 4. Turn on branch protection for `main` (require a pull request and the CI checks, block force-pushes), which is what makes "from `main`" mean reviewed code.
