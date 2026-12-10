@@ -28,6 +28,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -86,6 +101,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -146,6 +176,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": false,
       "severity": "critical"
@@ -204,6 +249,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": false,
@@ -264,6 +324,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": false,
       "severity": "critical"
@@ -322,6 +397,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": false,
@@ -382,6 +472,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": false,
       "severity": "critical"
@@ -440,6 +545,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": false,
@@ -500,6 +620,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": false,
       "severity": "critical"
@@ -558,6 +693,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": false,
@@ -618,6 +768,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": false,
       "severity": "critical"
@@ -676,6 +841,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -736,6 +916,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -794,6 +989,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -854,6 +1064,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -912,6 +1137,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -972,6 +1212,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1030,6 +1285,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1090,6 +1360,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1148,6 +1433,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1208,6 +1508,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1266,6 +1581,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1326,6 +1656,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1384,6 +1729,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1444,6 +1804,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1502,6 +1877,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1562,6 +1952,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1620,6 +2025,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1680,6 +2100,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1738,6 +2173,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1801,6 +2251,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1859,6 +2324,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -1919,6 +2399,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -1977,6 +2472,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2037,6 +2547,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2095,6 +2620,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2155,6 +2695,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2213,6 +2768,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2273,6 +2843,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2331,6 +2916,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2391,6 +2991,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2449,6 +3064,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2509,6 +3139,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2567,6 +3212,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "filename_empty",
       "passed": false,
@@ -2635,6 +3295,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2696,6 +3371,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "path_traversal",
       "passed": true,
@@ -2759,6 +3449,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"
@@ -2819,7 +3524,23 @@
    },
    "expect": {
     "passed": true,
-    "findings": []
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
    }
   }
  ]

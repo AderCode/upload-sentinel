@@ -26,7 +26,7 @@ Most file upload implementations check one or two things — maybe the extension
 
 | OWASP Control | Upload Sentinel Check | Status |
 |---|---|---|
-| Extension Validation | Allowlist/blocklist, double extension detection, null-byte injection | ✅ Automated |
+| Extension Validation | Allowlist/blocklist (a built-in blocklist of dangerous extensions applies when you set no allowlist), double extension detection, null-byte injection | ✅ Automated |
 | Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
 | File Signature Validation | Magic bytes verification for 35+ file extensions | ✅ Automated |
 | Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |

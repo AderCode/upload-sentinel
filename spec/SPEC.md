@@ -56,11 +56,13 @@ These are deliberately independent of language, locale and platform path librari
 ## 3. Policy
 
 `policy.schema.json` is normative: unknown keys, wrong types, an empty allowlist, a `blocked` list
-in allowlist mode (or `allowed` in blocklist mode) etc. are errors. Defaults:
+in allowlist mode (or `allowed` in blocklist mode), a `mode` given without its list, etc. are
+errors. With no list at all, the extension check still runs in blocklist mode with the built-in
+dangerous list. Defaults:
 
 | Setting | Default |
 |---|---|
-| `extensions.mode` | `allowlist` |
+| `extensions.mode` | `allowlist` when `allowed` is set, `blocklist` otherwise (the dangerous list alone when nothing is listed) |
 | `extensions.check_double_extensions`, `check_null_bytes` | `true` |
 | `filename.sanitize` | `true` |
 | `filename.max_length` | `255` (UTF-8 bytes) |
@@ -76,7 +78,7 @@ number means bytes; ASCII digits only; surrounding ASCII whitespace allowed).
 
 Validators that are enabled, in this order (the pipeline):
 
-1. **Extension** — iff `extensions.allowed` (allowlist mode) or `extensions.blocked` (blocklist mode) is set.
+1. **Extension** — always. Allowlist mode iff `extensions.allowed` is set; otherwise blocklist mode, with the dangerous list plus `extensions.blocked` if set.
 2. **Content-Type** — iff `content_types.allowed` is set.
 3. **File size** — iff `file_size.max` is set.
 4. **Filename** — iff `filename.sanitize`.

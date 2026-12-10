@@ -14,7 +14,7 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "mode": {"enum": ["allowlist", "blocklist"], "default": "allowlist"},
+            "mode": {"enum": ["allowlist", "blocklist"], "description": "Optional. Given, it needs its list (allowed or blocked). Left out: allowlist mode when allowed is set, otherwise blocklist mode with the built-in dangerous list."},
             "allowed": {"$ref": "#/$defs/stringList"},
             "blocked": {"$ref": "#/$defs/stringList"},
             "check_double_extensions": {"type": "boolean", "default": true},
@@ -22,7 +22,17 @@
           },
           "if": {"properties": {"mode": {"const": "blocklist"}}, "required": ["mode"]},
           "then": {"not": {"type": "object", "required": ["allowed"]}},
-          "else": {"not": {"type": "object", "required": ["blocked"]}}
+          "else": {"not": {"type": "object", "required": ["blocked"]}},
+          "allOf": [
+            {
+              "if": {"properties": {"mode": {"const": "allowlist"}}, "required": ["mode"]},
+              "then": {"required": ["allowed"], "properties": {"allowed": {"type": "array"}}}
+            },
+            {
+              "if": {"properties": {"mode": {"const": "blocklist"}}, "required": ["mode"]},
+              "then": {"required": ["blocked"], "properties": {"blocked": {"type": "array"}}}
+            }
+          ]
         },
         "content_types": {
           "type": ["object", "null"],

@@ -312,6 +312,34 @@ def build_cases() -> None:
     P = pol(allowed=[".pdf", ".png", ".txt", ".gz"], magic=False, content=False, filename=False)
     s = "extensions"
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
+    D = pol(magic=False, content=False, filename=False)  # no extension rules at all
+    case(
+        s,
+        "default_blocks_php",
+        "no rules: the built-in list blocks .php",
+        "shell.php",
+        [t("<?php ?>")],
+        D,
+    )
+    case(
+        s,
+        "default_blocks_upper",
+        "no rules: the built-in list is case-insensitive",
+        "SHELL.PHP",
+        [t("x")],
+        D,
+    )
+    case(
+        s, "default_allows_txt", "no rules: a harmless extension passes", "notes.txt", [t("hi")], D
+    )
+    case(
+        s,
+        "default_double",
+        "no rules: double extensions are still checked",
+        "a.php.txt",
+        [t("x")],
+        D,
+    )
     case(s, "uppercase", "extension compare is case-insensitive", "A.PDF", PDF, P)
     case(s, "not_allowed", "extension outside the allowlist fails CRITICAL", "a.exe", [t("MZ")], P)
     case(s, "php", "server-side script extension", "shell.php", [t("<?php ?>")], P)
@@ -643,6 +671,7 @@ def build_cases() -> None:
     # ---------------- magic_bytes ----------------
     M = pol(magic=True, content=False, filename=False)
     s = "magic_bytes"
+    MSVG = pol(allowed=[".svg"], content=False, filename=False)  # .svg is on the dangerous list
     case(s, "png_ok", "PNG signature", "a.png", PNG, M)
     case(
         s, "png_spoofed_php", "PHP code named .png", "a.png", [t("<?php system($_GET['c']); ?>")], M
@@ -711,10 +740,10 @@ def build_cases() -> None:
         "SVG starting with <svg",
         "a.svg",
         [t("<svg xmlns='http://www.w3.org/2000/svg'/>")],
-        M,
+        MSVG,
     )
-    case(s, "svg_xml", "SVG starting with <?xml", "a.svg", [t("<?xml version='1.0'?><svg/>")], M)
-    case(s, "svg_wrong", "SVG without a signature", "a.svg", [t("  <svg/>")], M)
+    case(s, "svg_xml", "SVG starting with <?xml", "a.svg", [t("<?xml version='1.0'?><svg/>")], MSVG)
+    case(s, "svg_wrong", "SVG without a signature", "a.svg", [t("  <svg/>")], MSVG)
     case(s, "ico_ok", "ICO", "a.ico", [h("00000100"), rep("00", 8)], M)
     case(s, "empty", "empty file has no signature", "a.png", [], M)
     case(s, "unknown_ext", "unknown extension passes with a LOW note", "a.xyz", [t("anything")], M)
@@ -990,7 +1019,8 @@ def build_cases() -> None:
         C,
     )
     case(s, "corrupt_docx", "truncated docx fails closed", "a.docx", [fl("docx_corrupt.docx")], C)
-    case(s, "jar_ext", ".jar is treated as an archive", "a.jar", [fl("zip_normal.zip")], C)
+    JAR = pol(allowed=[".jar"], magic=False, filename=False)  # .jar is on the dangerous list
+    case(s, "jar_ext", ".jar is treated as an archive", "a.jar", [fl("zip_normal.zip")], JAR)
     case(
         s,
         "upper_ext",
@@ -1084,23 +1114,31 @@ def build_cases() -> None:
     )
 
     # ---------------- content: svg / html ----------------
+    # .svg and the HTML extensions are on the built-in dangerous list, so allow them explicitly:
+    # these cases test the content checks, not the extension check.
+    SVGC = pol(allowed=[".svg", ".html", ".htm", ".xhtml"], magic=False, filename=False)
     s = "content_svg"
     SV = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
-    case(s, "clean", "plain svg", "a.svg", [t(SV.format('<circle r="5"/>'))], C)
-    case(s, "script", "script element", "a.svg", [t(SV.format("<script>alert(1)</script>"))], C)
+    case(s, "clean", "plain svg", "a.svg", [t(SV.format('<circle r="5"/>'))], SVGC)
+    case(s, "script", "script element", "a.svg", [t(SV.format("<script>alert(1)</script>"))], SVGC)
     case(
         s,
         "script_upper",
         "script, uppercase",
         "a.svg",
         [t(SV.format("<SCRIPT>alert(1)</SCRIPT>"))],
-        C,
+        SVGC,
     )
-    case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], C)
-    case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], C)
-    case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], C)
+    case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], SVGC)
+    case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], SVGC)
+    case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], SVGC)
     case(
-        s, "onmouseover", "onmouseover handler", "a.svg", [t('<svg><a onmouseover="x"/></svg>')], C
+        s,
+        "onmouseover",
+        "onmouseover handler",
+        "a.svg",
+        [t('<svg><a onmouseover="x"/></svg>')],
+        SVGC,
     )
     case(
         s,
@@ -1108,7 +1146,7 @@ def build_cases() -> None:
         "javascript: link",
         "a.svg",
         [t('<svg><a href="javascript:alert(1)"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1116,7 +1154,7 @@ def build_cases() -> None:
         "data:text/html URI",
         "a.svg",
         [t('<svg><a href="data:text/html;base64,AA"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1128,7 +1166,7 @@ def build_cases() -> None:
                 '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><defs><circle id="c"/></defs><use xlink:href="#c"/></svg>'
             )
         ],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1136,7 +1174,7 @@ def build_cases() -> None:
         "href to a fragment is harmless",
         "a.svg",
         [t('<svg><use href="#c"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1144,7 +1182,7 @@ def build_cases() -> None:
         "href to an external resource",
         "a.svg",
         [t('<svg><image href="http://evil.example/x.png"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1152,7 +1190,7 @@ def build_cases() -> None:
         "xlink:href to an external resource",
         "a.svg",
         [t('<svg><image xlink:href="https://evil.example/x.png"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1160,7 +1198,7 @@ def build_cases() -> None:
         "whitespace around '=' does not hide the href",
         "a.svg",
         [t('<svg><use href\t=\n"http://e.example/x.svg#a"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1168,7 +1206,7 @@ def build_cases() -> None:
         "single-quoted href",
         "a.svg",
         [t("<svg><image href='http://e.example/x.png'/></svg>")],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1176,7 +1214,7 @@ def build_cases() -> None:
         "empty href is not a fragment",
         "a.svg",
         [t('<svg><use href=""/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1184,7 +1222,7 @@ def build_cases() -> None:
         "leading space before # is trimmed",
         "a.svg",
         [t('<svg><use href=" #c"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1192,7 +1230,7 @@ def build_cases() -> None:
         "UTF-16LE with BOM cannot be scanned",
         "a.svg",
         [h("fffe"), h("3c0073007600670020006f006e006c006f00610064003d0022002200"), h("3e00")],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1200,7 +1238,7 @@ def build_cases() -> None:
         "UTF-16BE with BOM cannot be scanned",
         "a.svg",
         [h("feff"), h("003c0073007600670029")],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1208,10 +1246,15 @@ def build_cases() -> None:
         "embedded NUL bytes suggest UTF-16 without BOM",
         "a.svg",
         [t("<svg>"), h("00"), t("</svg>")],
-        C,
+        SVGC,
     )
     case(
-        s, "utf8_bom_ok", "UTF-8 BOM is fine", "a.svg", [h("efbbbf"), t(SV.format("<circle/>"))], C
+        s,
+        "utf8_bom_ok",
+        "UTF-8 BOM is fine",
+        "a.svg",
+        [h("efbbbf"), t(SV.format("<circle/>"))],
+        SVGC,
     )
     case(
         s,
@@ -1219,7 +1262,7 @@ def build_cases() -> None:
         "several threats, one finding each in list order",
         "a.svg",
         [t('<svg onload="x"><script></script><a href="javascript:x"/></svg>')],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1227,7 +1270,7 @@ def build_cases() -> None:
         "trailing dot does not skip the SVG scan",
         "a.svg.",
         [t(SV.format("<script>x</script>"))],
-        C,
+        SVGC,
     )
     case(
         s,
@@ -1235,15 +1278,20 @@ def build_cases() -> None:
         "trailing space does not skip the SVG scan",
         "a.svg ",
         [t(SV.format("<script>x</script>"))],
-        C,
+        SVGC,
     )
     s = "content_html"
     case(
-        s, "html", "html upload is always flagged", "a.html", [t("<html><body>hi</body></html>")], C
+        s,
+        "html",
+        "html upload is always flagged",
+        "a.html",
+        [t("<html><body>hi</body></html>")],
+        SVGC,
     )
-    case(s, "htm", ".htm", "a.htm", [t("hi")], C)
-    case(s, "xhtml", ".xhtml", "a.xhtml", [t("hi")], C)
-    case(s, "upper", "extension match is case-insensitive", "A.HTML", [t("hi")], C)
+    case(s, "htm", ".htm", "a.htm", [t("hi")], SVGC)
+    case(s, "xhtml", ".xhtml", "a.xhtml", [t("hi")], SVGC)
+    case(s, "upper", "extension match is case-insensitive", "A.HTML", [t("hi")], SVGC)
 
     # ---------------- pipeline / integration ----------------
     s = "pipeline"

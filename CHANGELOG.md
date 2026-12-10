@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the extension check is always on.** With no allowlist, the built-in list of dangerous extensions (`.php`, `.exe`, `.svg`, `.html`, ...) is now enforced as a blocklist; before, `UploadSentinel()`, `upload-sentinel scan` without `-e`, and a policy with no `extensions` list checked no extension at all. To accept a type on that list, such as `.svg`, name it in an allowlist. A policy that sets `rules.extensions.mode` without the list for it is now an error; leave `mode` out to use the built-in list alone.
+
 ### Added
 
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.

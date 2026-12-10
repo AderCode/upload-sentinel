@@ -149,16 +149,16 @@ class UploadSentinel:
             | MalwareValidator
         ] = []
 
-        # Extension validation (OWASP: Extension Validation)
-        if allowed_extensions or blocked_extensions:
-            self._validators.append(
-                ExtensionValidator(
-                    allowed=list(allowed_extensions) if allowed_extensions else None,
-                    blocked=list(blocked_extensions) if blocked_extensions else None,
-                    check_double_extensions=check_double_extensions,
-                    check_null_bytes=check_null_bytes,
-                )
+        # Extension validation (OWASP: Extension Validation). Always on: without an allowlist,
+        # the built-in dangerous list (plus any blocked_extensions) is the blocklist.
+        self._validators.append(
+            ExtensionValidator(
+                allowed=list(allowed_extensions) if allowed_extensions else None,
+                blocked=list(blocked_extensions) if blocked_extensions else None,
+                check_double_extensions=check_double_extensions,
+                check_null_bytes=check_null_bytes,
             )
+        )
 
         # Content-Type validation (OWASP: Content-Type Validation)
         if allowed_content_types:
