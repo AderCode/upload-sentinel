@@ -324,7 +324,7 @@ def audit(policy: str | None) -> None:
         ("Extension Validation", "Allowlist of permitted file extensions"),
         ("Content-Type Validation", "Validate Content-Type headers (usability, not security)"),
         ("File Signature Validation", "Check magic bytes match expected file type"),
-        ("Filename Sanitization", "Sanitize or replace user-provided filenames"),
+        ("Filename Safety", "Check user-provided filenames (and replace them in your app)"),
         ("File Content Validation", "Deep content analysis (embedded scripts, polyglots)"),
         ("Upload and Download Limits", "Maximum file size enforcement"),
         ("Antivirus / Sandbox", "ClamAV, YARA, ICAP, HTTP, a command or a plugin (rules.malware)"),
@@ -342,7 +342,7 @@ def audit(policy: str | None) -> None:
         "Extension Validation": True,  # without an allowlist, the built-in blocklist applies
         "Content-Type Validation": bool(p.allowed_content_types),
         "File Signature Validation": p.check_magic_bytes,
-        "Filename Sanitization": p.sanitize_filename,
+        "Filename Safety": p.sanitize_filename,
         "File Content Validation": p.check_content,
         "Upload and Download Limits": p.max_file_size is not None,
         "Antivirus / Sandbox": p.malware_engine is not None,

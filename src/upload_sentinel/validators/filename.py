@@ -1,4 +1,4 @@
-"""Filename sanitization — OWASP File Upload Cheat Sheet §Filename Sanitization.
+"""Filename checks — OWASP File Upload Cheat Sheet §Filename Safety.
 
 Validates and sanitizes filenames to prevent path traversal, command injection,
 and other filename-based attacks.
@@ -16,7 +16,7 @@ from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 from upload_sentinel.textutil import ascii_lower, ascii_upper, basename, split_ext, utf8_len
 
-OWASP_REF = "Filename Sanitization"
+OWASP_REF = "Filename Safety"
 
 _RULES = _spec.rules()
 

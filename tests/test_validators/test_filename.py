@@ -1,4 +1,4 @@
-"""Tests for filename validation — OWASP Filename Sanitization."""
+"""Tests for filename validation — OWASP Filename Safety."""
 
 from __future__ import annotations
 
@@ -112,6 +112,12 @@ class TestGenerateSafeName:
         name1 = FilenameValidator.generate_safe_name("test.pdf")
         name2 = FilenameValidator.generate_safe_name("test.pdf")
         assert name1 != name2
+
+
+def test_findings_name_the_cheat_sheet_section():
+    # The OWASP File Upload Cheat Sheet's heading is "Filename Safety".
+    findings = FilenameValidator().validate(UploadInput("a.txt", b"x"))
+    assert {f.owasp_reference for f in findings} == {"Filename Safety"}
 
 
 class TestGenerateSafeNameIsSafe:
