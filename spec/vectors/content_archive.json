@@ -1723,6 +1723,109 @@
    }
   },
   {
+   "id": "content_archive/double_ext_entry",
+   "description": "an entry with a double extension",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_double_ext.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/multi_dot_entry_ok",
+   "description": "harmless dotted entry names",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/zip_multi_dot_ok.zip"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/uninspected_7z",
    "description": ".7z is not parsed, so it fails",
    "policy": {

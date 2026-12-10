@@ -285,6 +285,8 @@ def write_files() -> None:
         "zip_dangerous_exe.zip": make_zip([("setup.exe", b"MZ"), ("ok.txt", b"x")]),
         "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
         "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
+        "zip_double_ext.zip": make_zip([("ok.txt", b"x"), ("img/shell.php.jpg", b"x")]),
+        "zip_multi_dot_ok.zip": make_zip([("archive.tar.gz", b"x"), ("v1.2.3.txt", b"x")]),
         "docx_normal.docx": make_zip(
             [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
         ),
@@ -1062,6 +1064,22 @@ def build_cases() -> None:
         C,
     )
     case(s, "bzip2_entry", "an entry the inflater cannot check", "a.zip", [fl("zip_bzip2.zip")], C)
+    case(
+        s,
+        "double_ext_entry",
+        "an entry with a double extension",
+        "a.zip",
+        [fl("zip_double_ext.zip")],
+        C,
+    )
+    case(
+        s,
+        "multi_dot_entry_ok",
+        "harmless dotted entry names",
+        "a.zip",
+        [fl("zip_multi_dot_ok.zip")],
+        C,
+    )
     UN = pol(allowed=[".7z", ".gz", ".tar"], magic=False, filename=False)
     case(
         s,

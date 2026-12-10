@@ -153,7 +153,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 | `archive_entry_count` | only if entries `> max_archive_entries` | high |
 | `archive_bomb` | `ratio = sum(declared uncompressed sizes) / len(data)`; always emitted; failed iff `ratio > max_decompress_ratio` | critical |
 | `archive_size` | only if the sum `> max_decompress_size` | high |
-| `archive_dangerous_contents` | only if, for some entry, `cut(split_ext(basename(entry)).ext)` is in the dangerous list, or its base name is a dangerous name (as in §4.1) | high |
+| `archive_dangerous_contents` | only if, for some entry, with `base` = its base name with every `\x00` and `%00` removed: `cut(split_ext(base).ext)` is in the dangerous list, `base` is a dangerous name, or `base` has a dangerous extension before its last one (the `double_extension` rule of §4.1) | high |
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
 | `archive_symlink` | only if some entry's Unix mode is a symbolic link: `(external_attr >> 16) & 0o170000 == 0o120000`, whatever the "created by" system byte says | high |
 

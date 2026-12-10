@@ -35,6 +35,13 @@ def cut_at_separator(ext: str) -> str:
     return ext
 
 
+def dangerous_inner_extensions(name: str) -> list[str]:
+    """The extensions before the final one (each cut at ";" or ":") that are on the dangerous
+    list, for a base name with NUL bytes and "%00" already removed: ".php" in "a.php.jpg"."""
+    extensions = [f".{ascii_lower(p)}" for p in name.split(".")[1:]]
+    return [e for e in extensions[:-1] if cut_at_separator(e) in DANGEROUS_EXTENSIONS]
+
+
 def is_dangerous_name(name: str) -> bool:
     """True if the base name, trailing dots and spaces ignored, configures a server."""
     return ascii_lower(name.rstrip(". ")) in DANGEROUS_NAMES
@@ -157,9 +164,7 @@ class ExtensionValidator:
 
         # Check if any non-final extension is dangerous
         extensions = [f".{ascii_lower(p)}" for p in parts[1:]]
-        dangerous_found = [
-            e for e in extensions[:-1] if cut_at_separator(e) in DANGEROUS_EXTENSIONS
-        ]
+        dangerous_found = dangerous_inner_extensions(filename)
 
         if dangerous_found:
             return ValidationFinding(

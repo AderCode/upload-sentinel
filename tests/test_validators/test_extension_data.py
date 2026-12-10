@@ -74,3 +74,30 @@ def test_archives_flag_the_same_entries(entry):
         z.writestr(entry, b"x")
     sentinel = UploadSentinel(allowed_extensions=[".zip"])
     assert "archive_dangerous_contents" in failed(sentinel, "a.zip", buf.getvalue())
+
+
+@pytest.mark.parametrize(
+    "entry", ["shell.php.jpg", "dir/shell.PHP.png", "x.asp;.txt", "a.phar.txt", "a.php%00.jpg"]
+)
+def test_archive_entries_get_the_double_extension_check(entry):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("readme.txt", b"hi")
+        z.writestr(entry, b"x")
+    sentinel = UploadSentinel(allowed_extensions=[".zip"])
+    assert "archive_dangerous_contents" in failed(sentinel, "a.zip", buf.getvalue())
+
+
+@pytest.mark.parametrize("entry", ["archive.tar.gz", "v1.2.3.txt", "photo.final.jpg"])
+def test_harmless_multi_dot_entries_still_pass(entry):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(entry, b"x")
+    sentinel = UploadSentinel(allowed_extensions=[".zip"])
+    assert "archive_dangerous_contents" not in failed(sentinel, "a.zip", buf.getvalue())

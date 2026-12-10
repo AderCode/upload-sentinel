@@ -26,6 +26,7 @@ from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
 from upload_sentinel.validators.extension import (
     DANGEROUS_EXTENSIONS,
     cut_at_separator,
+    dangerous_inner_extensions,
     is_dangerous_name,
 )
 
@@ -503,12 +504,15 @@ class ContentValidator:
             )
 
         # Check for dangerous file types in archive
-        dangerous_entries = [
-            e.filename
-            for e in entries
-            if cut_at_separator(split_ext(basename(e.filename))[1]) in DANGEROUS_EXTENSIONS
-            or is_dangerous_name(basename(e.filename))
-        ]
+        def dangerous_entry(name: str) -> bool:
+            base = basename(name).replace("\x00", "").replace("%00", "")
+            return (
+                cut_at_separator(split_ext(base)[1]) in DANGEROUS_EXTENSIONS
+                or is_dangerous_name(base)
+                or bool(dangerous_inner_extensions(base))
+            )
+
+        dangerous_entries = [e.filename for e in entries if dangerous_entry(e.filename)]
         if dangerous_entries:
             more = f" (and {len(dangerous_entries) - 5} more)" if len(dangerous_entries) > 5 else ""
             findings.append(
