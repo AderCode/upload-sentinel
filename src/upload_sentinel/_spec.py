@@ -20,6 +20,10 @@ def dangerous_extensions() -> frozenset[str]:
     return frozenset(load("dangerous_extensions")["extensions"])
 
 
+def dangerous_names() -> frozenset[str]:
+    return frozenset(load("dangerous_extensions")["names"])
+
+
 def reserved_names() -> frozenset[str]:
     return frozenset(load("reserved_names")["names"])
 

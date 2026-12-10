@@ -313,6 +313,19 @@ def build_cases() -> None:
     s = "extensions"
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
     D = pol(magic=False, content=False, filename=False)  # no extension rules at all
+    case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
+    case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
+    case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
+    case(s, "double_semicolon", "an inner segment is cut at ';'", "shell.asp;.txt", [t("x")], D)
+    A = pol(allowed=[".txt", ".ini"], magic=False, content=False, filename=False)
+    case(
+        s,
+        "allowlist_dangerous_name",
+        ".user.ini fails even with .ini allowed",
+        ".user.ini",
+        [t("x")],
+        A,
+    )
     case(
         s,
         "default_blocks_php",
