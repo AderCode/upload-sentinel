@@ -246,7 +246,9 @@ def make_size_lie() -> bytes:
 def make_bzip2_zip() -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_BZIP2) as zf:
-        zf.writestr("a.txt", b"hello " * 100)
+        info = zipfile.ZipInfo("a.txt", date_time=(2020, 1, 1, 0, 0, 0))  # fixed: reproducible
+        info.compress_type = zipfile.ZIP_BZIP2
+        zf.writestr(info, b"hello " * 100)
     return buf.getvalue()
 
 
