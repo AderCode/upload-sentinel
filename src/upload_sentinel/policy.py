@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,7 +18,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
-    "malware": {"engine", "address", "rules_path", "timeout"},
+    "malware": {"engine", "address", "rules_path", "timeout", "options"},
 }
 
 
@@ -59,17 +61,58 @@ def _str_list(where: str, value: object) -> list[str] | None:
 MAX_MALWARE_TIMEOUT = 86400  # one day; keeps the value inside what sockets and YARA accept
 
 
+_ENGINE_NAME = re.compile(r"[a-z][a-z0-9_-]{0,63}")
+_OPTION_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+
+
+def _check_plugin_engine(engine: object) -> None:
+    """A plugin engine is a registered name only: never an import path."""
+    if not isinstance(engine, str) or not _ENGINE_NAME.fullmatch(engine):
+        raise ValueError(
+            "Invalid policy: rules.malware.engine must be 'clamd', 'yara' or the name of an "
+            f"installed scanner plugin (lowercase letters, digits, '_' and '-'), got {engine!r}"
+        )
+    from upload_sentinel.scanners.plugins import installed_engines
+
+    installed = installed_engines()
+    if engine not in installed:
+        raise ValueError(
+            f"Invalid policy: rules.malware.engine {engine!r} is not a built-in engine or an "
+            f"installed scanner plugin (installed plugins: {', '.join(installed) or 'none'})"
+        )
+
+
+def _plugin_options(options: object) -> dict[str, str | int | float | bool]:
+    """Keyword arguments for a plugin's factory: identifier keys, plain scalar values."""
+    if not isinstance(options, dict):
+        raise ValueError("Invalid policy: rules.malware.options must be a mapping")
+    for key, value in options.items():
+        if not isinstance(key, str) or not _OPTION_KEY.fullmatch(key) or key == "timeout":
+            raise ValueError(
+                f"Invalid policy: rules.malware.options key {key!r} must be an identifier "
+                "other than 'timeout' (use rules.malware.timeout)"
+            )
+        if type(value) not in (str, int, float, bool) or (
+            type(value) is float and not math.isfinite(value)
+        ):
+            raise ValueError(
+                f"Invalid policy: rules.malware.options.{key} must be a string, number or boolean"
+            )
+    return dict(options)
+
+
 def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     engine = mal.get("engine")
-    if engine not in ("clamd", "yara"):
-        raise ValueError(
-            f"Invalid policy: rules.malware.engine must be 'clamd' or 'yara', got {engine!r}"
-        )
-    other = "rules_path" if engine == "clamd" else "address"
-    if other in mal:
-        raise ValueError(
-            f"Invalid policy: rules.malware.{other} is not valid with engine: {engine}"
-        )
+    if engine in ("clamd", "yara"):
+        forbidden = ["rules_path" if engine == "clamd" else "address", "options"]
+    else:
+        _check_plugin_engine(engine)
+        forbidden = ["address", "rules_path"]
+    for other in forbidden:
+        if other in mal:
+            raise ValueError(
+                f"Invalid policy: rules.malware.{other} is not valid with engine: {engine}"
+            )
     for key in ("address", "rules_path"):
         value = mal.get(key)
         if key in mal and (not isinstance(value, str) or not value):
@@ -93,6 +136,8 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     policy.malware_address = mal.get("address")
     policy.malware_rules_path = mal.get("rules_path")
     policy.malware_timeout = timeout
+    if "options" in mal:
+        policy.malware_options = _plugin_options(mal["options"])
 
 
 @dataclass
@@ -147,10 +192,11 @@ class Policy:
     rewrite_images: bool = False
 
     # Malware scanning (opt-in: no engine means no scan)
-    malware_engine: str | None = None  # "clamd" or "yara"
+    malware_engine: str | None = None  # "clamd", "yara" or an installed plugin's name
     malware_address: str | None = None  # clamd
     malware_rules_path: str | None = None  # yara
     malware_timeout: float | None = None
+    malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
 
     @classmethod
     def load(cls, path: str | Path) -> Policy:
@@ -317,6 +363,8 @@ class Policy:
                 malware["rules_path"] = self.malware_rules_path
             if self.malware_timeout is not None:
                 malware["timeout"] = self.malware_timeout
+            if self.malware_options is not None:
+                malware["options"] = dict(self.malware_options)
             rules["malware"] = malware
 
         return {"version": "1", "rules": rules}

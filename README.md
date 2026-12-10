@@ -251,6 +251,27 @@ rules:
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))` or `YaraScanner("rules/")`, both from `upload_sentinel.scanners`.
 
+### Registering a scanner for policy files
+
+An installed package can make its own scanner available to policy files, and so to the CLI, the HTTP service and the Docker image. Register a factory (a class or function that returns an object with `scan(data: bytes) -> list[str]`) under the `upload_sentinel.scanners` entry-point group:
+
+```toml
+# pyproject.toml of your package
+[project.entry-points."upload_sentinel.scanners"]
+acme = "acme_av.scanner:AcmeScanner"
+```
+
+```yaml
+rules:
+  malware:
+    engine: acme               # the entry-point name, never an import path
+    timeout: 10                # passed to the factory as timeout=
+    options:                   # passed as keyword arguments: strings, numbers, booleans
+      url: "http://acme-av:8080"
+```
+
+`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd` or `yara`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
+
 What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".

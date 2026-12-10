@@ -20,11 +20,17 @@ if TYPE_CHECKING:
 
 
 def _scanner_from_policy(policy: Policy) -> Scanner | None:
-    """Build the engine a policy names. A broken YARA rule set raises here, at start-up."""
+    """Build the engine a policy names. Configuration problems (a broken YARA rule set, a plugin
+    that is missing or cannot be created) raise ValueError here, at start-up."""
     if policy.malware_engine is None:
         return None
-    from upload_sentinel.scanners import ClamdScanner, YaraScanner
+    from upload_sentinel.scanners import ClamdScanner, YaraScanner, plugins
 
+    if policy.malware_engine not in plugins.BUILTIN_ENGINES:
+        return plugins.build_plugin_scanner(
+            policy.malware_engine, policy.malware_options or {}, policy.malware_timeout
+        )
+    plugins.check_no_shadowing()
     options: dict[str, object] = {}
     if policy.malware_timeout is not None:
         options["timeout"] = policy.malware_timeout

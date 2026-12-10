@@ -179,6 +179,20 @@ Rules: fail closed, so only an empty list from the scanner passes. Signature nam
 
 **Policy section.** `rules.malware` is optional; absent or `null` means no scanning, and a mapping must name an `engine`. `engine: clamd` takes an optional `address` (`host:port` or an absolute Unix socket path, default `127.0.0.1:3310`); `engine: yara` takes a required `rules_path` (a rule file, or a directory of `.yar`/`.yara` files). Each engine rejects the other's key. `timeout` (seconds, a number greater than zero, default 10) is optional for both. A relative `rules_path` is resolved against the directory of the policy file when the policy is loaded from a file. An implementation builds the engine when it loads the policy, so an unusable YARA rule set (missing, empty, no public rule, syntax error) stops start-up instead of scanning with nothing. A ClamAV daemon that cannot be reached is **not** detected at start-up: every upload then fails with `malware_scan_failed`. Engines are optional capabilities; a port that lacks one must reject a policy that names it.
 
+**Scanner plugins.** Any other `engine` value names a scanner plugin: lowercase letters, digits, `_` and `-`, starting with a letter, at most 64 characters, so a policy can never name an import path. In Python a plugin is a factory (a class or other callable) registered by an installed package under the entry-point group `upload_sentinel.scanners`; other ports may lack plugins and then reject every such name. A plugin engine takes the optional `timeout` above and an optional `options` mapping (keys are identifiers other than `timeout`; values are strings, finite numbers or booleans), and rejects `address` and `rules_path`; `clamd` and `yara` reject `options`. The factory is called with the options as keyword arguments, plus `timeout` when it is given. Loading a plugin runs code from the package that provides it, which is trusted like any other installed dependency.
+
+When it is checked:
+
+| Problem | Rejected |
+|---|---|
+| Malformed section, or a name no installed plugin registers (the error lists the installed names) | when the policy is parsed |
+| An installed plugin registers `clamd` or `yara` (whatever engine the policy names) | when the engine is built |
+| More than one installed plugin registers the name | when the engine is built |
+| The factory raises, or returns an object without a callable `scan` | when the engine is built |
+| The plugin fails while scanning | per upload, `malware_scan_failed` (table above) |
+
+A plugin never replaces a built-in engine: a package that registers a built-in name stops start-up instead of being ignored, so the conflict is seen and fixed. The schema accepts any well-formed plugin name, because it cannot know what is installed.
+
 Because the result depends on an external engine, this group has no conformance vectors. Ports test the table above with a fake scanner, and the policy keys through `policy.schema.json`.
 
 ## 5. Conformance vectors

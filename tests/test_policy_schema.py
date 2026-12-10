@@ -10,7 +10,10 @@ import yaml
 
 jsonschema = pytest.importorskip("jsonschema")
 
+from importlib.metadata import EntryPoint  # noqa: E402
+
 from upload_sentinel.policy import Policy  # noqa: E402
+from upload_sentinel.scanners import plugins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "spec" / "policy.schema.json"
@@ -79,7 +82,6 @@ INVALID = [
     {"rules": {"content": {"check": None}}},
     {"rules": {"malware": {}}},
     {"rules": {"malware": []}},
-    {"rules": {"malware": {"engine": "clamav"}}},
     {"rules": {"malware": {"engine": None}}},
     {"rules": {"malware": {"address": "h:1"}}},
     {"rules": {"malware": {"engine": "clamd", "rules_path": "/r"}}},
@@ -95,6 +97,24 @@ INVALID = [
     {"rules": {"malware": {"engine": "clamd", "timeout": 86401}}},
     {"rules": {"malware": {"engine": ["clamd"]}}},
     {"rules": {"malware": {"engine": "yara", "rules_path": 5}}},
+    {"rules": {"malware": {"engine": "pkg.mod:Scanner"}}},
+    {"rules": {"malware": {"engine": "ClamD"}}},
+    {"rules": {"malware": {"engine": "clamd", "options": {}}}},
+    {"rules": {"malware": {"engine": "yara", "rules_path": "/r", "options": {"a": 1}}}},
+    {"rules": {"malware": {"engine": "acme", "address": "h:1"}}},
+    {"rules": {"malware": {"engine": "acme", "rules_path": "/r"}}},
+    {"rules": {"malware": {"engine": "acme", "options": {"a": None}}}},
+    {"rules": {"malware": {"engine": "acme", "options": {"a": [1]}}}},
+    {"rules": {"malware": {"engine": "acme", "options": {"a-b": 1}}}},
+    {"rules": {"malware": {"engine": "acme", "options": {"timeout": 1}}}},
+    {"rules": {"malware": {"engine": "acme", "options": None}}},
+]
+
+# Valid by the schema, which cannot know which scanner plugins are installed; the parser refuses
+# them because none is. With a plugin "acme" installed, all of them parse.
+NEEDS_A_PLUGIN = [
+    {"rules": {"malware": {"engine": "clamav"}}},
+    {"rules": {"malware": {"engine": "acme", "timeout": 5, "options": {"u": "x", "n": 1.5}}}},
 ]
 
 
@@ -120,9 +140,23 @@ def test_valid_policies(validator, doc):
 
 
 @pytest.mark.parametrize("doc", INVALID, ids=lambda d: json.dumps(d))
-def test_invalid_policies(validator, doc):
+def test_invalid_policies(validator, doc, monkeypatch):
+    # With a plugin installed, so plugin sections are refused for their shape, not their name.
+    ep = EntryPoint("acme", "upload_sentinel.scanners:ClamdScanner", plugins.GROUP)
+    monkeypatch.setattr(plugins, "_entry_points", lambda: [ep])
     assert not validator.is_valid(doc)
     assert not parses(doc)
+
+
+@pytest.mark.parametrize("doc", NEEDS_A_PLUGIN, ids=lambda d: json.dumps(d))
+def test_plugin_engines_need_an_installed_plugin(validator, doc, monkeypatch):
+    assert validator.is_valid(doc)
+    monkeypatch.setattr(plugins, "_entry_points", lambda: [])
+    assert not parses(doc)
+    name = doc["rules"]["malware"]["engine"]
+    ep = EntryPoint(name, "upload_sentinel.scanners:ClamdScanner", plugins.GROUP)
+    monkeypatch.setattr(plugins, "_entry_points", lambda: [ep])
+    assert parses(doc)
 
 
 def test_example_policy_is_valid(validator):

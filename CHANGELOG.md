@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Added
+
+- Scanner plugins for policy files: an installed package can register a scanner under the `upload_sentinel.scanners` entry-point group, and `rules.malware.engine` can name it, with an optional `options` mapping passed to its factory. A plugin can never replace `clamd` or `yara`, and an unknown, duplicated or broken plugin stops start-up.
+
 ## [0.2.0] - 2026-12-09
 
 Optional malware scanning, a much stricter ZIP check, and an OWASP ASVS mapping. Still alpha.
