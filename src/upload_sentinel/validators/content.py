@@ -215,9 +215,9 @@ def _entries_hold_what_they_declare(
     output capped at the declared size: the data must end exactly where the directory says,
     give exactly the declared size and CRC, and an entry that uses a data descriptor must be
     followed by a descriptor repeating those values (and be deflated). Encrypted entries and
-    other compression methods cannot be checked, so they fail. The check is skipped when the declared sizes
-    already break the archive limits (total size or ratio): the size findings fail those
-    archives anyway, and skipping keeps the work bounded by the limits.
+    other compression methods cannot be checked, so they fail. The check is skipped when the
+    declared sizes already break the archive limits (total size or ratio): the size findings
+    fail those archives anyway, and skipping keeps the work bounded by the limits.
     """
     ordered = sorted(entries, key=lambda e: e.header_offset)
     declared = sum(e.file_size for e in entries)
