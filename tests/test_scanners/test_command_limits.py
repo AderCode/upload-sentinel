@@ -7,6 +7,7 @@ the service's environment (API keys and key passwords must not reach it unless n
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import time
@@ -19,6 +20,21 @@ from upload_sentinel.scanners import ScanError
 from upload_sentinel.scanners.command import CommandScanner
 
 PY = sys.executable
+
+
+def running(pid: int) -> bool:
+    """True if the process exists and is not a zombie. A killed helper whose parent is gone
+    stays a zombie until init reaps it, which can take a moment on a loaded machine; it is
+    dead all the same."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        with open(f"/proc/{pid}/stat") as f:  # Linux: the state follows the ")" of the name
+            return f.read().rpartition(")")[2].split()[0] != "Z"
+    except OSError:  # no /proc (macOS): kill(pid, 0) is all we have
+        return True
 
 
 def script(code: str, **kw) -> CommandScanner:
@@ -62,13 +78,12 @@ class TestLeftovers:
         with pytest.raises(ScanError):
             script(code, timeout=2).scan(b"x")
         pid = int(pidfile.read_text())
-        for _ in range(40):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
+        for _ in range(100):
+            if not running(pid):
                 return
             time.sleep(0.05)
-        os.kill(pid, 9)
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, 9)
         pytest.fail("the helper process was still running after the timeout")
 
 
