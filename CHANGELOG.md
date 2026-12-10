@@ -14,6 +14,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- The command engine no longer passes the service's whole environment to the scanner program: it sees `PATH`, `HOME`, locale and temporary-directory variables plus any names in the new `pass_env` option, so API keys and key passwords stay out of it. Its output is read as it arrives with only the first 1 MiB kept (before, all of it was held in memory, then cut). On POSIX it runs in its own process group, killed when the scan ends or times out, so helpers it started cannot outlive the scan.
 - Broader SVG checks that fail closed. Any `on…=` event handler attribute (with any spacing), script and embedding elements (`script`, `foreignObject`, `iframe`, `embed`, `object`, `handler`, `listener`) under any namespace prefix, `javascript:`, `vbscript:` and `data:text/html` even when spelled with numeric character references or tabs and newlines, and `<?xml-stylesheet` all fail as `svg_script`. Entity declarations and an XML declaration naming an encoding the scan cannot read fail as `svg_encoding`. `data-onclick` and similar attributes no longer count as handlers.
 
 ### Added

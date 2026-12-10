@@ -9,15 +9,25 @@ By default the bytes go to the program's stdin and nothing is written to disk. S
 take a file path; ``input="file"`` is the opt-in exception: the bytes go to a private temporary
 file (mode 0600, random name, never the upload's filename) whose path replaces ``{file}`` in the
 arguments, and the file is deleted after every scan, whatever happened.
+
+The program sees only a minimal environment (``PATH``, locale and temporary-directory variables)
+plus any names in ``pass_env``, so the service's API keys and passwords never reach it. Its
+output is read as it arrives and only the first ``MAX_OUTPUT`` bytes are kept. On POSIX it runs
+in its own process group, which is killed when the scan ends, so a helper it started cannot
+outlive the scan.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
+import threading
+import time
 from typing import TYPE_CHECKING
 
 from upload_sentinel.scanners.errors import ScanError
@@ -26,7 +36,28 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 PLACEHOLDER = "{file}"
-MAX_OUTPUT = 1024 * 1024  # output beyond this is not searched for signature names
+MAX_OUTPUT = 1024 * 1024  # output beyond this is read and dropped, never held or searched
+# Passed through to the program by default: what finding programs and writing temporary files
+# need, and nothing that could hold a secret.
+BASE_ENV = (
+    "PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP", "TEMP",
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+)  # fmt: skip
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
+_POSIX = os.name == "posix"
+# Wait for the exit without reaping it, so the process group id cannot be reused before the
+# group is killed (a zombie leader keeps it reserved).
+_CAN_PEEK = _POSIX and hasattr(os, "waitid") and hasattr(os, "WNOWAIT")
+
+
+def check_pass_env(pass_env: Sequence[str]) -> tuple[str, ...]:
+    """Validate the extra environment variable names a scanner may see."""
+    if not isinstance(pass_env, (list, tuple)):
+        raise ValueError("pass_env must be a list of environment variable names")
+    for name in pass_env:
+        if not isinstance(name, str) or not _ENV_NAME.fullmatch(name):
+            raise ValueError(f"pass_env holds an invalid environment variable name: {name!r}")
+    return tuple(pass_env)
 
 
 def _exit_codes(name: str, codes: Sequence[int]) -> frozenset[int]:
@@ -89,11 +120,13 @@ class CommandScanner:
         clean_exit_codes: Sequence[int] = (0,),
         detected_exit_codes: Sequence[int] = (1,),
         signature_pattern: str | None = None,
+        pass_env: Sequence[str] = (),
         timeout: float = 10.0,
     ) -> None:
         self.clean, self.detected, self.pattern = check_command_settings(
             argv, input, clean_exit_codes, detected_exit_codes, signature_pattern
         )
+        self.pass_env = check_pass_env(pass_env)
         program = shutil.which(argv[0])
         if program is None:
             raise ValueError(f"scanner program not found or not executable: {argv[0]!r}")
@@ -122,22 +155,84 @@ class CommandScanner:
             except OSError as exc:  # never report a verdict while the upload is left on disk
                 raise ScanError(f"could not delete the temporary file: {exc}") from exc
 
+    def _env(self) -> dict[str, str]:
+        names = (*BASE_ENV, *self.pass_env)
+        return {name: os.environ[name] for name in names if name in os.environ}
+
     def _run(self, argv: list[str], data: bytes | None) -> tuple[int, bytes]:
         try:
-            done = subprocess.run(  # noqa: S603 - no shell; argv comes from the policy
+            proc = subprocess.Popen(  # noqa: S603 - no shell; argv comes from the policy
                 argv,
-                input=data if data is not None else None,
-                stdin=subprocess.DEVNULL if data is None else None,
+                stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
-                timeout=self.timeout,
-                check=False,
+                env=self._env(),
+                start_new_session=_POSIX,  # its own process group, killed when the scan ends
             )
-        except subprocess.TimeoutExpired as exc:
-            raise ScanError("scan timed out") from exc
         except OSError as exc:
             raise ScanError(f"the scanner program could not run: {type(exc).__name__}") from exc
-        return done.returncode, done.stdout[:MAX_OUTPUT]
+        kept = bytearray()
+        stdout, stdin = proc.stdout, proc.stdin
+        if stdout is None:  # pragma: no cover - always a pipe, as requested above
+            raise ScanError("the scanner's output could not be read")
+
+        def read() -> None:
+            while chunk := stdout.read(65536):
+                kept.extend(chunk[: max(0, MAX_OUTPUT - len(kept))])  # the rest is dropped
+
+        def write() -> None:
+            # The program may stop reading early; its exit code still decides.
+            with contextlib.suppress(OSError):
+                if stdin is not None:
+                    stdin.write(data or b"")
+                    stdin.close()
+
+        threads = [threading.Thread(target=read, daemon=True)]
+        if data is not None:
+            threads.append(threading.Thread(target=write, daemon=True))
+        for t in threads:
+            t.start()
+        try:
+            code = self._wait(proc)
+        except subprocess.TimeoutExpired as exc:
+            raise ScanError("scan timed out") from exc
+        finally:
+            for t in threads:
+                t.join(timeout=5)
+        if any(t.is_alive() for t in threads):
+            raise ScanError("the scanner's output did not end after it exited")
+        return code, bytes(kept)
+
+    def _wait(self, proc: subprocess.Popen[bytes]) -> int:
+        """The exit code. Whether the program exits or times out, its process group is killed
+        while its id is still reserved, so helpers it started end with it. Raises
+        TimeoutExpired after killing it when the budget runs out."""
+        deadline = time.monotonic() + self.timeout
+        if _CAN_PEEK:
+            flags = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            while os.waitid(os.P_PID, proc.pid, flags) is None:
+                if time.monotonic() >= deadline:
+                    self._kill_group(proc)
+                    proc.wait()
+                    raise subprocess.TimeoutExpired(proc.args, self.timeout)
+                time.sleep(0.01)
+            self._kill_group(proc)  # the leader has exited but is not reaped yet
+            return proc.wait()
+        try:
+            return proc.wait(timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            self._kill_group(proc)  # still running, so its id is still its own
+            proc.wait()
+            raise
+
+    @staticmethod
+    def _kill_group(proc: subprocess.Popen[bytes]) -> None:
+        if _POSIX:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            with contextlib.suppress(OSError):
+                proc.kill()
 
     def _verdict(self, code: int, output: bytes) -> list[str]:
         names = []

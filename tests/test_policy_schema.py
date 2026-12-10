@@ -72,7 +72,7 @@ VALID = [
         "rules": {
             "malware": {
                 "engine": "command",
-                "command": {"argv": ["clamdscan", "--no-summary", "-"]},
+                "command": {"argv": ["clamdscan", "--no-summary", "-"], "pass_env": ["CLAMD_CONF"]},
             }
         }
     },
@@ -298,6 +298,8 @@ INVALID = [
     {"rules": {"malware": {"engine": "command", "command": {"argv": []}}}},
     {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "shell": True}}}},
     {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "input": "pipe"}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "pass_env": ["1X"]}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "pass_env": "PATH"}}}},
     {
         "rules": {
             "malware": {"engine": "command", "command": {"argv": ["s"], "clean_exit_codes": [256]}}

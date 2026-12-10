@@ -128,7 +128,9 @@ _REQUIRED_KEYS = {
     "command": ("command",),
 }
 _BUILTIN = ("clamd", "yara", "icap", "http", "command")
-_COMMAND_KEYS = {"argv", "input", "clean_exit_codes", "detected_exit_codes", "signature_pattern"}
+_COMMAND_KEYS = {
+    "argv", "input", "clean_exit_codes", "detected_exit_codes", "signature_pattern", "pass_env",
+}  # fmt: skip
 _HTTP_KEYS = {
     "verdict_field", "clean_values", "detected_values", "signatures_field", "api_key_env",
     "api_key_header", "api_key_prefix", "body", "file_field",
@@ -194,9 +196,10 @@ def _parse_command(command: object) -> dict:  # type: ignore[type-arg]
     _check_keys("malware.command", command, _COMMAND_KEYS)
     if "argv" not in command:
         raise ValueError(f"{where}.argv is required")
-    from upload_sentinel.scanners.command import check_command_settings
+    from upload_sentinel.scanners.command import check_command_settings, check_pass_env
 
     try:
+        check_pass_env(command.get("pass_env", []))
         check_command_settings(
             command["argv"],
             command.get("input", "stdin"),

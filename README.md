@@ -307,6 +307,7 @@ rules:
       argv: [clamdscan, --no-summary, "-"]
       signature_pattern: ": (.+) FOUND$"   # optional, names what was found
       # input: file            # for scanners that only take a path: put {file} in argv
+      # pass_env: [CLAMD_CONF] # the program sees only PATH, HOME, locale and temp variables
 ```
 
 `engine: command` runs a program, so a policy is not enough on its own: also set `UPLOAD_SENTINEL_ALLOW_COMMAND=1` in the environment of the CLI or service, or start-up stops. That way, someone who can only edit a policy file cannot make the service run programs.
