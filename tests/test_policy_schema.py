@@ -46,6 +46,8 @@ VALID = [
     {"rules": {"malware": {"engine": "clamd"}}},
     {"rules": {"malware": {"engine": "clamd", "address": "10.0.0.5:3310", "timeout": 2.5}}},
     {"rules": {"malware": {"engine": "yara", "rules_path": "/etc/rules", "timeout": 5}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av.internal:1344/avscan"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://[::1]/srv_clamav", "timeout": 5}}},
 ]
 
 INVALID = [
@@ -108,6 +110,14 @@ INVALID = [
     {"rules": {"malware": {"engine": "acme", "options": {"a-b": 1}}}},
     {"rules": {"malware": {"engine": "acme", "options": {"timeout": 1}}}},
     {"rules": {"malware": {"engine": "acme", "options": None}}},
+    {"rules": {"malware": {"engine": "icap"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/avscan"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av/a b"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "address": "h:1"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "options": {"a": 1}}}},
+    {"rules": {"malware": {"engine": "clamd", "url": "icap://av/avscan"}}},
+    {"rules": {"malware": {"engine": "acme", "url": "icap://av/avscan"}}},
 ]
 
 # Valid by the schema, which cannot know which scanner plugins are installed; the parser refuses
