@@ -1205,6 +1205,54 @@ def build_cases() -> None:
     case(s, "vbscript", "vbscript: URI", "a.svg", [t(SV.format('<set to="vbscript:x"/>'))], SVGC)
     case(
         s,
+        "refs_in_text_ok",
+        "ordinary character references in text",
+        "a.svg",
+        [t(SV.format("<text>&#169; &amp; &#xA0;</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "entity_decl",
+        "entity declarations fail closed",
+        "a.svg",
+        [t('<!DOCTYPE svg [<!ENTITY a "b">]>' + SV.format("<text>&a;</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "public_doctype_ok",
+        "a public DOCTYPE is fine",
+        "a.svg",
+        [t('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd">' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "xml_stylesheet",
+        "xml-stylesheet can run XSLT",
+        "a.svg",
+        [t('<?xml-stylesheet type="text/xsl" href="#x"?>' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "encoding_utf7",
+        "UTF-7 cannot be scanned",
+        "a.svg",
+        [t('<?xml version="1.0" encoding="UTF-7"?>' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "encoding_latin1_ok",
+        "ISO-8859-1 is readable",
+        "a.svg",
+        [t("<?xml version='1.0' encoding='ISO-8859-1'?>" + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
         "script_upper",
         "script, uppercase",
         "a.svg",
