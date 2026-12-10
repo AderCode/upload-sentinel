@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from upload_sentinel.validators.malware import Scanner
 
 GROUP = "upload_sentinel.scanners"
-BUILTIN_ENGINES = ("clamd", "yara")
+BUILTIN_ENGINES = ("clamd", "yara", "icap")
 
 
 def _entry_points() -> list[EntryPoint]:

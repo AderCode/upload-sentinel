@@ -24,7 +24,7 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
     that is missing or cannot be created) raise ValueError here, at start-up."""
     if policy.malware_engine is None:
         return None
-    from upload_sentinel.scanners import ClamdScanner, YaraScanner, plugins
+    from upload_sentinel.scanners import ClamdScanner, IcapScanner, YaraScanner, plugins
 
     if policy.malware_engine not in plugins.BUILTIN_ENGINES:
         return plugins.build_plugin_scanner(
@@ -36,6 +36,8 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
         options["timeout"] = policy.malware_timeout
     if policy.malware_engine == "yara":
         return YaraScanner(policy.malware_rules_path, **options)  # type: ignore[arg-type]
+    if policy.malware_engine == "icap":
+        return IcapScanner(policy.malware_url, **options)  # type: ignore[arg-type]
     if policy.malware_address is not None:
         options["address"] = policy.malware_address
     return ClamdScanner(**options)  # type: ignore[arg-type]

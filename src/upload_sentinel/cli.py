@@ -315,7 +315,7 @@ def audit(policy: str | None) -> None:
         ("Filename Sanitization", "Sanitize or replace user-provided filenames"),
         ("File Content Validation", "Deep content analysis (embedded scripts, polyglots)"),
         ("Upload and Download Limits", "Maximum file size enforcement"),
-        ("Antivirus / Sandbox", "Scan uploads with ClamAV, YARA or a plugin (rules.malware)"),
+        ("Antivirus / Sandbox", "Scan uploads with ClamAV, YARA, ICAP or a plugin (rules.malware)"),
         ("File Storage Location", "Store outside webroot / separate host (architectural)"),
         ("User Permissions", "Authenticate and authorize uploaders (architectural)"),
         ("Filesystem Permissions", "Least-privilege file permissions (architectural)"),
