@@ -50,6 +50,36 @@ _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES
 _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
 _SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
+# An element that runs script or embeds another document, under any namespace prefix.
+_SVG_ACTIVE_RE = re.compile(
+    rb"<(?:[a-z0-9_.-]+:)?("
+    + b"|".join(re.escape(e.encode("ascii")) for e in _RULES["svg_active_elements"])
+    + rb")(?=["
+    + _WS
+    + rb"/>]|$)"
+)
+# An event handler attribute: "on" plus a name, started where an attribute can start (after
+# whitespace, "/", a quote, or a namespace ":"), with optional whitespace before "=".
+_SVG_EVENT_RE = re.compile(rb"[" + _WS + rb"/\"':]on[a-z][a-z0-9_.:-]*[" + _WS + rb"]*=")
+# Numeric character references (";" optional, as HTML parsers accept), decoded before URL checks.
+_CHAR_REF_RE = re.compile(rb"&#(x[0-9a-f]+|[0-9]+);?")
+_XML_DECL_ENCODING_RE = re.compile(
+    rb"<\?xml[^>]*?encoding[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']"
+)
+_SVG_ENCODINGS = frozenset(e.encode("ascii") for e in _RULES["svg_allowed_encodings"])
+
+
+def _decode_char_refs(lowered: bytes) -> bytes:
+    """Replace ASCII numeric character references with their byte, lowercased; drop the tab,
+    newline and carriage return that URL parsers ignore. Other references stay as they are."""
+
+    def one(m: re.Match[bytes]) -> bytes:
+        ref = m.group(1)
+        code = int(ref[1:], 16) if ref.startswith(b"x") else int(ref)
+        return bytes([code]).lower() if code < 128 else m.group(0)
+
+    return _CHAR_REF_RE.sub(one, lowered).translate(None, b"\t\n\r")
+
 
 _EOCD_SIGNATURE = b"PK\x05\x06"
 _EOCD_SIZE = 22
@@ -553,39 +583,52 @@ class ContentValidator:
             )
 
     def _check_svg(self, data: bytes) -> list[ValidationFinding]:
-        """Check SVG files for embedded JavaScript."""
+        """Check SVG files for active content. A file the scan cannot read in full fails."""
         findings: list[ValidationFinding] = []
+        lowered = data.lower()
+
+        def unreadable(why: str) -> None:
+            findings.append(
+                _fail("svg_encoding", ValidationSeverity.HIGH, f"SVG cannot be scanned: {why}")
+            )
 
         # UTF-16/32 (BOM or embedded NULs) would hide every ASCII pattern below from us
         # while a browser still renders the file, so refuse to vouch for it.
         if data.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in data:
-            findings.append(
-                _fail(
-                    "svg_encoding",
-                    ValidationSeverity.HIGH,
-                    "SVG uses a non-ASCII-compatible encoding (UTF-16/32); cannot be scanned",
-                )
-            )
+            unreadable("it uses a non-ASCII-compatible encoding (UTF-16/32)")
+        declared = _XML_DECL_ENCODING_RE.search(lowered)
+        if declared and declared.group(1).strip(ASCII_WHITESPACE.encode("ascii")) not in (
+            _SVG_ENCODINGS
+        ):
+            unreadable("it declares an encoding the scan cannot read")
+        if b"<!entity" in lowered:
+            unreadable("it declares XML entities, which can rebuild text the scan cannot see")
 
-        lowered = data.lower()
-        threats = [(p in lowered, desc) for p, desc in _SVG_THREATS]
-
+        threats: list[str] = [
+            f"<{name.decode('ascii')}> element"
+            for name in dict.fromkeys(m.group(1) for m in _SVG_ACTIVE_RE.finditer(lowered))
+        ]
+        if _SVG_EVENT_RE.search(lowered):
+            threats.append("event handler attribute")
+        decoded = _decode_char_refs(lowered)
+        threats.extend(desc for pattern, desc in _SVG_THREATS if pattern in decoded)
+        if b"<?xml-stylesheet" in lowered:
+            threats.append("xml-stylesheet processing instruction")
         for match in _SVG_HREF_RE.finditer(lowered):
             if not match.group(1).strip(ASCII_WHITESPACE.encode("ascii")).startswith(b"#"):
-                threats.append((True, "href to external or non-fragment resource"))
+                threats.append("href to external or non-fragment resource")
                 break
 
-        for hit, desc in threats:
-            if hit:
-                findings.append(
-                    _fail(
-                        "svg_script",
-                        ValidationSeverity.CRITICAL,
-                        f"Active content in SVG: {desc}",
-                        "SVGs can contain JavaScript that executes when the image is "
-                        "rendered in a browser.",
-                    )
+        for desc in threats:
+            findings.append(
+                _fail(
+                    "svg_script",
+                    ValidationSeverity.CRITICAL,
+                    f"Active content in SVG: {desc}",
+                    "SVGs can contain JavaScript that executes when the image is "
+                    "rendered in a browser.",
                 )
+            )
 
         if not findings:
             findings.append(
