@@ -16,7 +16,7 @@ import time
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from upload_sentinel.scanners._tls import tls_context
+from upload_sentinel.scanners._tls import check_tls_only, tls_context
 from upload_sentinel.scanners.errors import ScanError
 
 if TYPE_CHECKING:
@@ -76,7 +76,9 @@ class HttpScanner:
     (the bytes as ``application/octet-stream``) or ``"multipart"`` (one form field, ``file_field``,
     with the filename ``upload``: the real filename is never sent). ``api_key`` is sent as
     ``<api_key_header>: <api_key_prefix><api_key>``. ``ca_file`` trusts a private CA as well as
-    the system ones. ``timeout`` is the budget in seconds for the whole exchange.
+    the system ones, and ``cert_file``/``key_file``/``key_password`` give a client certificate to
+    servers that demand one (all https only). ``timeout`` is the budget in seconds for the whole
+    exchange.
     """
 
     def __init__(
@@ -93,6 +95,9 @@ class HttpScanner:
         body: str = "raw",
         file_field: str = "file",
         ca_file: str | None = None,
+        cert_file: str | None = None,
+        key_file: str | None = None,
+        key_password: str | None = None,
         timeout: float = 10.0,
     ) -> None:
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
@@ -121,9 +126,12 @@ class HttpScanner:
                 raise ValueError("api_key and api_key_prefix must be printable ASCII, one line")
             self.headers[api_key_header] = value
         self.body, self.file_field = body, file_field
-        if ca_file is not None and not self.https:
-            raise ValueError("ca_file needs an https:// url; plain http:// would ignore it")
-        self.context = tls_context(ca_file) if self.https else None
+        settings = {
+            "ca_file": ca_file, "cert_file": cert_file, "key_file": key_file,
+            "key_password": key_password,
+        }  # fmt: skip
+        check_tls_only("https://", self.https, **settings)
+        self.context = tls_context(**settings) if self.https else None
         self.timeout = float(timeout)
 
     @staticmethod

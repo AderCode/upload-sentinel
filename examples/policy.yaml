@@ -60,5 +60,6 @@ rules:
   #   address: "127.0.0.1:3310"  # clamd only (host:port or a socket path)
   #   # rules_path: ./rules     # yara only: a rule file or a directory of .yar/.yara files
   #   # url: "icaps://av.internal/avscan"  # icap (icaps:// is TLS) and http only
-  #   # tls: {ca_file: certs/ca.pem}       # icaps:// or https:// only: trust a private CA
+  #   # tls: {ca_file: certs/ca.pem}       # icaps:// or https:// only: trust a private CA;
+  #   #                                    # cert_file/key_file for a client certificate
   #   timeout: 10               # seconds per scan; a timeout fails the upload

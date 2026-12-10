@@ -18,7 +18,7 @@ import math
 import socket
 import time
 
-from upload_sentinel.scanners._tls import tls_context
+from upload_sentinel.scanners._tls import check_tls_only, tls_context
 from upload_sentinel.scanners.errors import ScanError
 
 DEFAULT_PORT = 1344
@@ -72,20 +72,34 @@ class IcapScanner:
 
     ``url`` is ``icap://host[:port]/service`` (port 1344 by default) or ``icaps://`` for ICAP over
     TLS (port 11344 by default); the service path is vendor-specific, often ``/avscan`` or
-    ``/srv_clamav``. ``ca_file`` trusts a private CA as well as the system ones (``icaps://``
-    only). ``timeout`` is the budget in seconds for the whole scan, as with :class:`ClamdScanner`.
+    ``/srv_clamav``. With ``icaps://`` only: ``ca_file`` trusts a private CA as well as the
+    system ones, and ``cert_file``/``key_file``/``key_password`` give a client certificate to
+    servers that demand one. ``timeout`` is the budget in seconds for the whole scan, as with
+    :class:`ClamdScanner`.
     """
 
-    def __init__(self, url: str, timeout: float = 10.0, *, ca_file: str | None = None) -> None:
+    def __init__(
+        self,
+        url: str,
+        timeout: float = 10.0,
+        *,
+        ca_file: str | None = None,
+        cert_file: str | None = None,
+        key_file: str | None = None,
+        key_password: str | None = None,
+    ) -> None:
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError("timeout must be a number of seconds")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive, finite number of seconds")
         tls, self.host, self.port, self.url = parse_icap_url(url)
         self.default_port = DEFAULT_TLS_PORT if tls else DEFAULT_PORT
-        self.context = tls_context(ca_file) if tls else None
-        if ca_file is not None and not tls:
-            raise ValueError("ca_file needs an icaps:// url; plain icap:// would ignore it")
+        settings = {
+            "ca_file": ca_file, "cert_file": cert_file, "key_file": key_file,
+            "key_password": key_password,
+        }  # fmt: skip
+        check_tls_only("icaps://", tls, **settings)
+        self.context = tls_context(**settings) if tls else None
         self.timeout = float(timeout)
 
     def scan(self, data: bytes) -> list[str]:
