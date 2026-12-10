@@ -133,7 +133,8 @@ _HTTP_KEYS = {
     "verdict_field", "clean_values", "detected_values", "signatures_field", "api_key_env",
     "api_key_header", "api_key_prefix", "body", "file_field",
 }  # fmt: skip
-_TLS_KEYS = {"ca_file"}
+_TLS_KEYS = {"ca_file", "cert_file", "key_file", "key_password_env"}
+_TLS_FILES = ("ca_file", "cert_file", "key_file")
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 
 
@@ -167,7 +168,7 @@ def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
 
 
 def _parse_tls(tls: object, url: str) -> dict:  # type: ignore[type-arg]
-    """Check the ``tls`` mapping; files are loaded only at start-up."""
+    """Check the ``tls`` mapping; files are loaded, and the key password read, only at start-up."""
     where = "Invalid policy: rules.malware.tls"
     if not isinstance(tls, dict):
         raise ValueError(f"{where} must be a mapping")
@@ -177,6 +178,11 @@ def _parse_tls(tls: object, url: str) -> dict:  # type: ignore[type-arg]
             raise ValueError(f"{where}.{key} must be a non-empty string")
     if not url.startswith(("icaps://", "https://")):
         raise ValueError(f"{where} needs an icaps:// or https:// url; a plain url would ignore it")
+    if "cert_file" not in tls and ({"key_file", "key_password_env"} & tls.keys()):
+        raise ValueError(f"{where}.key_file and key_password_env need cert_file")
+    env = tls.get("key_password_env")
+    if env is not None and not _ENV_NAME.fullmatch(env):
+        raise ValueError(f"{where}.key_password_env must be an environment variable name")
     return dict(tls)
 
 
@@ -319,7 +325,7 @@ class Policy:
     malware_url: str | None = None  # icap, http
     malware_command: dict | None = None  # type: ignore[type-arg]  # command: argv and verdict codes
     malware_http: dict | None = None  # type: ignore[type-arg]  # http: verdict mapping, key env
-    malware_tls: dict | None = None  # type: ignore[type-arg]  # icap, http: ca_file
+    malware_tls: dict | None = None  # type: ignore[type-arg]  # icap, http: CA, client cert
     malware_timeout: float | None = None
     malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
 
@@ -339,9 +345,9 @@ class Policy:
         policy = cls._from_dict(data)
         if policy.malware_rules_path is not None:
             policy.malware_rules_path = str(path.resolve().parent / policy.malware_rules_path)
-        if policy.malware_tls is not None and "ca_file" in policy.malware_tls:
-            ca_file = path.resolve().parent / policy.malware_tls["ca_file"]
-            policy.malware_tls["ca_file"] = str(ca_file)
+        for key in _TLS_FILES:
+            if policy.malware_tls is not None and key in policy.malware_tls:
+                policy.malware_tls[key] = str(path.resolve().parent / policy.malware_tls[key])
         return policy
 
     @classmethod

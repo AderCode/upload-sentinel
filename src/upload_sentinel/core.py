@@ -37,7 +37,7 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
     if policy.malware_engine == "yara":
         return YaraScanner(policy.malware_rules_path, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "icap":
-        tls = policy.malware_tls or {}
+        tls = _tls_settings(policy)
         return IcapScanner(policy.malware_url, **tls, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "http":
         return _http_scanner(policy, options)
@@ -46,6 +46,22 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
     if policy.malware_address is not None:
         options["address"] = policy.malware_address
     return ClamdScanner(**options)  # type: ignore[arg-type]
+
+
+def _tls_settings(policy: Policy) -> dict[str, str]:
+    """The ``tls`` mapping as keyword arguments, with the key password read from the environment."""
+    import os
+
+    settings = dict(policy.malware_tls or {})
+    env = settings.pop("key_password_env", None)
+    if env is not None:
+        password = os.environ.get(env, "")
+        if not password:
+            raise ValueError(
+                f"rules.malware.tls.key_password_env: environment variable {env} is not set"
+            )
+        settings["key_password"] = password
+    return settings
 
 
 def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
@@ -63,7 +79,7 @@ def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
                 f"rules.malware.http.api_key_env: environment variable {env} is not set"
             )
         settings["api_key"] = key
-    settings.update(policy.malware_tls or {})
+    settings.update(_tls_settings(policy))
     return HttpScanner(policy.malware_url, **settings, **options)  # type: ignore[arg-type]
 
 

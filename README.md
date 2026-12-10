@@ -281,6 +281,9 @@ rules:
     url: "icaps://av.internal/avscan"   # icaps:// is TLS (port 11344); icap:// is plain (1344)
     tls:
       ca_file: certs/internal-ca.pem   # optional: trust a private CA too
+      cert_file: certs/sentinel.pem    # optional: a client certificate, for mutual TLS
+      key_file: certs/sentinel-key.pem
+      key_password_env: SENTINEL_KEY_PASS   # only for an encrypted key; never in the policy
 ```
 
 ```yaml
@@ -310,7 +313,7 @@ rules:
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
 
-`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
+`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. For servers that demand a client certificate (mutual TLS), both `IcapScanner` and `HttpScanner` take `cert_file=`, `key_file=` and `key_password=`. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
 
 `HttpScanner` POSTs the file to a scanning API and reads the verdict from its JSON reply, for example `HttpScanner("https://scanner.example.com/v1/scan", verdict_field="result.status", clean_values=["clean"], detected_values=["infected"], signatures_field="result.threats", api_key=os.environ["SCANNER_API_KEY"])`. Only HTTP 200 with JSON whose verdict matches a configured value, with the same type, counts; an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB or a clean verdict that names a signature fails the upload. HTTPS is required with the certificate checked (`ca_file` adds a private CA; in a policy it goes in the `tls` mapping, as for ICAP); plain `http://` is allowed only to `localhost`, for a sidecar. `body="multipart"` sends a form field (`file_field`) instead of raw bytes; the real filename is never sent.
 
@@ -378,7 +381,7 @@ rules:
 What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
-- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon, ICAP server or scanning API that is down is only noticed per upload; a missing API key variable, a missing command-line program or a missing `UPLOAD_SENTINEL_ALLOW_COMMAND=1` stops start-up.
+- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon, ICAP server or scanning API that is down is only noticed per upload; a missing API key or key password variable, a client certificate that will not load, a missing command-line program or a missing `UPLOAD_SENTINEL_ALLOW_COMMAND=1` stops start-up.
 - **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (check your `clamd.conf`; it has been 25M in common builds, and the 20MB in the example is below that). YARA rules are trusted configuration; keep them where uploads can never be written.
 - **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 

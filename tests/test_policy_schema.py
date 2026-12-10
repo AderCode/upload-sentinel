@@ -51,6 +51,20 @@ VALID = [
     {"rules": {"malware": {"engine": "icap", "url": "icaps://av/avscan"}}},
     {
         "rules": {
+            "malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"cert_file": "c.pem"}}
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "icap",
+                "url": "icaps://av/s",
+                "tls": {"cert_file": "c", "key_file": "k", "key_password_env": "AV_KEY_PASS"},
+            }
+        }
+    },
+    {
+        "rules": {
             "malware": {"engine": "icap", "url": "icaps://av:11344/s", "tls": {"ca_file": "c"}}
         }
     },
@@ -176,6 +190,31 @@ INVALID = [
     {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "tls": {"ca_file": "c"}}}},
     {"rules": {"malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"verify": False}}}},
     {"rules": {"malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"ca_file": ""}}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"key_file": "k"}}}},
+    {
+        "rules": {
+            "malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"key_password_env": "P"}}
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "icap",
+                "url": "icaps://av/s",
+                "tls": {"cert_file": "c", "key_password": "x"},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "icap",
+                "url": "icaps://av/s",
+                "tls": {"cert_file": "c", "key_password_env": "1X"},
+            }
+        }
+    },
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av/s", "tls": {"cert_file": "c"}}}},
     {"rules": {"malware": {"engine": "clamd", "tls": {"ca_file": "c"}}}},
     {"rules": {"malware": {"engine": "acme", "tls": {"ca_file": "c"}}}},
     {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"]}, "tls": {}}}},

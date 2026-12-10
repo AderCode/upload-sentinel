@@ -111,8 +111,12 @@
               "description": "icap and http only, and only with an icaps:// or https:// url. The certificate and host name are always checked against the system CAs.",
               "additionalProperties": false,
               "properties": {
-                "ca_file": {"type": "string", "minLength": 1, "description": "A PEM file of extra CAs to trust. Relative paths are resolved against the policy file's directory."}
-              }
+                "ca_file": {"type": "string", "minLength": 1, "description": "A PEM file of extra CAs to trust. Relative paths are resolved against the policy file's directory."},
+                "cert_file": {"type": "string", "minLength": 1, "description": "A PEM client certificate, for servers that demand one (mutual TLS). It may hold the key too. Resolved like ca_file."},
+                "key_file": {"type": "string", "minLength": 1, "description": "The client certificate's PEM key, when it is not in cert_file. Resolved like ca_file."},
+                "key_password_env": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$", "description": "The environment variable holding the password of an encrypted key, read at start-up; the password itself is never written in a policy."}
+              },
+              "dependentRequired": {"key_file": ["cert_file"], "key_password_env": ["cert_file"]}
             },
             "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": 86400, "description": "Seconds allowed for one scan (default 10, at most 86400)."},
             "options": {
