@@ -12,6 +12,10 @@ breaking changes, which are called out here.
 - **Breaking: the extension check is always on.** With no allowlist, the built-in list of dangerous extensions (`.php`, `.exe`, `.svg`, `.html`, ...) is now enforced as a blocklist; before, `UploadSentinel()`, `upload-sentinel scan` without `-e`, and a policy with no `extensions` list checked no extension at all. To accept a type on that list, such as `.svg`, name it in an allowlist. A policy that sets `rules.extensions.mode` without the list for it is now an error; leave `mode` out to use the built-in list alone.
 - The built-in dangerous list now also covers `.phar`, `.php2`/`.php6`/`.php8`, `.phtm`, `.inc`, ColdFusion (`.cfm`, `.cfml`, `.cfc`), `.jspf`, Razor (`.cshtml`, `.vbhtml`), `.cer`, `.cdx`, `.config`, `.shtm`, `.stm`, `.js`/`.jse`/`.mjs`, `.vb`, `.reg`, `.scf`, `.lnk`, `.cpl`, `.msc`, `.dll`, `.ps1xml` and `.xht`, and the server configuration files `.htaccess`, `.htpasswd` and `.user.ini` by name, which fail even when their extension is allowed. The blocklist and the double-extension check cut an extension at `;` or `:` (as IIS and NTFS streams do); the allowlist never does. Archive entries follow the same rules.
 
+### Security
+
+- Broader SVG checks that fail closed. Any `on…=` event handler attribute (with any spacing), script and embedding elements (`script`, `foreignObject`, `iframe`, `embed`, `object`, `handler`, `listener`) under any namespace prefix, `javascript:`, `vbscript:` and `data:text/html` even when spelled with numeric character references or tabs and newlines, and `<?xml-stylesheet` all fail as `svg_script`. Entity declarations and an XML declaration naming an encoding the scan cannot read fail as `svg_encoding`. `data-onclick` and similar attributes no longer count as handlers.
+
 ### Added
 
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.

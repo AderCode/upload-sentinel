@@ -160,10 +160,17 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 **Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). (Rewrite check, if enabled, afterwards; outside conformance.)
 
 **SVG** (`ext` in `svg_extensions`):
-1. If data starts with `FF FE` or `FE FF`, or contains a `0x00` byte: `svg_encoding` failed (high).
-2. One `svg_script` failed (critical) per `svg_threats` entry (in order) found in the ASCII-lowercased data.
-3. Then, scanning the lowercased data for attributes `href` or `xlink:href` followed by optional ASCII whitespace, `=`, optional ASCII whitespace and a quoted (`"` or `'`) value: if any value, after trimming ASCII whitespace, does **not** start with `#`, one more `svg_script` failed (critical). At most one such finding.
-4. If there are no findings so far: one `svg_script` passed (info).
+Let `low` be the ASCII-lowercased data. A file the scan cannot read in full fails (`svg_encoding`), and every way of carrying script is a separate `svg_script` failure.
+
+1. `svg_encoding` failed (high), in this order, once for each that applies: the data starts with `FF FE` or `FE FF`, or contains a `0x00` byte; an XML declaration (`<?xml` ... `encoding` = quoted value) names an encoding that, trimmed of ASCII whitespace, is not in `svg_allowed_encodings`; `low` contains `<!entity`.
+2. One `svg_script` failed (critical) per name in `svg_active_elements` (in order of first appearance in `low`) that appears as `<`, an optional namespace prefix (`[a-z0-9_.-]+:`), the name, then ASCII whitespace, `/`, `>` or the end of the data.
+3. One `svg_script` failed (critical) if `low` has an event handler attribute: ASCII whitespace, `/`, `"`, `'` or `:`, then `on`, a letter `a-z`, any of `a-z0-9_.:-`, optional ASCII whitespace, `=`.
+4. Let `dec` be `low` with every numeric character reference `&#` (`x` hex digits, or decimal digits) and an optional `;` whose value is below 128 replaced by that byte (lowercased), then every tab, newline and carriage return removed. One `svg_script` failed (critical) per `svg_threats` entry (in order) found in `dec`.
+5. One `svg_script` failed (critical) if `low` contains `<?xml-stylesheet`.
+6. Scanning `low` for attributes `href` or `xlink:href` followed by optional ASCII whitespace, `=`, optional ASCII whitespace and a quoted (`"` or `'`) value: if any value, after trimming ASCII whitespace, does **not** start with `#`, one more `svg_script` failed (critical). At most one such finding.
+7. If there are no findings so far: one `svg_script` passed (info).
+
+These are byte patterns, not a parser: they err towards failing (text such as ` onset=` in a `<text>` element fails too), and a clean result is still not proof of a safe file.
 
 **HTML** (`ext` in `html_extensions`): one `html_upload` failed (high).
 
