@@ -351,6 +351,15 @@ class ContentValidator:
         max_decompress_size: int = MAX_DECOMPRESS_SIZE,
         max_decompress_ratio: int = MAX_DECOMPRESS_RATIO,
     ) -> None:
+        if rewrite_images:
+            # A requested check that cannot run is a configuration error, reported at start-up,
+            # never a per-upload finding that lets the upload pass.
+            try:
+                import PIL  # noqa: F401
+            except ImportError as exc:
+                raise ImportError(
+                    "rewrite_images needs Pillow: pip install 'upload-sentinel[image]'"
+                ) from exc
         self.rewrite_images = rewrite_images
         self.max_decompress_size = max_decompress_size
         self.max_decompress_ratio = max_decompress_ratio
@@ -592,13 +601,6 @@ class ContentValidator:
                     "upload_sentinel.sanitizers.image.rewrite_image() on the upload to get "
                     "the clean bytes and store those instead of the original."
                 ),
-            )
-        except ImportError:
-            return _fail(
-                "image_rewrite",
-                ValidationSeverity.LOW,
-                "Image rewriting requested but Pillow is not installed. Install with: pip "
-                "install upload-sentinel[image]",
             )
         except Exception as e:
             return _fail(
