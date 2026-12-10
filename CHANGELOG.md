@@ -14,6 +14,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- `rewrite_images` without Pillow now stops start-up (`ImportError`, a clean error in the CLI and service). Before, each image got a LOW finding and the upload passed without the requested check.
 - `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.
 - The CLI shows control characters in file names, archive entry names and messages as `\xNN`, so a scanned file cannot send escape sequences to the terminal, and with `rich` installed, `[...]` in a name is no longer read as markup.
 - ZIP entries are now decompressed (capped at the archive limits) and must really hold the size and CRC they declare, so declared sizes can no longer hide a bomb. Encrypted entries and compression methods other than stored and deflate fail `archive_integrity`. **Breaking:** archive formats nothing here parses (`.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`, `.cab`, `.iso` and others) now fail `content_not_inspected` (high) instead of passing content checks unexamined.
