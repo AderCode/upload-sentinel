@@ -61,33 +61,35 @@
   ],
   "svg_threats": [
     {
-      "pattern": "<script",
-      "description": "Embedded <script> tag"
-    },
-    {
-      "pattern": "onload=",
-      "description": "onload event handler"
-    },
-    {
-      "pattern": "onerror=",
-      "description": "onerror event handler"
-    },
-    {
-      "pattern": "onclick=",
-      "description": "onclick event handler"
-    },
-    {
-      "pattern": "onmouseover=",
-      "description": "onmouseover event handler"
-    },
-    {
       "pattern": "javascript:",
       "description": "JavaScript URI"
+    },
+    {
+      "pattern": "vbscript:",
+      "description": "VBScript URI"
     },
     {
       "pattern": "data:text/html",
       "description": "Embedded HTML data URI"
     }
+  ],
+  "svg_active_elements": [
+    "script",
+    "foreignobject",
+    "iframe",
+    "embed",
+    "object",
+    "handler",
+    "listener"
+  ],
+  "svg_allowed_encodings": [
+    "utf-8",
+    "utf8",
+    "us-ascii",
+    "ascii",
+    "iso-8859-1",
+    "latin1",
+    "windows-1252"
   ],
   "path_traversal_patterns": [
     "..",
