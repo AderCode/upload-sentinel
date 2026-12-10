@@ -233,6 +233,25 @@ def make_zip_modes(entries: list[tuple[str, bytes, int]], create_system: int = 3
     return buf.getvalue()
 
 
+def make_size_lie() -> bytes:
+    """A deflated entry whose local header and directory both declare 100 bytes, while its data
+    inflates to 50,000: only decompressing the entry shows the real size."""
+    out = bytearray(make_zip([("a.txt", b"A" * 50_000)]))
+    for sig, usize_at in ((b"PK\x03\x04", 22), (b"PK\x01\x02", 24)):
+        off = out.index(sig)
+        out[off + usize_at : off + usize_at + 4] = (100).to_bytes(4, "little")
+    return bytes(out)
+
+
+def make_bzip2_zip() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_BZIP2) as zf:
+        info = zipfile.ZipInfo("a.txt", date_time=(2020, 1, 1, 0, 0, 0))  # fixed: reproducible
+        info.compress_type = zipfile.ZIP_BZIP2
+        zf.writestr(info, b"hello " * 100)
+    return buf.getvalue()
+
+
 def write_files() -> None:
     FILES.mkdir(parents=True, exist_ok=True)
     out = {
@@ -256,6 +275,8 @@ def write_files() -> None:
         ),
         "zip_renamed_local.zip": make_renamed_local(),
         "zip_streamed_ok.zip": make_streamed_zip(),
+        "zip_size_lie.zip": make_size_lie(),
+        "zip_bzip2.zip": make_bzip2_zip(),
         "zip_symlink.zip": make_zip_modes([("link", b"/etc", 0o120777), ("a.txt", b"x", 0o100644)]),
         "zip_symlink_dos_host.zip": make_zip_modes([("link", b"/etc", 0o120777)], create_system=0),
         "zip_modes_ok.zip": make_zip_modes(
@@ -1032,6 +1053,32 @@ def build_cases() -> None:
         C,
     )
     case(s, "corrupt_docx", "truncated docx fails closed", "a.docx", [fl("docx_corrupt.docx")], C)
+    case(
+        s,
+        "size_lie",
+        "an entry inflating beyond its declared size",
+        "a.zip",
+        [fl("zip_size_lie.zip")],
+        C,
+    )
+    case(s, "bzip2_entry", "an entry the inflater cannot check", "a.zip", [fl("zip_bzip2.zip")], C)
+    UN = pol(allowed=[".7z", ".gz", ".tar"], magic=False, filename=False)
+    case(
+        s,
+        "uninspected_7z",
+        ".7z is not parsed, so it fails",
+        "a.7z",
+        [h("377abcaf271c"), rep("00", 26)],
+        UN,
+    )
+    case(
+        s,
+        "uninspected_gz",
+        ".gz is not parsed, so it fails",
+        "a.gz",
+        [h("1f8b08"), rep("00", 8)],
+        UN,
+    )
     JAR = pol(allowed=[".jar"], magic=False, filename=False)  # .jar is on the dangerous list
     case(s, "jar_ext", ".jar is treated as an archive", "a.jar", [fl("zip_normal.zip")], JAR)
     case(
@@ -1180,6 +1227,88 @@ def build_cases() -> None:
         "script under a namespace prefix",
         "a.svg",
         [t(SV.format("<x:script>alert(1)</x:script>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "foreign_object",
+        "foreignObject embeds HTML",
+        "a.svg",
+        [t(SV.format("<foreignObject><p>x</p></foreignObject>"))],
+        SVGC,
+    )
+    case(s, "iframe", "iframe element", "a.svg", [t(SV.format('<iframe src="x"/>'))], SVGC)
+    case(
+        s,
+        "js_decimal_ref",
+        "javascript: spelled with a decimal reference",
+        "a.svg",
+        [t(SV.format('<set to="&#106;avascript:x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "js_hex_ref",
+        "javascript: spelled with a hex reference",
+        "a.svg",
+        [t(SV.format('<set to="&#x6A;avascript:x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "js_tab",
+        "javascript: with a tab inside",
+        "a.svg",
+        [t(SV.format('<set to="java\tscript:x"/>'))],
+        SVGC,
+    )
+    case(s, "vbscript", "vbscript: URI", "a.svg", [t(SV.format('<set to="vbscript:x"/>'))], SVGC)
+    case(
+        s,
+        "refs_in_text_ok",
+        "ordinary character references in text",
+        "a.svg",
+        [t(SV.format("<text>&#169; &amp; &#xA0;</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "entity_decl",
+        "entity declarations fail closed",
+        "a.svg",
+        [t('<!DOCTYPE svg [<!ENTITY a "b">]>' + SV.format("<text>&a;</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "public_doctype_ok",
+        "a public DOCTYPE is fine",
+        "a.svg",
+        [t('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd">' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "xml_stylesheet",
+        "xml-stylesheet can run XSLT",
+        "a.svg",
+        [t('<?xml-stylesheet type="text/xsl" href="#x"?>' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "encoding_utf7",
+        "UTF-7 cannot be scanned",
+        "a.svg",
+        [t('<?xml version="1.0" encoding="UTF-7"?>' + SV.format("<rect/>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "encoding_latin1_ok",
+        "ISO-8859-1 is readable",
+        "a.svg",
+        [t("<?xml version='1.0' encoding='ISO-8859-1'?>" + SV.format("<rect/>"))],
         SVGC,
     )
     case(
