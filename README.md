@@ -274,7 +274,9 @@ rules:
     rules_path: ./rules        # a rule file, or a directory of .yar/.yara files
 ```
 
-From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))` or `YaraScanner("rules/")`, both from `upload_sentinel.scanners`.
+From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
+
+`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Plain `icap://` only for now: `icaps://` is refused, so keep the server on a private network, like clamd.
 
 ### Bring your own scanner
 
