@@ -19,6 +19,24 @@
     ".jar",
     ".war"
   ],
+  "uninspected_archive_extensions": [
+    ".7z",
+    ".rar",
+    ".tar",
+    ".gz",
+    ".tgz",
+    ".bz2",
+    ".tbz2",
+    ".xz",
+    ".txz",
+    ".zst",
+    ".lz",
+    ".lzma",
+    ".z",
+    ".cab",
+    ".arj",
+    ".iso"
+  ],
   "image_extensions": [
     ".png",
     ".jpg",

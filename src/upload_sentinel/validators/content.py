@@ -40,6 +40,7 @@ MAX_DECOMPRESS_RATIO: int = _LIMITS["max_decompress_ratio"]  # above this is sus
 MAX_ARCHIVE_ENTRIES: int = _LIMITS["max_archive_entries"]  # Max files in an archive
 
 _ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
+_UNINSPECTED_EXTS = frozenset(_RULES["uninspected_archive_extensions"])
 _IMAGE_EXTS = frozenset(_RULES["image_extensions"])
 _SVG_EXTS = frozenset(_RULES["svg_extensions"])
 _HTML_EXTS = frozenset(_RULES["html_extensions"])
@@ -201,42 +202,46 @@ _INFLATE_CHUNK = 64 * 1024
 _DESCRIPTOR_SIGNATURE = b"PK\x07\x08"
 
 
-def _descriptor_entries_are_sound(
+def _entries_hold_what_they_declare(
     data: bytes,
     zf: zipfile.ZipFile,
     entries: list[zipfile.ZipInfo],
     max_total: int,
     max_ratio: int,
 ) -> bool:
-    """True if every entry that uses a data descriptor really ends where the directory says.
+    """True if every entry's data really is what the directory declares.
 
-    For these entries a streaming reader finds the end of the data itself (the local header
-    carries no sizes), so the directory's compressed size is not enough: the deflate stream
-    must end exactly there, inflate to exactly the declared size and CRC, and the descriptor
-    must repeat the directory's CRC and sizes. Other methods, and encrypted entries, fail
-    closed. Input is fed in small pieces and output is capped at the declared size. The check
-    is skipped when the declared sizes already break the archive limits (total size or
-    ratio): the size findings fail those archives anyway.
+    Each entry is decompressed (stored or deflate only), with input fed in small pieces and
+    output capped at the declared size: the data must end exactly where the directory says,
+    give exactly the declared size and CRC, and an entry that uses a data descriptor must be
+    followed by a descriptor repeating those values (and be deflated). Encrypted entries and
+    other compression methods cannot be checked, so they fail. The check is skipped when the
+    declared sizes already break the archive limits (total size or ratio): the size findings
+    fail those archives anyway, and skipping keeps the work bounded by the limits.
     """
     ordered = sorted(entries, key=lambda e: e.header_offset)
-    members = [
-        (e, (ordered[i + 1].header_offset if i + 1 < len(ordered) else zf.start_dir))
-        for i, e in enumerate(ordered)
-        if e.flag_bits & 0x8
-    ]
     declared = sum(e.file_size for e in entries)
     if declared > max_total or declared > max_ratio * len(data):
         return True
-    for e, following in members:
-        if e.flag_bits & 0x1 or e.compress_type != zipfile.ZIP_DEFLATED:
+    for i, e in enumerate(ordered):
+        following = ordered[i + 1].header_offset if i + 1 < len(ordered) else zf.start_dir
+        if e.flag_bits & 0x1:
+            return False
+        # A streaming reader finds the end of descriptor data by inflating it, which a stored
+        # entry does not allow: where it ends is then a guess, so it is refused.
+        if e.flag_bits & 0x8 and e.compress_type != zipfile.ZIP_DEFLATED:
             return False
         start = e.header_offset
         nlen, elen = struct.unpack("<HH", data[start + 26 : start + 30])
         body = start + _LOCAL_HEADER_SIZE + nlen + elen
         end = body + e.compress_size
-        if not _inflates_exactly(memoryview(data)[body:end], e):
+        stream = memoryview(data)[body:end]
+        if e.compress_type == zipfile.ZIP_STORED:
+            if len(stream) != e.file_size or zlib.crc32(stream) != e.CRC:
+                return False
+        elif e.compress_type != zipfile.ZIP_DEFLATED or not _inflates_exactly(stream, e):
             return False
-        if not _descriptor_follows(data, end, e, following - end):
+        if e.flag_bits & 0x8 and not _descriptor_follows(data, end, e, following - end):
             return False
     return True
 
@@ -365,6 +370,17 @@ class ContentValidator:
         _, ext = split_ext(basename(upload.filename))
         data = upload.data
 
+        if ext in _UNINSPECTED_EXTS:
+            # Nothing here parses this format, so nothing inside it has been looked at.
+            return [
+                _fail(
+                    "content_not_inspected",
+                    ValidationSeverity.HIGH,
+                    f"Archive format '{ext}' cannot be inspected; its contents are unknown",
+                    "Only ZIP-based archives are opened. Allow this format only with content "
+                    "checks off for it, and scan it with another tool.",
+                )
+            ]
         if ext in _ARCHIVE_EXTS:
             findings.extend(self._check_archive(data))
         if ext in _IMAGE_EXTS:
@@ -403,7 +419,7 @@ class ContentValidator:
             canonical = (
                 _is_canonical_zip(data, zf, entries)
                 and _entries_are_contiguous(data, zf, entries)
-                and _descriptor_entries_are_sound(
+                and _entries_hold_what_they_declare(
                     data, zf, entries, self.max_decompress_size, self.max_decompress_ratio
                 )
             )
