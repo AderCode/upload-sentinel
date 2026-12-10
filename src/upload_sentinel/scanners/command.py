@@ -37,6 +37,40 @@ def _exit_codes(name: str, codes: Sequence[int]) -> frozenset[int]:
     return frozenset(codes)
 
 
+def check_command_settings(
+    argv: Sequence[str],
+    input: str,  # noqa: A002 - the policy key's name
+    clean_exit_codes: Sequence[int],
+    detected_exit_codes: Sequence[int],
+    signature_pattern: str | None,
+) -> tuple[frozenset[int], frozenset[int], re.Pattern[str] | None]:
+    """Check every setting except whether the program exists (that waits for start-up)."""
+    if not isinstance(argv, (list, tuple)) or not argv:
+        raise ValueError("argv must be a non-empty list: the program, then its arguments")
+    if not all(isinstance(a, str) and a for a in argv):
+        raise ValueError("every item in argv must be a non-empty string")
+    if input not in ("stdin", "file"):
+        raise ValueError(f"input must be 'stdin' or 'file', got {input!r}")
+    placeholders = sum(a.count(PLACEHOLDER) for a in argv)
+    if input == "file" and placeholders != 1:
+        raise ValueError("input: file needs exactly one {file} in argv")
+    if input == "stdin" and placeholders:
+        raise ValueError("{file} in argv needs input: file")
+    clean = _exit_codes("clean_exit_codes", clean_exit_codes)
+    detected = _exit_codes("detected_exit_codes", detected_exit_codes)
+    if clean & detected:
+        raise ValueError("clean_exit_codes and detected_exit_codes must not share a code")
+    pattern = None
+    if signature_pattern is not None:
+        try:
+            pattern = re.compile(signature_pattern, re.MULTILINE)
+        except (re.error, TypeError) as exc:
+            raise ValueError(f"signature_pattern is not a valid regular expression: {exc}") from exc
+        if pattern.groups != 1:
+            raise ValueError("signature_pattern must have exactly one group")
+    return clean, detected, pattern
+
+
 class CommandScanner:
     """Scan by running a program.
 
@@ -57,34 +91,12 @@ class CommandScanner:
         signature_pattern: str | None = None,
         timeout: float = 10.0,
     ) -> None:
-        if not isinstance(argv, (list, tuple)) or not argv:
-            raise ValueError("argv must be a non-empty list: the program, then its arguments")
-        if not all(isinstance(a, str) and a for a in argv):
-            raise ValueError("every item in argv must be a non-empty string")
-        if input not in ("stdin", "file"):
-            raise ValueError(f"input must be 'stdin' or 'file', got {input!r}")
-        placeholders = sum(a.count(PLACEHOLDER) for a in argv)
-        if input == "file" and placeholders != 1:
-            raise ValueError("input: file needs exactly one {file} in argv")
-        if input == "stdin" and placeholders:
-            raise ValueError("{file} in argv needs input: file")
+        self.clean, self.detected, self.pattern = check_command_settings(
+            argv, input, clean_exit_codes, detected_exit_codes, signature_pattern
+        )
         program = shutil.which(argv[0])
         if program is None:
             raise ValueError(f"scanner program not found or not executable: {argv[0]!r}")
-        self.clean = _exit_codes("clean_exit_codes", clean_exit_codes)
-        self.detected = _exit_codes("detected_exit_codes", detected_exit_codes)
-        if self.clean & self.detected:
-            raise ValueError("clean_exit_codes and detected_exit_codes must not share a code")
-        self.pattern = None
-        if signature_pattern is not None:
-            try:
-                self.pattern = re.compile(signature_pattern, re.MULTILINE)
-            except (re.error, TypeError) as exc:
-                raise ValueError(
-                    f"signature_pattern is not a valid regular expression: {exc}"
-                ) from exc
-            if self.pattern.groups != 1:
-                raise ValueError("signature_pattern must have exactly one group")
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not timeout > 0:
             raise ValueError("timeout must be a positive number of seconds")
         if timeout == float("inf"):

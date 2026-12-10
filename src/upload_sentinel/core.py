@@ -40,6 +40,8 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
         return IcapScanner(policy.malware_url, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "http":
         return _http_scanner(policy, options)
+    if policy.malware_engine == "command":
+        return _command_scanner(policy, options)
     if policy.malware_address is not None:
         options["address"] = policy.malware_address
     return ClamdScanner(**options)  # type: ignore[arg-type]
@@ -61,6 +63,27 @@ def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
             )
         settings["api_key"] = key
     return HttpScanner(policy.malware_url, **settings, **options)  # type: ignore[arg-type]
+
+
+ALLOW_COMMAND = "UPLOAD_SENTINEL_ALLOW_COMMAND"
+
+
+def _command_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
+    """Build the command engine, only when the operator has also allowed it outside the policy.
+
+    A policy is data; on its own it must never be able to start a program. The environment
+    variable is the operator's separate, explicit consent.
+    """
+    import os
+
+    from upload_sentinel.scanners import CommandScanner
+
+    if os.environ.get(ALLOW_COMMAND) != "1":
+        raise ValueError(
+            f"rules.malware.engine: command runs a program, so it also needs {ALLOW_COMMAND}=1 "
+            "in the environment; it is not set"
+        )
+    return CommandScanner(**(policy.malware_command or {}), **options)  # type: ignore[arg-type]
 
 
 class UploadSentinel:

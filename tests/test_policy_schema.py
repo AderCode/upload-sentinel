@@ -51,6 +51,29 @@ VALID = [
     {
         "rules": {
             "malware": {
+                "engine": "command",
+                "command": {"argv": ["clamdscan", "--no-summary", "-"]},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "command",
+                "timeout": 60,
+                "command": {
+                    "argv": ["scanner", "--file={file}"],
+                    "input": "file",
+                    "clean_exit_codes": [0],
+                    "detected_exit_codes": [1, 3],
+                    "signature_pattern": ": (.+) FOUND$",
+                },
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
                 "engine": "http",
                 "url": "https://av.example.com/v1/scan",
                 "http": {
@@ -216,6 +239,18 @@ INVALID = [
         }
     },
     {"rules": {"malware": {"engine": "icap", "url": "https://av/scan"}}},
+    {"rules": {"malware": {"engine": "command"}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": "clamdscan -"}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": []}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "shell": True}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"], "input": "pipe"}}}},
+    {
+        "rules": {
+            "malware": {"engine": "command", "command": {"argv": ["s"], "clean_exit_codes": [256]}}
+        }
+    },
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"]}, "url": "https://x/"}}},
+    {"rules": {"malware": {"engine": "clamd", "command": {"argv": ["s"]}}}},
     {
         "rules": {
             "malware": {

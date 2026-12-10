@@ -18,7 +18,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
-    "malware": {"engine", "address", "rules_path", "url", "http", "timeout", "options"},
+    "malware": {"engine", "address", "rules_path", "url", "http", "command", "timeout", "options"},
 }
 
 
@@ -70,8 +70,8 @@ def _check_plugin_engine(engine: object) -> None:
     if not isinstance(engine, str) or not _ENGINE_NAME.fullmatch(engine):
         raise ValueError(
             "Invalid policy: rules.malware.engine must be a built-in engine (clamd, yara, icap, "
-            "http) or the name of an installed scanner plugin (lowercase letters, digits, '_' "
-            f"and '-'), got {engine!r}"
+            "http, command) or the name of an installed scanner plugin (lowercase letters, "
+            f"digits, '_' and '-'), got {engine!r}"
         )
     from upload_sentinel.scanners.plugins import installed_engines
 
@@ -108,9 +108,16 @@ _ENGINE_KEYS = {
     "rules_path": ("yara",),
     "url": ("icap", "http"),
     "http": ("http",),
+    "command": ("command",),
 }
-_REQUIRED_KEYS = {"yara": ("rules_path",), "icap": ("url",), "http": ("url", "http")}
-_BUILTIN = ("clamd", "yara", "icap", "http")
+_REQUIRED_KEYS = {
+    "yara": ("rules_path",),
+    "icap": ("url",),
+    "http": ("url", "http"),
+    "command": ("command",),
+}
+_BUILTIN = ("clamd", "yara", "icap", "http", "command")
+_COMMAND_KEYS = {"argv", "input", "clean_exit_codes", "detected_exit_codes", "signature_pattern"}
 _HTTP_KEYS = {
     "verdict_field", "clean_values", "detected_values", "signatures_field", "api_key_env",
     "api_key_header", "api_key_prefix", "body", "file_field", "ca_file",
@@ -147,6 +154,29 @@ def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
     return dict(http)
 
 
+def _parse_command(command: object) -> dict:  # type: ignore[type-arg]
+    """Check the ``command`` mapping. The program is looked up on PATH only at start-up."""
+    where = "Invalid policy: rules.malware.command"
+    if not isinstance(command, dict):
+        raise ValueError(f"{where} must be a mapping")
+    _check_keys("malware.command", command, _COMMAND_KEYS)
+    if "argv" not in command:
+        raise ValueError(f"{where}.argv is required")
+    from upload_sentinel.scanners.command import check_command_settings
+
+    try:
+        check_command_settings(
+            command["argv"],
+            command.get("input", "stdin"),
+            command.get("clean_exit_codes", [0]),
+            command.get("detected_exit_codes", [1]),
+            command.get("signature_pattern"),
+        )
+    except ValueError as exc:
+        raise ValueError(f"{where}: {exc}") from exc
+    return {k: list(v) if isinstance(v, list) else v for k, v in command.items()}
+
+
 def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     engine = mal.get("engine")
     builtin = engine in _BUILTIN
@@ -179,6 +209,8 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
             raise ValueError(f"Invalid policy: rules.malware.url: {exc}") from exc
     if engine == "http":
         policy.malware_http = _parse_http(mal["http"])
+    if engine == "command":
+        policy.malware_command = _parse_command(mal["command"])
     address = mal.get("address")
     if isinstance(address, str) and address != address.strip():
         raise ValueError("Invalid policy: rules.malware.address has leading or trailing whitespace")
@@ -257,6 +289,7 @@ class Policy:
     malware_address: str | None = None  # clamd
     malware_rules_path: str | None = None  # yara
     malware_url: str | None = None  # icap, http
+    malware_command: dict | None = None  # type: ignore[type-arg]  # command: argv and verdict codes
     malware_http: dict | None = None  # type: ignore[type-arg]  # http: verdict mapping, key env
     malware_timeout: float | None = None
     malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
@@ -431,6 +464,8 @@ class Policy:
                 malware["url"] = self.malware_url
             if self.malware_http is not None:
                 malware["http"] = dict(self.malware_http)
+            if self.malware_command is not None:
+                malware["command"] = dict(self.malware_command)
             if self.malware_timeout is not None:
                 malware["timeout"] = self.malware_timeout
             if self.malware_options is not None:
