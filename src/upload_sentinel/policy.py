@@ -391,10 +391,14 @@ class Policy:
             raise ValueError(
                 f"Invalid policy: rules.extensions.{other} is not valid with mode: {mode}"
             )
-        listed = _str_list(
-            "rules.extensions." + ("allowed" if mode == "allowlist" else "blocked"),
-            ext_rules.get("allowed" if mode == "allowlist" else "blocked"),
-        )
+        key = "allowed" if mode == "allowlist" else "blocked"
+        listed = _str_list(f"rules.extensions.{key}", ext_rules.get(key))
+        if "mode" in ext_rules and listed is None:
+            # Reads like protection but names nothing; leave mode out for the built-in list.
+            raise ValueError(
+                f"Invalid policy: rules.extensions.mode: {mode} needs rules.extensions.{key}; "
+                "leave mode out to use only the built-in list of dangerous extensions"
+            )
         if listed:
             normalized = [e if e.startswith(".") else f".{e}" for e in listed]
             if mode == "allowlist":

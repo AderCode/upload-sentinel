@@ -37,6 +37,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "file_size",
       "passed": true,
       "severity": "info"
@@ -79,6 +94,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size",
       "passed": true,
@@ -123,6 +153,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "file_size",
       "passed": false,
       "severity": "high"
@@ -158,6 +203,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size_empty",
       "passed": false,
@@ -207,6 +267,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "file_size",
       "passed": true,
       "severity": "info"
@@ -249,6 +324,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size",
       "passed": false,
@@ -293,6 +383,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "file_size",
       "passed": true,
       "severity": "info"
@@ -335,6 +440,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size",
       "passed": false,
@@ -379,6 +499,21 @@
     "passed": true,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "file_size",
       "passed": true,
       "severity": "info"
@@ -421,6 +556,21 @@
    "expect": {
     "passed": true,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size",
       "passed": true,
@@ -465,6 +615,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "file_size",
       "passed": false,

@@ -32,7 +32,23 @@
    },
    "expect": {
     "passed": true,
-    "findings": []
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
    }
   },
   {
@@ -70,6 +86,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "image_embedded_content",
       "passed": false,
@@ -114,6 +145,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
@@ -156,6 +202,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "image_embedded_content",
       "passed": false,
@@ -200,6 +261,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
@@ -243,6 +319,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
@@ -285,6 +376,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "image_embedded_content",
       "passed": false,
@@ -335,6 +441,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
@@ -383,7 +504,23 @@
    },
    "expect": {
     "passed": true,
-    "findings": []
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
    }
   },
   {
@@ -415,6 +552,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "image_embedded_content",
       "passed": false,
@@ -465,6 +617,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "polyglot_detection",
       "passed": false,
       "severity": "critical"
@@ -506,7 +673,23 @@
    },
    "expect": {
     "passed": true,
-    "findings": []
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
    }
   },
   {
@@ -537,7 +720,23 @@
    },
    "expect": {
     "passed": true,
-    "findings": []
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
    }
   }
  ]

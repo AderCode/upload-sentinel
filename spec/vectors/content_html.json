@@ -7,6 +7,14 @@
    "policy": {
     "version": "1",
     "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
      "filename": {
       "sanitize": false
      },
@@ -28,6 +36,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "html_upload",
       "passed": false,
       "severity": "high"
@@ -41,6 +64,14 @@
    "policy": {
     "version": "1",
     "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
      "filename": {
       "sanitize": false
      },
@@ -62,6 +93,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "html_upload",
       "passed": false,
       "severity": "high"
@@ -75,6 +121,14 @@
    "policy": {
     "version": "1",
     "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
      "filename": {
       "sanitize": false
      },
@@ -96,6 +150,21 @@
     "passed": false,
     "findings": [
      {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "html_upload",
       "passed": false,
       "severity": "high"
@@ -109,6 +178,14 @@
    "policy": {
     "version": "1",
     "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
      "filename": {
       "sanitize": false
      },
@@ -129,6 +206,21 @@
    "expect": {
     "passed": false,
     "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
      {
       "check": "html_upload",
       "passed": false,

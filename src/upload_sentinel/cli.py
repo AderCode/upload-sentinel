@@ -327,7 +327,7 @@ def audit(policy: str | None) -> None:
         raise click.ClickException(f"Invalid policy: {e}") from e
 
     checks = {
-        "Extension Validation": bool(p.allowed_extensions or p.blocked_extensions),
+        "Extension Validation": True,  # without an allowlist, the built-in blocklist applies
         "Content-Type Validation": bool(p.allowed_content_types),
         "File Signature Validation": p.check_magic_bytes,
         "Filename Sanitization": p.sanitize_filename,
