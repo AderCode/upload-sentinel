@@ -71,14 +71,31 @@
           "additionalProperties": false,
           "required": ["engine"],
           "properties": {
-            "engine": {"enum": ["clamd", "yara"]},
+            "engine": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$", "description": "clamd, yara, or the name of a scanner plugin registered in the upload_sentinel.scanners entry-point group. The schema cannot know which plugins are installed: an implementation rejects any other name when it loads the policy, and a plugin can never take a built-in name."},
             "address": {"type": "string", "minLength": 1, "pattern": "^\\S([\\s\\S]*\\S)?$", "description": "clamd only: host:port or an absolute Unix socket path. Default 127.0.0.1:3310."},
             "rules_path": {"type": "string", "minLength": 1, "description": "yara only, required: a rule file or a directory of .yar/.yara files. Relative paths are resolved against the policy file's directory."},
-            "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": 86400, "description": "Seconds allowed for one scan (default 10, at most 86400)."}
+            "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": 86400, "description": "Seconds allowed for one scan (default 10, at most 86400)."},
+            "options": {
+              "type": "object",
+              "description": "Plugin engines only: keyword arguments for the plugin's factory. Values are strings, finite numbers or booleans.",
+              "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$", "not": {"const": "timeout"}},
+              "additionalProperties": {"type": ["string", "number", "boolean"]}
+            }
           },
-          "if": {"properties": {"engine": {"const": "yara"}}, "required": ["engine"]},
-          "then": {"required": ["rules_path"], "not": {"type": "object", "required": ["address"]}},
-          "else": {"not": {"type": "object", "required": ["rules_path"]}}
+          "allOf": [
+            {
+              "if": {"properties": {"engine": {"const": "yara"}}, "required": ["engine"]},
+              "then": {"required": ["rules_path"], "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["options"]}]}}
+            },
+            {
+              "if": {"properties": {"engine": {"const": "clamd"}}, "required": ["engine"]},
+              "then": {"not": {"type": "object", "anyOf": [{"required": ["rules_path"]}, {"required": ["options"]}]}}
+            },
+            {
+              "if": {"properties": {"engine": {"not": {"enum": ["clamd", "yara"]}}}, "required": ["engine"]},
+              "then": {"not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}]}}
+            }
+          ]
         }
       }
     }

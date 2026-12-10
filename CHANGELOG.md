@@ -10,6 +10,7 @@ breaking changes, which are called out here.
 ### Added
 
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.
+- Scanner plugins for policy files: an installed package can register a scanner under the `upload_sentinel.scanners` entry-point group, and `rules.malware.engine` can name it, with an optional `options` mapping passed to its factory. A plugin can never replace `clamd` or `yara`, and an unknown, duplicated or broken plugin stops start-up.
 
 ## [0.2.0] - 2026-12-09
 

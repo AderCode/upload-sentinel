@@ -312,7 +312,28 @@ result = sentinel.validate_bytes(KNOWN_BAD, "report.pdf")
 print(result.passed)  # False: malware_detected
 ```
 
-Custom scanners run inside your application with its full permissions, so treat them like any other dependency. Policy files, the CLI and the HTTP service can only name the built-in engines for now.
+Custom scanners run inside your application with its full permissions, so treat them like any other dependency. To use one from a policy file, the CLI or the HTTP service, register it as below.
+
+### Registering a scanner for policy files
+
+An installed package can make its own scanner available to policy files, and so to the CLI, the HTTP service and the Docker image. Register a factory (a class like the one above, or a function that returns such an object) under the `upload_sentinel.scanners` entry-point group:
+
+```toml
+# pyproject.toml of your package
+[project.entry-points."upload_sentinel.scanners"]
+acme = "acme_av.scanner:AcmeScanner"
+```
+
+```yaml
+rules:
+  malware:
+    engine: acme               # the entry-point name, never an import path
+    timeout: 10                # passed to the factory as timeout=
+    options:                   # passed as keyword arguments: strings, numbers, booleans
+      url: "http://acme-av:8080"
+```
+
+`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd` or `yara`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
 
 What to know:
 
