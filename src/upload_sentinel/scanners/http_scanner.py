@@ -78,7 +78,7 @@ class HttpScanner:
     ``<api_key_header>: <api_key_prefix><api_key>``. ``ca_file`` trusts a private CA as well as
     the system ones, and ``cert_file``/``key_file``/``key_password`` give a client certificate to
     servers that demand one (all https only). ``timeout`` is the budget in seconds for the whole
-    exchange.
+    exchange, except resolving a host *name*, which it cannot bound (prefer an IP address).
     """
 
     def __init__(
