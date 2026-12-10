@@ -19,7 +19,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-The `dev` extra installs everything the tests need (the HTTP service dependencies, Pillow, `jsonschema`, `ruff` and `mypy`).
+The `dev` extra installs everything the tests need (the HTTP service dependencies, Pillow, `yara-python`, `rich`, `jsonschema`, `hypothesis`, `mypy`, and `ruff` pinned to the version CI uses).
 
 ### Dev container (optional)
 
@@ -107,7 +107,9 @@ You do not need to disclose that you used an AI tool, but saying so in the descr
 
 | Path | What it is |
 | --- | --- |
-| `src/upload_sentinel/validators/` | One module per control (extension, content type, size, filename, magic bytes, content) |
+| `src/upload_sentinel/validators/` | One module per control (extension, content type, size, filename, magic bytes, content, malware) |
+| `src/upload_sentinel/scanners/` | The malware engines (ClamAV, YARA, ICAP, HTTP, command) and scanner plugins |
+| `src/upload_sentinel/sanitizers/` | Helpers for the application: safe filenames and image rewriting |
 | `src/upload_sentinel/core.py` | `UploadSentinel`, which runs the validators in order and combines the findings |
 | `src/upload_sentinel/policy.py` | Strict parsing of YAML/JSON policy files |
 | `src/upload_sentinel/server.py`, `cli.py` | The HTTP service and the command line |
