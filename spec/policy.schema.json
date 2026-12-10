@@ -71,7 +71,7 @@
           "additionalProperties": false,
           "required": ["engine"],
           "properties": {
-            "engine": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$", "description": "clamd, yara, icap, http, or the name of a scanner plugin registered in the upload_sentinel.scanners entry-point group. The schema cannot know which plugins are installed: an implementation rejects any other name when it loads the policy, and a plugin can never take a built-in name."},
+            "engine": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$", "description": "clamd, yara, icap, http, command, or the name of a scanner plugin registered in the upload_sentinel.scanners entry-point group. The schema cannot know which plugins are installed: an implementation rejects any other name when it loads the policy, and a plugin can never take a built-in name."},
             "address": {"type": "string", "minLength": 1, "pattern": "^\\S([\\s\\S]*\\S)?$", "description": "clamd only: host:port or an absolute Unix socket path. Default 127.0.0.1:3310."},
             "rules_path": {"type": "string", "minLength": 1, "description": "yara only, required: a rule file or a directory of .yar/.yara files. Relative paths are resolved against the policy file's directory."},
             "url": {"type": "string", "minLength": 1, "description": "icap and http only, required for both. icap: icap://host[:port]/service (port 1344 by default, at most 65535; icaps:// is not supported yet). http: https://host[:port]/path, or plain http:// to localhost, 127.0.0.1 or [::1] only."},
@@ -94,6 +94,19 @@
               },
               "dependentRequired": {"api_key_header": ["api_key_env"], "api_key_prefix": ["api_key_env"]}
             },
+            "command": {
+              "type": "object",
+              "description": "command only, required. Runs a program, so an implementation also requires UPLOAD_SENTINEL_ALLOW_COMMAND=1 in the environment; a policy alone never starts one. No shell: argv is a list, and the program is looked up on PATH at start-up.",
+              "additionalProperties": false,
+              "required": ["argv"],
+              "properties": {
+                "argv": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "The program, then its arguments. With input: file, exactly one {file} marks where the temporary file's path goes."},
+                "input": {"enum": ["stdin", "file"], "default": "stdin", "description": "stdin writes nothing to disk. file is the one opt-in exception: a private temporary file, deleted after every scan."},
+                "clean_exit_codes": {"$ref": "#/$defs/exitCodes", "default": [0]},
+                "detected_exit_codes": {"$ref": "#/$defs/exitCodes", "default": [1]},
+                "signature_pattern": {"type": "string", "description": "A regular expression with exactly one group, matched against each line of standard output to name what was found."}
+              }
+            },
             "timeout": {"type": "number", "exclusiveMinimum": 0, "maximum": 86400, "description": "Seconds allowed for one scan (default 10, at most 86400)."},
             "options": {
               "type": "object",
@@ -105,23 +118,27 @@
           "allOf": [
             {
               "if": {"properties": {"engine": {"const": "yara"}}, "required": ["engine"]},
-              "then": {"required": ["rules_path"], "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["options"]}]}}
+              "then": {"required": ["rules_path"], "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["command"]}, {"required": ["options"]}]}}
             },
             {
               "if": {"properties": {"engine": {"const": "clamd"}}, "required": ["engine"]},
-              "then": {"not": {"type": "object", "anyOf": [{"required": ["rules_path"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["options"]}]}}
+              "then": {"not": {"type": "object", "anyOf": [{"required": ["rules_path"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["command"]}, {"required": ["options"]}]}}
             },
             {
               "if": {"properties": {"engine": {"const": "icap"}}, "required": ["engine"]},
-              "then": {"required": ["url"], "properties": {"url": {"pattern": "^icap://(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9._~%!$&'()*+,;=-]+)(:[0-9]{1,5})?/[A-Za-z0-9._~%!$&'()*+,;=:/?\\[\\]-]*[A-Za-z0-9._~%!$&'()*+,;=:?\\[\\]-][A-Za-z0-9._~%!$&'()*+,;=:/?\\[\\]-]*$"}}, "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["http"]}, {"required": ["options"]}]}}
+              "then": {"required": ["url"], "properties": {"url": {"pattern": "^icap://(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9._~%!$&'()*+,;=-]+)(:[0-9]{1,5})?/[A-Za-z0-9._~%!$&'()*+,;=:/?\\[\\]-]*[A-Za-z0-9._~%!$&'()*+,;=:?\\[\\]-][A-Za-z0-9._~%!$&'()*+,;=:/?\\[\\]-]*$"}}, "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["http"]}, {"required": ["command"]}, {"required": ["options"]}]}}
             },
             {
               "if": {"properties": {"engine": {"const": "http"}}, "required": ["engine"]},
-              "then": {"required": ["url", "http"], "properties": {"url": {"pattern": "^(https://[^\\s#@/]+(/[^\\s#]*)?|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^\\s#]*)?)$"}}, "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["options"]}]}}
+              "then": {"required": ["url", "http"], "properties": {"url": {"pattern": "^(https://[^\\s#@/]+(/[^\\s#]*)?|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?(/[^\\s#]*)?)$"}}, "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["command"]}, {"required": ["options"]}]}}
             },
             {
-              "if": {"properties": {"engine": {"not": {"enum": ["clamd", "yara", "icap", "http"]}}}, "required": ["engine"]},
-              "then": {"not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["url"]}, {"required": ["http"]}]}}
+              "if": {"properties": {"engine": {"const": "command"}}, "required": ["engine"]},
+              "then": {"required": ["command"], "not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["options"]}]}}
+            },
+            {
+              "if": {"properties": {"engine": {"not": {"enum": ["clamd", "yara", "icap", "http", "command"]}}}, "required": ["engine"]},
+              "then": {"not": {"type": "object", "anyOf": [{"required": ["address"]}, {"required": ["rules_path"]}, {"required": ["url"]}, {"required": ["http"]}, {"required": ["command"]}]}}
             }
           ]
         }
@@ -130,6 +147,7 @@
   },
   "$defs": {
     "jsonPath": {"type": "string", "pattern": "^[^.]+(\\.[^.]+)*$", "description": "A dotted path into a JSON object, such as result.status."},
+    "exitCodes": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
     "verdictValues": {"type": "array", "minItems": 1, "items": {"type": ["string", "integer", "boolean"]}, "description": "Matched by type and value: false is not 0."},
     "stringList": {
       "type": ["array", "null"],

@@ -56,7 +56,7 @@ rules:
 
   # §Antivirus / Sandbox (optional, off unless this section is present)
   # malware:
-  #   engine: clamd             # or: yara, icap, http (see the README)
+  #   engine: clamd             # or: yara, icap, http, command (see the README)
   #   address: "127.0.0.1:3310"  # clamd only (host:port or a socket path)
   #   # rules_path: ./rules     # yara only: a rule file or a directory of .yar/.yara files
   #   # url: "icap://av.internal/avscan"  # icap only

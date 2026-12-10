@@ -257,7 +257,7 @@ rules:
 
 ## Malware Scanning (optional)
 
-Off by default. Turn it on with a `malware` section, using a ClamAV daemon, your own YARA rules, an ICAP server or a scanning API:
+Off by default. Turn it on with a `malware` section, using a ClamAV daemon, your own YARA rules, an ICAP server, a scanning API or a command-line scanner:
 
 ```yaml
 rules:
@@ -293,6 +293,18 @@ rules:
       signatures_field: result.threats    # optional
       api_key_env: SCANNER_API_KEY        # the key is read from this variable, never the policy
 ```
+
+```yaml
+rules:
+  malware:
+    engine: command            # a command-line scanner, no shell
+    command:
+      argv: [clamdscan, --no-summary, "-"]
+      signature_pattern: ": (.+) FOUND$"   # optional, names what was found
+      # input: file            # for scanners that only take a path: put {file} in argv
+```
+
+`engine: command` runs a program, so a policy is not enough on its own: also set `UPLOAD_SENTINEL_ALLOW_COMMAND=1` in the environment of the CLI or service, or start-up stops. That way, someone who can only edit a policy file cannot make the service run programs.
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
 
@@ -359,12 +371,12 @@ rules:
       url: "http://acme-av:8080"
 ```
 
-`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd`, `yara`, `icap` or `http`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
+`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd`, `yara`, `icap`, `http` or `command`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
 
 What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
-- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon, ICAP server or scanning API that is down is only noticed per upload; a missing API key variable stops start-up.
+- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon, ICAP server or scanning API that is down is only noticed per upload; a missing API key variable, a missing command-line program or a missing `UPLOAD_SENTINEL_ALLOW_COMMAND=1` stops start-up.
 - **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (check your `clamd.conf`; it has been 25M in common builds, and the 20MB in the example is below that). YARA rules are trusted configuration; keep them where uploads can never be written.
 - **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 
@@ -455,7 +467,7 @@ Here's what Upload Sentinel detects in practice:
 
 Upload Sentinel is one layer of defence, not a complete one. Know what it does not do:
 
-- **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`), your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`) an ICAP server (`engine: icap`) or a scanning API (`engine: http`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
+- **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`), your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`), an ICAP server (`engine: icap`), a scanning API (`engine: http`) or a command-line scanner (`engine: command`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
 - **SVG and image scans are pattern matching, not parsing.** They look for a short list of known-bad byte patterns (for example `<script`, `onload=`, `javascript:`, `<?php`). A crafted file can evade them, for instance with other event attributes, `<foreignObject>`, unusual whitespace or encodings, so a clean result is not proof of a safe file. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - **Signature checks only cover known types.** Magic bytes are verified for the 35+ extensions that have a signature. For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, or inspect the content yourself.
 - **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
