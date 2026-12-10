@@ -32,7 +32,7 @@ Most file upload implementations check one or two things — maybe the extension
 | Filename Sanitization | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
 | File Content Validation | SVG script patterns, image polyglot patterns, ZIP bomb and Zip Slip checks (entry names and declared sizes) | ✅ Automated, with [limits](#limitations) |
 | Upload and Download Limits | File size enforcement with human-readable config (when `max_file_size` is set) | ✅ Automated |
-| Antivirus / Sandbox | ClamAV daemon or your YARA rules, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
+| Antivirus / Sandbox | ClamAV daemon, your YARA rules, any ICAP antivirus server, or your own scanner, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
 | File Storage Location | Guidance only (architectural decision) | 📋 Documented |
 | User Permissions | Guidance only (application-level) | 📋 Documented |
 | Filesystem Permissions | Guidance only (OS-level) | 📋 Documented |
@@ -257,7 +257,7 @@ rules:
 
 ## Malware Scanning (optional)
 
-Off by default. Turn it on with a `malware` section, using a ClamAV daemon or your own YARA rules:
+Off by default. Turn it on with a `malware` section, using a ClamAV daemon, your own YARA rules or an ICAP server:
 
 ```yaml
 rules:
@@ -272,6 +272,13 @@ rules:
   malware:
     engine: yara               # pip install 'upload-sentinel[yara]'
     rules_path: ./rules        # a rule file, or a directory of .yar/.yara files
+```
+
+```yaml
+rules:
+  malware:
+    engine: icap               # any antivirus or DLP product that speaks ICAP
+    url: "icap://av.internal:1344/avscan"   # the service path is vendor-specific
 ```
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
@@ -335,12 +342,12 @@ rules:
       url: "http://acme-av:8080"
 ```
 
-`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd` or `yara`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
+`scan` raises when it cannot give a verdict, and the upload then fails closed. An unknown name, two packages registering the same name, a factory that raises or an object without `scan` all stop start-up. A plugin can never take the name `clamd`, `yara` or `icap`: if an installed package tries, start-up stops. Installing a plugin means trusting its code, as with any dependency.
 
 What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
-- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon that is down is only noticed per upload.
+- **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon or ICAP server that is down is only noticed per upload.
 - **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (check your `clamd.conf`; it has been 25M in common builds, and the 20MB in the example is below that). YARA rules are trusted configuration; keep them where uploads can never be written.
 - **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 
@@ -431,7 +438,7 @@ Here's what Upload Sentinel detects in practice:
 
 Upload Sentinel is one layer of defence, not a complete one. Know what it does not do:
 
-- **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`) or your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
+- **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`), your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`) or an ICAP server (`engine: icap`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
 - **SVG and image scans are pattern matching, not parsing.** They look for a short list of known-bad byte patterns (for example `<script`, `onload=`, `javascript:`, `<?php`). A crafted file can evade them, for instance with other event attributes, `<foreignObject>`, unusual whitespace or encodings, so a clean result is not proof of a safe file. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - **Signature checks only cover known types.** Magic bytes are verified for the 35+ extensions that have a signature. For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, or inspect the content yourself.
 - **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.

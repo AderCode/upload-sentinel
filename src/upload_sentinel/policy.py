@@ -18,7 +18,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
-    "malware": {"engine", "address", "rules_path", "timeout", "options"},
+    "malware": {"engine", "address", "rules_path", "url", "timeout", "options"},
 }
 
 
@@ -69,8 +69,8 @@ def _check_plugin_engine(engine: object) -> None:
     """A plugin engine is a registered name only: never an import path."""
     if not isinstance(engine, str) or not _ENGINE_NAME.fullmatch(engine):
         raise ValueError(
-            "Invalid policy: rules.malware.engine must be 'clamd', 'yara' or the name of an "
-            f"installed scanner plugin (lowercase letters, digits, '_' and '-'), got {engine!r}"
+            "Invalid policy: rules.malware.engine must be 'clamd', 'yara', 'icap' or the name of "
+            f"an installed scanner plugin (lowercase letters, digits, '_' and '-'), got {engine!r}"
         )
     from upload_sentinel.scanners.plugins import installed_engines
 
@@ -101,24 +101,40 @@ def _plugin_options(options: object) -> dict[str, str | int | float | bool]:
     return dict(options)
 
 
+# Keys that belong to exactly one built-in engine; plugin engines take ``options`` instead.
+_ENGINE_KEYS = {"address": "clamd", "rules_path": "yara", "url": "icap"}
+_REQUIRED_KEY = {"yara": "rules_path", "icap": "url"}
+
+
 def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     engine = mal.get("engine")
-    if engine in ("clamd", "yara"):
-        forbidden = ["rules_path" if engine == "clamd" else "address", "options"]
-    else:
+    builtin = engine in ("clamd", "yara", "icap")
+    if not builtin:
         _check_plugin_engine(engine)
-        forbidden = ["address", "rules_path"]
+    forbidden = [key for key, owner in _ENGINE_KEYS.items() if owner != engine]
+    if builtin:
+        forbidden.append("options")
     for other in forbidden:
         if other in mal:
             raise ValueError(
                 f"Invalid policy: rules.malware.{other} is not valid with engine: {engine}"
             )
-    for key in ("address", "rules_path"):
+    for key in _ENGINE_KEYS:
         value = mal.get(key)
         if key in mal and (not isinstance(value, str) or not value):
             raise ValueError(f"Invalid policy: rules.malware.{key} must be a non-empty string")
-    if engine == "yara" and "rules_path" not in mal:
-        raise ValueError("Invalid policy: rules.malware.rules_path is required with engine: yara")
+    required = _REQUIRED_KEY.get(engine)  # type: ignore[arg-type]
+    if required and required not in mal:
+        raise ValueError(
+            f"Invalid policy: rules.malware.{required} is required with engine: {engine}"
+        )
+    if "url" in mal:
+        from upload_sentinel.scanners.icap import parse_icap_url
+
+        try:
+            parse_icap_url(mal["url"])
+        except ValueError as exc:
+            raise ValueError(f"Invalid policy: rules.malware.url: {exc}") from exc
     address = mal.get("address")
     if isinstance(address, str) and address != address.strip():
         raise ValueError("Invalid policy: rules.malware.address has leading or trailing whitespace")
@@ -135,6 +151,7 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     policy.malware_engine = engine
     policy.malware_address = mal.get("address")
     policy.malware_rules_path = mal.get("rules_path")
+    policy.malware_url = mal.get("url")
     policy.malware_timeout = timeout
     if "options" in mal:
         policy.malware_options = _plugin_options(mal["options"])
@@ -192,9 +209,10 @@ class Policy:
     rewrite_images: bool = False
 
     # Malware scanning (opt-in: no engine means no scan)
-    malware_engine: str | None = None  # "clamd", "yara" or an installed plugin's name
+    malware_engine: str | None = None  # "clamd", "yara", "icap" or an installed plugin's name
     malware_address: str | None = None  # clamd
     malware_rules_path: str | None = None  # yara
+    malware_url: str | None = None  # icap
     malware_timeout: float | None = None
     malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
 
@@ -361,6 +379,8 @@ class Policy:
                 malware["address"] = self.malware_address
             if self.malware_rules_path is not None:
                 malware["rules_path"] = self.malware_rules_path
+            if self.malware_url is not None:
+                malware["url"] = self.malware_url
             if self.malware_timeout is not None:
                 malware["timeout"] = self.malware_timeout
             if self.malware_options is not None:

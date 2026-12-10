@@ -91,7 +91,7 @@ class TestRefusedAtStartUp:
         with pytest.raises(ValueError):
             Policy._from_dict({"rules": {"malware": {"engine": engine}}})
 
-    @pytest.mark.parametrize("builtin", ["clamd", "yara"])
+    @pytest.mark.parametrize("builtin", ["clamd", "yara", "icap"])
     def test_a_plugin_cannot_shadow_a_built_in_engine(self, monkeypatch, builtin):
         install(monkeypatch, **{builtin: "NamedScanner"})
         with pytest.raises(ValueError, match="built-in"):
