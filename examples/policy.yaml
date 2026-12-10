@@ -52,7 +52,7 @@ rules:
   # OWASP: "Images: rewrite them. ZIP files: not recommended."
   content:
     check: true
-    rewrite_images: false  # Requires: pip install upload-sentinel[image]
+    rewrite_images: false  # Requires: pip install 'upload-sentinel[image]'
 
   # §Antivirus / Sandbox (optional, off unless this section is present)
   # malware:
