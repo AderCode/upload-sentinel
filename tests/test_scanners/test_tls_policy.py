@@ -83,16 +83,17 @@ class TestParsing:
             parse(bad)
 
     def test_relative_files_are_resolved_against_the_policy_file(self, tmp_path):
+        absolute_key = tmp_path.parent / "elsewhere" / "me-key.pem"  # absolute on any OS
         f = tmp_path / "p.yaml"
         f.write_text(
             "rules:\n  malware:\n    engine: icap\n    url: icaps://av/avscan\n"
             "    tls:\n      ca_file: certs/ca.pem\n      cert_file: certs/me.pem\n"
-            "      key_file: /abs/me-key.pem\n"
+            f"      key_file: '{absolute_key}'\n"
         )
         tls = Policy.load(f).malware_tls
         assert tls["ca_file"] == str(tmp_path / "certs" / "ca.pem")
         assert tls["cert_file"] == str(tmp_path / "certs" / "me.pem")
-        assert tls["key_file"] == "/abs/me-key.pem"
+        assert tls["key_file"] == str(absolute_key)
 
 
 class TestScanning:
