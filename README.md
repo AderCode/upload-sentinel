@@ -402,6 +402,8 @@ Upload Sentinel works with any Python web framework. See the `examples/` directo
 ### Flask (Quick Example)
 
 ```python
+from pathlib import Path
+
 from upload_sentinel import UploadSentinel
 from upload_sentinel.sanitizers.filename import generate_filename
 
@@ -409,9 +411,10 @@ sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
 
 @app.route("/upload", methods=["POST"])
 def upload():
-    file = request.files["file"]
+    file = request.files["file"]  # set app.config["MAX_CONTENT_LENGTH"] to cap the size
+    data = file.read()
     result = sentinel.validate_bytes(
-        data=file.read(),
+        data=data,
         filename=file.filename,
         content_type=file.content_type,
     )
@@ -422,8 +425,7 @@ def upload():
         ]}, 422
 
     safe_name = generate_filename(file.filename)
-    file.seek(0)
-    file.save(f"uploads/{safe_name}")
+    Path("uploads", safe_name).write_bytes(data)  # exactly the bytes that were validated
     return {"filename": safe_name}, 201
 ```
 

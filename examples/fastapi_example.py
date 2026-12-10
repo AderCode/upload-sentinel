@@ -7,6 +7,7 @@ using Upload Sentinel's OWASP controls.
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from upload_sentinel import UploadSentinel
@@ -16,23 +17,25 @@ app = FastAPI(title="Upload API with OWASP Validation")
 
 sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
 
+MAX_UPLOAD = 10 * 1024 * 1024  # keep in step with file_size.max in the policy
+
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
 @app.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(file: UploadFile = File(...)):  # noqa: B008 - FastAPI style
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided")
 
-    # Read file content
-    content = await file.read()
+    # Read at most one byte more than the limit, so a huge upload is never held in memory
+    content = await file.read(MAX_UPLOAD + 1)
+    if len(content) > MAX_UPLOAD:
+        raise HTTPException(status_code=413, detail="File too large")
 
-    # Validate against OWASP controls
-    result = sentinel.validate_bytes(
-        data=content,
-        filename=file.filename,
-        content_type=file.content_type,
+    # Validate against OWASP controls (CPU work, so off the event loop)
+    result = await run_in_threadpool(
+        sentinel.validate_bytes, content, file.filename, file.content_type
     )
 
     if not result.passed:
