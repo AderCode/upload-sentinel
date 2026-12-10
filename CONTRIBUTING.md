@@ -114,7 +114,7 @@ You do not need to disclose that you used an AI tool, but saying so in the descr
 | `spec/SPEC.md` | The normative description of the behaviour |
 | `spec/data/*.json` | Shared data tables: dangerous extensions, signatures, MIME types, reserved names, limits |
 | `spec/policy.schema.json` | JSON Schema for policy files |
-| `spec/vectors/` | The conformance vectors: exact expected findings for ~200 inputs |
+| `spec/vectors/` | The conformance vectors: exact expected findings for ~250 inputs |
 | `tests/` | Unit tests plus the conformance runner |
 
 ### The spec is the source of truth

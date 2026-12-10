@@ -48,3 +48,21 @@ def test_a_file_that_grew_but_still_fits_reports_its_real_size(tmp_path, monkeyp
     monkeypatch.setattr(type(p), "stat", lambda self, **kw: SimpleNamespace(st_size=3))
     upload = UploadInput.from_path(p, max_bytes=10)
     assert upload.size == 8 and len(upload.data) == 8 and not upload.truncated
+
+
+def test_version_comes_from_the_package_metadata():
+    import re
+    from importlib.metadata import PackageNotFoundError, version
+    from pathlib import Path
+
+    import pytest
+
+    import upload_sentinel
+
+    pyproject = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text("utf-8")
+    declared = re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1)
+    try:
+        installed = version("upload-sentinel")
+    except PackageNotFoundError:
+        pytest.skip("the package is not installed")
+    assert upload_sentinel.__version__ == installed == declared

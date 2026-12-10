@@ -1,10 +1,15 @@
 """Upload Sentinel — Validate file uploads against the OWASP File Upload Cheat Sheet."""
 
+from importlib.metadata import PackageNotFoundError, version
+
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationFinding, ValidationResult, ValidationSeverity
 from upload_sentinel.policy import Policy
 
-__version__ = "0.2.0"
+try:  # one source of truth: the version in pyproject.toml, as installed
+    __version__ = version("upload-sentinel")
+except PackageNotFoundError:  # pragma: no cover - running from a checkout that is not installed
+    __version__ = "0+unknown"
 __all__ = [
     "UploadSentinel",
     "ValidationFinding",
