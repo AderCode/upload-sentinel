@@ -235,6 +235,7 @@ class TestConfiguration:
         "kw",
         [
             {"clean_values": []},
+            {"clean_values": "clean"},
             {"detected_values": []},
             {"clean_values": ["x"], "detected_values": ["x"]},
             {"clean_values": [None]},

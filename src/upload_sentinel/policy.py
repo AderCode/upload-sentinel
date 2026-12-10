@@ -18,7 +18,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
-    "malware": {"engine", "address", "rules_path", "url", "timeout", "options"},
+    "malware": {"engine", "address", "rules_path", "url", "http", "timeout", "options"},
 }
 
 
@@ -69,8 +69,9 @@ def _check_plugin_engine(engine: object) -> None:
     """A plugin engine is a registered name only: never an import path."""
     if not isinstance(engine, str) or not _ENGINE_NAME.fullmatch(engine):
         raise ValueError(
-            "Invalid policy: rules.malware.engine must be 'clamd', 'yara', 'icap' or the name of "
-            f"an installed scanner plugin (lowercase letters, digits, '_' and '-'), got {engine!r}"
+            "Invalid policy: rules.malware.engine must be a built-in engine (clamd, yara, icap, "
+            "http) or the name of an installed scanner plugin (lowercase letters, digits, '_' "
+            f"and '-'), got {engine!r}"
         )
     from upload_sentinel.scanners.plugins import installed_engines
 
@@ -101,17 +102,57 @@ def _plugin_options(options: object) -> dict[str, str | int | float | bool]:
     return dict(options)
 
 
-# Keys that belong to exactly one built-in engine; plugin engines take ``options`` instead.
-_ENGINE_KEYS = {"address": "clamd", "rules_path": "yara", "url": "icap"}
-_REQUIRED_KEY = {"yara": "rules_path", "icap": "url"}
+# Keys that belong to built-in engines; plugin engines take ``options`` instead.
+_ENGINE_KEYS = {
+    "address": ("clamd",),
+    "rules_path": ("yara",),
+    "url": ("icap", "http"),
+    "http": ("http",),
+}
+_REQUIRED_KEYS = {"yara": ("rules_path",), "icap": ("url",), "http": ("url", "http")}
+_BUILTIN = ("clamd", "yara", "icap", "http")
+_HTTP_KEYS = {
+    "verdict_field", "clean_values", "detected_values", "signatures_field", "api_key_env",
+    "api_key_header", "api_key_prefix", "body", "file_field", "ca_file",
+}  # fmt: skip
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
+
+
+def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
+    """Check the ``http`` mapping; the API key itself never appears in a policy."""
+    where = "Invalid policy: rules.malware.http"
+    if not isinstance(http, dict):
+        raise ValueError(f"{where} must be a mapping")
+    _check_keys("malware.http", http, _HTTP_KEYS)
+    for key in ("verdict_field", "clean_values", "detected_values"):
+        if key not in http:
+            raise ValueError(f"{where}.{key} is required")
+    for key in _HTTP_KEYS - {"clean_values", "detected_values"}:
+        if key in http and not isinstance(http[key], str):
+            raise ValueError(f"{where}.{key} must be a string")
+    env = http.get("api_key_env")
+    if env is not None and not _ENV_NAME.fullmatch(env):
+        raise ValueError(f"{where}.api_key_env must be an environment variable name")
+    if env is None and ({"api_key_header", "api_key_prefix"} & http.keys()):
+        raise ValueError(f"{where}.api_key_header and api_key_prefix need api_key_env")
+    from upload_sentinel.scanners.http_scanner import HttpScanner
+
+    settings = {k: v for k, v in http.items() if k not in ("api_key_env", "ca_file")}
+    if env is not None:
+        settings["api_key"] = "checked-at-start-up"
+    try:
+        HttpScanner("https://parse.invalid/", **settings)  # checks every setting's value
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"{where}: {exc}") from exc
+    return dict(http)
 
 
 def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
     engine = mal.get("engine")
-    builtin = engine in ("clamd", "yara", "icap")
+    builtin = engine in _BUILTIN
     if not builtin:
         _check_plugin_engine(engine)
-    forbidden = [key for key, owner in _ENGINE_KEYS.items() if owner != engine]
+    forbidden = [key for key, owners in _ENGINE_KEYS.items() if engine not in owners]
     if builtin:
         forbidden.append("options")
     for other in forbidden:
@@ -119,22 +160,25 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
             raise ValueError(
                 f"Invalid policy: rules.malware.{other} is not valid with engine: {engine}"
             )
-    for key in _ENGINE_KEYS:
+    for key in ("address", "rules_path", "url"):
         value = mal.get(key)
         if key in mal and (not isinstance(value, str) or not value):
             raise ValueError(f"Invalid policy: rules.malware.{key} must be a non-empty string")
-    required = _REQUIRED_KEY.get(engine)  # type: ignore[arg-type]
-    if required and required not in mal:
-        raise ValueError(
-            f"Invalid policy: rules.malware.{required} is required with engine: {engine}"
-        )
-    if "url" in mal:
+    for required in _REQUIRED_KEYS.get(engine, ()):  # type: ignore[arg-type]
+        if required not in mal:
+            raise ValueError(
+                f"Invalid policy: rules.malware.{required} is required with engine: {engine}"
+            )
+    if engine in ("icap", "http"):
+        from upload_sentinel.scanners.http_scanner import parse_http_url
         from upload_sentinel.scanners.icap import parse_icap_url
 
         try:
-            parse_icap_url(mal["url"])
+            (parse_icap_url if engine == "icap" else parse_http_url)(mal["url"])
         except ValueError as exc:
             raise ValueError(f"Invalid policy: rules.malware.url: {exc}") from exc
+    if engine == "http":
+        policy.malware_http = _parse_http(mal["http"])
     address = mal.get("address")
     if isinstance(address, str) and address != address.strip():
         raise ValueError("Invalid policy: rules.malware.address has leading or trailing whitespace")
@@ -212,7 +256,8 @@ class Policy:
     malware_engine: str | None = None  # "clamd", "yara", "icap" or an installed plugin's name
     malware_address: str | None = None  # clamd
     malware_rules_path: str | None = None  # yara
-    malware_url: str | None = None  # icap
+    malware_url: str | None = None  # icap, http
+    malware_http: dict | None = None  # type: ignore[type-arg]  # http: verdict mapping, key env
     malware_timeout: float | None = None
     malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
 
@@ -232,6 +277,9 @@ class Policy:
         policy = cls._from_dict(data)
         if policy.malware_rules_path is not None:
             policy.malware_rules_path = str(path.resolve().parent / policy.malware_rules_path)
+        if policy.malware_http is not None and "ca_file" in policy.malware_http:
+            ca_file = path.resolve().parent / policy.malware_http["ca_file"]
+            policy.malware_http["ca_file"] = str(ca_file)
         return policy
 
     @classmethod
@@ -381,6 +429,8 @@ class Policy:
                 malware["rules_path"] = self.malware_rules_path
             if self.malware_url is not None:
                 malware["url"] = self.malware_url
+            if self.malware_http is not None:
+                malware["http"] = dict(self.malware_http)
             if self.malware_timeout is not None:
                 malware["timeout"] = self.malware_timeout
             if self.malware_options is not None:

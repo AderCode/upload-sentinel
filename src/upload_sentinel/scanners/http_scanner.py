@@ -31,7 +31,7 @@ _PRINTABLE = re.compile(r"[ -~]*")
 Verdict = str | int | bool
 
 
-def _check_url(url: str) -> tuple[bool, str, int | None, str]:
+def parse_http_url(url: str) -> tuple[bool, str, int | None, str]:
     if not isinstance(url, str) or not re.fullmatch(r"[!-~]+", url) or "#" in url:
         raise ValueError(f"url must be printable ASCII with no spaces or fragment: {url!r}")
     parts = urlsplit(url)
@@ -47,6 +47,8 @@ def _check_url(url: str) -> tuple[bool, str, int | None, str]:
 
 
 def _check_values(name: str, values: Sequence[Verdict]) -> tuple[Verdict, ...]:
+    if not isinstance(values, (list, tuple)):  # a bare string would become its characters
+        raise ValueError(f"{name} must be a list, got {type(values).__name__}")
     out = tuple(values)
     if not out or not all(type(v) in (str, int, bool) for v in out):
         raise ValueError(f"{name} must be a non-empty list of strings, integers or booleans")
@@ -97,7 +99,7 @@ class HttpScanner:
             raise ValueError("timeout must be a number of seconds")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive, finite number of seconds")
-        self.https, self.host, self.port, self.path = _check_url(url)
+        self.https, self.host, self.port, self.path = parse_http_url(url)
         self.verdict_path = self._path("verdict_field", verdict_field)
         self.signatures_path = (
             None if signatures_field is None else self._path("signatures_field", signatures_field)
