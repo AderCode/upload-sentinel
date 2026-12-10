@@ -11,7 +11,11 @@ from flask import Flask, jsonify, request
 from upload_sentinel import UploadSentinel
 from upload_sentinel.sanitizers.filename import generate_filename
 
+MAX_UPLOAD = 10 * 1024 * 1024  # keep in step with max_file_size below
+
 app = Flask(__name__)
+# Flask rejects bigger requests (413) before the upload is read into memory.
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD + 64 * 1024  # file plus multipart framing
 
 # Configure sentinel from a policy file or programmatically
 sentinel = UploadSentinel(
@@ -39,40 +43,45 @@ def upload_file():
         return jsonify({"error": "No filename"}), 400
 
     # Validate using Upload Sentinel
+    data = file.read()
     result = sentinel.validate_bytes(
-        data=file.read(),
+        data=data,
         filename=file.filename,
         content_type=file.content_type,
     )
 
     if not result.passed:
-        return jsonify({
-            "error": "File validation failed",
-            "findings": [
-                {
-                    "check": f.check,
-                    "severity": f.severity.value,
-                    "message": f.message,
-                }
-                for f in result.failed_checks
-            ],
-        }), 422
+        return jsonify(
+            {
+                "error": "File validation failed",
+                "findings": [
+                    {
+                        "check": f.check,
+                        "severity": f.severity.value,
+                        "message": f.message,
+                    }
+                    for f in result.failed_checks
+                ],
+            }
+        ), 422
 
     # Generate a safe filename (OWASP recommendation)
     safe_name = generate_filename(file.filename)
     save_path = UPLOAD_DIR / safe_name
 
-    # Reset file pointer and save
-    file.seek(0)
-    file.save(save_path)
+    # Store exactly the bytes that were validated
+    save_path.write_bytes(data)
 
-    return jsonify({
-        "message": "File uploaded successfully",
-        "filename": safe_name,
-        "original_filename": file.filename,
-        "score": result.score,
-    }), 201
+    return jsonify(
+        {
+            "message": "File uploaded successfully",
+            "filename": safe_name,
+            "original_filename": file.filename,
+            "score": result.score,
+        }
+    ), 201
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Never run with debug=True where others can reach it: the debugger runs arbitrary code.
+    app.run()
