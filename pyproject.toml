@@ -52,6 +52,7 @@ dev = [
     "jsonschema>=4.18",
     "hypothesis>=6.100",
     "yara-python>=4.5",
+    "rich>=13.0",  # so the rich renderer's tests run instead of being skipped
 ]
 rich = [
     "rich>=13.0",
