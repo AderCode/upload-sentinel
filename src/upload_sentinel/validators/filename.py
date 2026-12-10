@@ -11,7 +11,6 @@ OWASP Reference:
 from __future__ import annotations
 
 import re
-import uuid
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
@@ -237,10 +236,12 @@ class FilenameValidator:
 
     @staticmethod
     def generate_safe_name(original: str) -> str:
-        """Generate a safe random filename preserving the original extension.
+        """Generate a safe random filename, keeping the original extension only when it is plain
+        (the same rule as :func:`upload_sentinel.sanitizers.filename.generate_filename`).
 
         This is the OWASP-recommended approach: replace user-provided filenames
         with application-generated ones.
         """
-        _, ext = split_ext(basename(original))
-        return f"{uuid.uuid4().hex}{ext}"
+        from upload_sentinel.sanitizers.filename import generate_filename
+
+        return generate_filename(original)
