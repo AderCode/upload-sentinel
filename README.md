@@ -2,7 +2,7 @@
 
 **Validate file uploads against the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).**
 
-Upload Sentinel is a Python library and CLI tool that checks uploaded files against every security control in the OWASP File Upload Cheat Sheet. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, or in CI/CD pipelines.
+Upload Sentinel is a Python library, CLI tool and HTTP service that checks uploaded files against the OWASP File Upload Cheat Sheet, automating every control that can be automated. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, in CI/CD pipelines, or from any language through the HTTP service.
 
 ```
 $ upload-sentinel scan -e .pdf,.png,.jpg resume.pdf
@@ -39,16 +39,41 @@ Most file upload implementations check one or two things — maybe the extension
 
 ## Installation
 
+Upload Sentinel is on [PyPI](https://pypi.org/project/upload-sentinel/) and needs Python 3.10 or newer.
+
 ```bash
 pip install upload-sentinel
+upload-sentinel --version    # check the CLI is on your PATH
 ```
 
-Optional extras:
+Optional extras (the quotes keep shells like zsh from reading the brackets):
 
 ```bash
-pip install upload-sentinel[rich]    # Rich terminal output with colors/tables
-pip install upload-sentinel[image]   # Image rewriting support (Pillow)
-pip install upload-sentinel[yara]    # YARA rules for the optional malware check
+pip install 'upload-sentinel[rich]'    # Rich terminal output with colors/tables
+pip install 'upload-sentinel[image]'   # Image rewriting support (Pillow)
+pip install 'upload-sentinel[yara]'    # YARA rules for the optional malware check
+pip install 'upload-sentinel[serve]'   # The HTTP service (FastAPI + uvicorn)
+```
+
+### Try it in a minute
+
+A file whose bytes don't match its extension, the classic disguised upload:
+
+```bash
+printf '<?php system($_GET["c"]); ?>' > avatar.png
+upload-sentinel scan -e .png,.jpg avatar.png    # FAIL: not a real PNG, and it contains PHP
+```
+
+The same check from Python, with nothing written to disk:
+
+```python
+from upload_sentinel import UploadSentinel
+
+sentinel = UploadSentinel(allowed_extensions=[".png", ".jpg"])
+result = sentinel.validate_bytes(b'<?php system($_GET["c"]); ?>', "avatar.png")
+print(result.passed)  # False
+for finding in result.failed_checks:
+    print(finding.check, "-", finding.message)
 ```
 
 ## Quick Start
