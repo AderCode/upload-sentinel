@@ -332,6 +332,19 @@ def build_cases() -> None:
     s = "extensions"
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
     D = pol(magic=False, content=False, filename=False)  # no extension rules at all
+    case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
+    case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
+    case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
+    case(s, "double_semicolon", "an inner segment is cut at ';'", "shell.asp;.txt", [t("x")], D)
+    A = pol(allowed=[".txt", ".ini"], magic=False, content=False, filename=False)
+    case(
+        s,
+        "allowlist_dangerous_name",
+        ".user.ini fails even with .ini allowed",
+        ".user.ini",
+        [t("x")],
+        A,
+    )
     case(
         s,
         "default_blocks_php",
@@ -1166,6 +1179,54 @@ def build_cases() -> None:
     SV = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
     case(s, "clean", "plain svg", "a.svg", [t(SV.format('<circle r="5"/>'))], SVGC)
     case(s, "script", "script element", "a.svg", [t(SV.format("<script>alert(1)</script>"))], SVGC)
+    case(
+        s,
+        "handler_spaced",
+        "event handler with space before =",
+        "a.svg",
+        [t(SV.format('<rect onclick ="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_other_name",
+        "any on* attribute, not just the classic four",
+        "a.svg",
+        [t(SV.format('<animate onbegin="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_after_slash",
+        "handler right after a slash",
+        "a.svg",
+        [t('<svg/onload="x"></svg>')],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_data_attr_ok",
+        "data-onclick is not an event handler",
+        "a.svg",
+        [t(SV.format('<rect data-onclick="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_text_ok",
+        "on = in text with no name is not a handler",
+        "a.svg",
+        [t(SV.format("<text>turn it on = done</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "script_prefixed",
+        "script under a namespace prefix",
+        "a.svg",
+        [t(SV.format("<x:script>alert(1)</x:script>"))],
+        SVGC,
+    )
     case(
         s,
         "script_upper",

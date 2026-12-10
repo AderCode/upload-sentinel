@@ -23,6 +23,21 @@ OWASP_REF = "Extension Validation"
 
 # Common dangerous extensions that can execute server-side (spec/data/dangerous_extensions.json)
 DANGEROUS_EXTENSIONS = _spec.dangerous_extensions()
+# Whole file names that configure a server (.htaccess, .user.ini), whatever their extension
+DANGEROUS_NAMES = _spec.dangerous_names()
+
+
+def cut_at_separator(ext: str) -> str:
+    """The extension up to the first ";" or ":": IIS and NTFS streams cut a name there.
+    Used only where it tightens a check (blocklist, double extensions), never for the allowlist."""
+    for sep in (";", ":"):
+        ext = ext.split(sep, 1)[0]
+    return ext
+
+
+def is_dangerous_name(name: str) -> bool:
+    """True if the base name, trailing dots and spaces ignored, configures a server."""
+    return ascii_lower(name.rstrip(". ")) in DANGEROUS_NAMES
 
 
 class ExtensionValidator:
@@ -63,9 +78,10 @@ class ExtensionValidator:
         # Check extension against allowlist/blocklist
         _, ext = split_ext(clean_name)
 
+        dangerous_name = is_dangerous_name(clean_name)
         if self.allowed is not None:
-            # Allowlist mode (recommended by OWASP)
-            passed = ext in self.allowed
+            # Allowlist mode (recommended by OWASP); the extension is compared uncut
+            passed = ext in self.allowed and not dangerous_name
             findings.append(
                 ValidationFinding(
                     check="extension_allowlist",
@@ -73,6 +89,8 @@ class ExtensionValidator:
                     message=(
                         f"Extension '{ext}' is allowed"
                         if passed
+                        else "File name configures a server and is never allowed"
+                        if dangerous_name
                         else f"Extension '{ext}' is not in the allowlist: {sorted(self.allowed)}"
                     ),
                     owasp_reference=OWASP_REF,
@@ -81,7 +99,7 @@ class ExtensionValidator:
             )
         else:
             # Blocklist mode (weaker, but better than nothing)
-            passed = ext not in self.blocked
+            passed = cut_at_separator(ext) not in self.blocked and not dangerous_name
             findings.append(
                 ValidationFinding(
                     check="extension_blocklist",
@@ -89,6 +107,8 @@ class ExtensionValidator:
                     message=(
                         f"Extension '{ext}' is not blocked"
                         if passed
+                        else "File name configures a server (e.g. .htaccess) and is blocked"
+                        if dangerous_name
                         else f"Extension '{ext}' is in the blocklist (known dangerous extension)"
                     ),
                     owasp_reference=OWASP_REF,
@@ -137,7 +157,9 @@ class ExtensionValidator:
 
         # Check if any non-final extension is dangerous
         extensions = [f".{ascii_lower(p)}" for p in parts[1:]]
-        dangerous_found = [e for e in extensions[:-1] if e in DANGEROUS_EXTENSIONS]
+        dangerous_found = [
+            e for e in extensions[:-1] if cut_at_separator(e) in DANGEROUS_EXTENSIONS
+        ]
 
         if dangerous_found:
             return ValidationFinding(
