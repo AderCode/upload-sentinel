@@ -4,7 +4,7 @@
   scanned file rewrite the operator's screen (for example to fake a PASS).
 - ``serve`` on a non-loopback address with no API key used to only warn; anyone who can reach it
   could use it. It now refuses unless the operator says so explicitly.
-- An empty filename over HTTP was replaced with "upload", so the empty-filename check never ran.
+- An empty filename over HTTP must never be validated as "upload": it is rejected or reported.
 """
 
 from __future__ import annotations
@@ -103,5 +103,11 @@ def test_an_empty_filename_over_http_is_reported(tmp_path):
     policy = tmp_path / "p.yaml"
     policy.write_text("version: '1'\n")
     client = TestClient(create_app(policy))
-    body = client.post("/v1/validate", files={"file": ("", b"hello", "text/plain")}).json()
-    assert any(f["check"] == "filename_empty" and not f["passed"] for f in body["findings"])
+    response = client.post("/v1/validate", files={"file": ("", b"hello", "text/plain")})
+    # The framework may reject the part outright (422); if it does reach validation, the empty
+    # name must be reported, never quietly validated as "upload".
+    if response.status_code == 422:
+        return
+    findings = response.json()["findings"]
+    assert response.json()["filename"] == ""
+    assert any(f["check"] == "filename_empty" and not f["passed"] for f in findings)
