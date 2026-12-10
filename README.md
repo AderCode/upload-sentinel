@@ -251,6 +251,44 @@ rules:
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))` or `YaraScanner("rules/")`, both from `upload_sentinel.scanners`.
 
+### Bring your own scanner
+
+Any engine works from Python, not just ClamAV and YARA: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
+
+- Return the names of what matched. An empty list means nothing matched, and it is the **only** answer that passes.
+- Raise on any problem (unreachable, timed out, unexpected reply). The upload then fails with `malware_scan_failed`.
+- Anything else, such as `None`, `"CLEAN"`, a tuple or a vendor's own verdict object, also fails the upload. Translate the vendor's answer into a list yourself.
+- Enforce your own timeout, and send the bytes as they are: never write the upload to disk.
+
+<!-- example: custom-scanner -->
+```python
+import hashlib
+
+from upload_sentinel import UploadSentinel
+
+
+class HashBlocklistScanner:
+    """Block files whose SHA-256 is on a known-bad list."""
+
+    def __init__(self, bad_sha256: list[str]) -> None:
+        self.bad = {h.lower() for h in bad_sha256}
+
+    def scan(self, data: bytes) -> list[str]:
+        digest = hashlib.sha256(data).hexdigest()
+        return [f"blocklist:{digest}"] if digest in self.bad else []
+
+
+KNOWN_BAD = b"%PDF-1.7 pretend this is a known-bad file"
+sentinel = UploadSentinel(
+    allowed_extensions=[".pdf"],
+    scan_malware=HashBlocklistScanner([hashlib.sha256(KNOWN_BAD).hexdigest()]),
+)
+result = sentinel.validate_bytes(KNOWN_BAD, "report.pdf")
+print(result.passed)  # False: malware_detected
+```
+
+Custom scanners run inside your application with its full permissions, so treat them like any other dependency. Policy files, the CLI and the HTTP service can only name the built-in engines for now.
+
 What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
