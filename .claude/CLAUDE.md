@@ -1,6 +1,6 @@
 # Upload Sentinel: instructions for Claude Code
 
-Python library, CLI and HTTP service that validates file uploads against the OWASP File Upload Cheat Sheet. It is a **security tool**: a check that silently lets a bad file through is worse than a missing feature. The project is pre-1.0, private and unpublished. Never publish a package, change repository visibility or cut a release unless the maintainer asks.
+Python library, CLI and HTTP service that validates file uploads against the OWASP File Upload Cheat Sheet. It is a **security tool**: a check that silently lets a bad file through is worse than a missing feature. The project is pre-1.0. The repository is public on GitHub, so anything pushed (branches, PR titles, commit messages) is visible to everyone. Releases are published to PyPI as `upload-sentinel`, and a published version can never be replaced. Never publish a package, change repository visibility or cut a release unless the maintainer asks.
 
 `CONTRIBUTING.md` is the human-facing rulebook and `spec/SPEC.md` defines behaviour. This file is the short version for you; if they disagree, they win.
 

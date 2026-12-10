@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Added
+
+- `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.
+
 ## [0.2.0] - 2026-12-09
 
 Optional malware scanning, a much stricter ZIP check, and an OWASP ASVS mapping. Still alpha.
