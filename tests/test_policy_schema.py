@@ -48,6 +48,39 @@ VALID = [
     {"rules": {"malware": {"engine": "yara", "rules_path": "/etc/rules", "timeout": 5}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://av.internal:1344/avscan"}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://[::1]/srv_clamav", "timeout": 5}}},
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "https://av.example.com/v1/scan",
+                "http": {
+                    "verdict_field": "result.status",
+                    "clean_values": ["clean"],
+                    "detected_values": ["infected", True, 2],
+                    "signatures_field": "result.threats",
+                    "api_key_env": "AV_KEY",
+                    "api_key_header": "X-API-Key",
+                    "api_key_prefix": "",
+                    "body": "multipart",
+                    "file_field": "inputFile",
+                    "ca_file": "ca.pem",
+                },
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "http://127.0.0.1:8080/scan",
+                "http": {
+                    "verdict_field": "infected",
+                    "clean_values": [False],
+                    "detected_values": [True],
+                },
+            }
+        }
+    },
 ]
 
 INVALID = [
@@ -118,6 +151,79 @@ INVALID = [
     {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "options": {"a": 1}}}},
     {"rules": {"malware": {"engine": "clamd", "url": "icap://av/avscan"}}},
     {"rules": {"malware": {"engine": "acme", "url": "icap://av/avscan"}}},
+    {"rules": {"malware": {"engine": "http", "url": "https://av/scan"}}},
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "http": {"verdict_field": "s", "clean_values": ["c"], "detected_values": ["i"]},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "http://av.example.com/scan",
+                "http": {"verdict_field": "s", "clean_values": ["c"], "detected_values": ["i"]},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "https://av/scan",
+                "http": {"verdict_field": "s", "clean_values": "c", "detected_values": ["i"]},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "https://av/scan",
+                "http": {"verdict_field": "s", "clean_values": ["c"], "detected_values": [None]},
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "https://av/scan",
+                "http": {
+                    "verdict_field": "s",
+                    "clean_values": ["c"],
+                    "detected_values": ["i"],
+                    "api_key": "inline",
+                },
+            }
+        }
+    },
+    {
+        "rules": {
+            "malware": {
+                "engine": "http",
+                "url": "https://av/scan",
+                "http": {
+                    "verdict_field": "s",
+                    "clean_values": ["c"],
+                    "detected_values": ["i"],
+                    "api_key_header": "X-Key",
+                },
+            }
+        }
+    },
+    {"rules": {"malware": {"engine": "icap", "url": "https://av/scan"}}},
+    {
+        "rules": {
+            "malware": {
+                "engine": "clamd",
+                "http": {"verdict_field": "s", "clean_values": ["c"], "detected_values": ["i"]},
+            }
+        }
+    },
 ]
 
 # Valid by the schema, which cannot know which scanner plugins are installed; the parser refuses

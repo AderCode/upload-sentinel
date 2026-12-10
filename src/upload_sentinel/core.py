@@ -38,9 +38,29 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
         return YaraScanner(policy.malware_rules_path, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "icap":
         return IcapScanner(policy.malware_url, **options)  # type: ignore[arg-type]
+    if policy.malware_engine == "http":
+        return _http_scanner(policy, options)
     if policy.malware_address is not None:
         options["address"] = policy.malware_address
     return ClamdScanner(**options)  # type: ignore[arg-type]
+
+
+def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
+    """Build the HTTP engine, reading its API key from the environment variable the policy names."""
+    import os
+
+    from upload_sentinel.scanners import HttpScanner
+
+    settings = dict(policy.malware_http or {})
+    env = settings.pop("api_key_env", None)
+    if env is not None:
+        key = os.environ.get(env, "")
+        if not key:
+            raise ValueError(
+                f"rules.malware.http.api_key_env: environment variable {env} is not set"
+            )
+        settings["api_key"] = key
+    return HttpScanner(policy.malware_url, **settings, **options)  # type: ignore[arg-type]
 
 
 class UploadSentinel:
