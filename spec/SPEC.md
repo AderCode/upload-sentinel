@@ -94,14 +94,17 @@ files is significant where noted.
 
 ### 4.1 Extension
 `name = basename(filename)`; `clean = name` with every `\x00` and every `%00` removed;
-`ext = split_ext(clean).ext`.
+`ext = split_ext(clean).ext`. `cut(e)` is `e` up to (not including) its first `;` or `:`, which IIS and NTFS
+streams treat as the end of a name; it is used only where it makes a check stricter, never for the allowlist.
+`dangerous_name` is true iff `clean`, with trailing `.` and space removed and ASCII-lowercased, is in the
+`names` of `dangerous_extensions.json` (server configuration files such as `.htaccess`).
 
 | Finding | When | Failed severity |
 |---|---|---|
 | `null_byte_injection` | if `check_null_bytes`; always emitted; checks the **full** filename for `\x00` or `%00` | critical |
-| `double_extension` | if `check_double_extensions`; always emitted. Split `clean` on every `.` (keep empty segments) into `parts`. If `len(parts) <= 2`: passed (info). Else extensions = `"." + asciilower(p)` for `parts[1:]`; if any except the last is in the dangerous list: failed. Otherwise passed (low). | critical |
-| `extension_allowlist` | allowlist mode; passed iff `ext` is in the (ASCII-lowercased) allowlist | critical |
-| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `ext` not in it | high |
+| `double_extension` | if `check_double_extensions`; always emitted. Split `clean` on every `.` (keep empty segments) into `parts`. If `len(parts) <= 2`: passed (info). Else extensions = `"." + asciilower(p)` for `parts[1:]`; if `cut()` of any except the last is in the dangerous list: failed. Otherwise passed (low). | critical |
+| `extension_allowlist` | allowlist mode; passed iff `ext` (uncut) is in the (ASCII-lowercased) allowlist and not `dangerous_name` | critical |
+| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(ext)` is not in it and not `dangerous_name` | high |
 
 ### 4.2 Content-Type
 `ext = split_ext(basename(filename)).ext`. If no content type: one `content_type` finding, passed (low).
@@ -150,7 +153,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 | `archive_entry_count` | only if entries `> max_archive_entries` | high |
 | `archive_bomb` | `ratio = sum(declared uncompressed sizes) / len(data)`; always emitted; failed iff `ratio > max_decompress_ratio` | critical |
 | `archive_size` | only if the sum `> max_decompress_size` | high |
-| `archive_dangerous_contents` | only if some entry's `split_ext(basename(entry)).ext` is in the dangerous list | high |
+| `archive_dangerous_contents` | only if, for some entry, `cut(split_ext(basename(entry)).ext)` is in the dangerous list, or its base name is a dangerous name (as in §4.1) | high |
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
 | `archive_symlink` | only if some entry's Unix mode is a symbolic link: `(external_attr >> 16) & 0o170000 == 0o120000`, whatever the "created by" system byte says | high |
 

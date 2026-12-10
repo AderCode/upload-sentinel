@@ -23,7 +23,11 @@ import zlib
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
-from upload_sentinel.validators.extension import DANGEROUS_EXTENSIONS
+from upload_sentinel.validators.extension import (
+    DANGEROUS_EXTENSIONS,
+    cut_at_separator,
+    is_dangerous_name,
+)
 
 OWASP_REF = "File Content Validation"
 
@@ -456,7 +460,8 @@ class ContentValidator:
         dangerous_entries = [
             e.filename
             for e in entries
-            if split_ext(basename(e.filename))[1] in DANGEROUS_EXTENSIONS
+            if cut_at_separator(split_ext(basename(e.filename))[1]) in DANGEROUS_EXTENSIONS
+            or is_dangerous_name(basename(e.filename))
         ]
         if dangerous_entries:
             more = f" (and {len(dangerous_entries) - 5} more)" if len(dangerous_entries) > 5 else ""
