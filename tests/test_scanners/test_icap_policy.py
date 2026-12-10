@@ -34,7 +34,6 @@ class TestPolicy:
         "bad",
         [
             {"engine": "icap"},
-            {"engine": "icap", "url": "icaps://av/avscan"},
             {"engine": "icap", "url": "icap://av/avscan", "address": "h:1"},
             {"engine": "icap", "url": "icap://av/avscan", "rules_path": "/r"},
             {"engine": "icap", "url": "icap://av/avscan", "options": {"a": 1}},

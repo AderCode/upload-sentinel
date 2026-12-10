@@ -7,7 +7,8 @@ standard library is used, nothing is written to disk, and the verdict is read st
 - a threat header (``X-Infection-Found``, ``X-Virus-ID`` or ``X-Violations-Found``) is a detection;
 - anything else, including a ``200`` that names no threat, raises :class:`ScanError`.
 
-Plain ICAP only: ``icaps://`` is refused rather than silently sent unencrypted. Run the server
+``icaps://`` is ICAP over TLS: the server's certificate and host name are checked against the
+system CAs, plus ``ca_file`` for a private CA. Plain ``icap://`` is unencrypted, so run that server
 where only your services can reach it, as with clamd.
 """
 
@@ -17,9 +18,11 @@ import math
 import socket
 import time
 
+from upload_sentinel.scanners._tls import tls_context
 from upload_sentinel.scanners.errors import ScanError
 
 DEFAULT_PORT = 1344
+DEFAULT_TLS_PORT = 11344
 CHUNK_SIZE = 64 * 1024
 MAX_REPLY_HEADERS = 16 * 1024
 THREAT_HEADERS = ("x-infection-found", "x-virus-id", "x-violations-found")
@@ -28,14 +31,14 @@ _URL_CHARS = set(
 )
 
 
-def parse_icap_url(url: str) -> tuple[str, int, str]:
-    """Split ``icap://host[:port]/service`` into host, port and the URL to send; else ValueError."""
-    if not isinstance(url, str) or not url.startswith("icap://"):
-        hint = " (ICAP over TLS is not supported yet)" if str(url).startswith("icaps://") else ""
-        raise ValueError(f"ICAP url must start with icap://{hint}, got {url!r}")
+def parse_icap_url(url: str) -> tuple[bool, str, int, str]:
+    """Split ``icap[s]://host[:port]/service`` into (tls, host, port, URL); else ValueError."""
+    if not isinstance(url, str) or not url.startswith(("icap://", "icaps://")):
+        raise ValueError(f"ICAP url must start with icap:// or icaps://, got {url!r}")
     if not set(url) <= _URL_CHARS:
         raise ValueError(f"ICAP url has characters that are not allowed: {url!r}")
-    authority, slash, service = url[len("icap://") :].partition("/")
+    tls = url.startswith("icaps://")
+    authority, slash, service = url.partition("://")[2].partition("/")
     if not slash or not service.strip("/"):
         raise ValueError(f"ICAP url must name a service path, such as icap://host/avscan: {url!r}")
     if authority.startswith("["):
@@ -44,11 +47,11 @@ def parse_icap_url(url: str) -> tuple[str, int, str]:
     else:
         host, _, port_text = authority.partition(":")
     if not host or port_text is None or (port_text and not port_text.isdigit()):
-        raise ValueError(f"ICAP url must be icap://host[:port]/service, got {url!r}")
-    port = int(port_text) if port_text else DEFAULT_PORT
+        raise ValueError(f"ICAP url must be icap[s]://host[:port]/service, got {url!r}")
+    port = int(port_text) if port_text else (DEFAULT_TLS_PORT if tls else DEFAULT_PORT)
     if not 1 <= port <= 65535:
         raise ValueError(f"ICAP port out of range in {url!r}")
-    return host, port, url
+    return tls, host, port, url
 
 
 def _threat_names(headers: dict[str, str]) -> list[str]:
@@ -67,17 +70,22 @@ def _threat_names(headers: dict[str, str]) -> list[str]:
 class IcapScanner:
     """Scan with an ICAP server.
 
-    ``url`` is ``icap://host[:port]/service`` (port 1344 by default; the service path is
-    vendor-specific, often ``/avscan`` or ``/srv_clamav``). ``timeout`` is the budget in seconds
-    for the whole scan, as with :class:`ClamdScanner`.
+    ``url`` is ``icap://host[:port]/service`` (port 1344 by default) or ``icaps://`` for ICAP over
+    TLS (port 11344 by default); the service path is vendor-specific, often ``/avscan`` or
+    ``/srv_clamav``. ``ca_file`` trusts a private CA as well as the system ones (``icaps://``
+    only). ``timeout`` is the budget in seconds for the whole scan, as with :class:`ClamdScanner`.
     """
 
-    def __init__(self, url: str, timeout: float = 10.0) -> None:
+    def __init__(self, url: str, timeout: float = 10.0, *, ca_file: str | None = None) -> None:
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError("timeout must be a number of seconds")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive, finite number of seconds")
-        self.host, self.port, self.url = parse_icap_url(url)
+        tls, self.host, self.port, self.url = parse_icap_url(url)
+        self.default_port = DEFAULT_TLS_PORT if tls else DEFAULT_PORT
+        self.context = tls_context(ca_file) if tls else None
+        if ca_file is not None and not tls:
+            raise ValueError("ca_file needs an icaps:// url; plain icap:// would ignore it")
         self.timeout = float(timeout)
 
     def scan(self, data: bytes) -> list[str]:
@@ -109,7 +117,7 @@ class IcapScanner:
             + f"Content-Length: {len(data)}\r\n\r\n".encode()
         )
         host = f"[{self.host}]" if ":" in self.host else self.host
-        port = "" if self.port == DEFAULT_PORT else f":{self.port}"
+        port = "" if self.port == self.default_port else f":{self.port}"
         yield (
             (
                 f"RESPMOD {self.url} ICAP/1.0\r\nHost: {host}{port}\r\nAllow: 204\r\n"
@@ -134,8 +142,12 @@ class IcapScanner:
             try:
                 sock.settimeout(remaining())
                 sock.connect(addr)
-                return sock
-            except OSError as exc:
+                if self.context is None:
+                    return sock
+                tls_sock = self.context.wrap_socket(sock, server_hostname=self.host)
+                tls_sock.settimeout(remaining())
+                return tls_sock
+            except OSError as exc:  # includes ssl.SSLError: a refused certificate
                 sock.close()
                 last = exc
         raise last

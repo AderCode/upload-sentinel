@@ -37,7 +37,8 @@ def _scanner_from_policy(policy: Policy) -> Scanner | None:
     if policy.malware_engine == "yara":
         return YaraScanner(policy.malware_rules_path, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "icap":
-        return IcapScanner(policy.malware_url, **options)  # type: ignore[arg-type]
+        tls = policy.malware_tls or {}
+        return IcapScanner(policy.malware_url, **tls, **options)  # type: ignore[arg-type]
     if policy.malware_engine == "http":
         return _http_scanner(policy, options)
     if policy.malware_engine == "command":
@@ -62,6 +63,7 @@ def _http_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
                 f"rules.malware.http.api_key_env: environment variable {env} is not set"
             )
         settings["api_key"] = key
+    settings.update(policy.malware_tls or {})
     return HttpScanner(policy.malware_url, **settings, **options)  # type: ignore[arg-type]
 
 

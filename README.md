@@ -278,7 +278,9 @@ rules:
 rules:
   malware:
     engine: icap               # any antivirus or DLP product that speaks ICAP
-    url: "icap://av.internal:1344/avscan"   # the service path is vendor-specific
+    url: "icaps://av.internal/avscan"   # icaps:// is TLS (port 11344); icap:// is plain (1344)
+    tls:
+      ca_file: certs/internal-ca.pem   # optional: trust a private CA too
 ```
 
 ```yaml
@@ -308,9 +310,9 @@ rules:
 
 From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")` or `IcapScanner("icap://av.internal/avscan")`, all from `upload_sentinel.scanners`.
 
-`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Plain `icap://` only for now: `icaps://` is refused, so keep the server on a private network, like clamd.
+`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
 
-`HttpScanner` POSTs the file to a scanning API and reads the verdict from its JSON reply, for example `HttpScanner("https://scanner.example.com/v1/scan", verdict_field="result.status", clean_values=["clean"], detected_values=["infected"], signatures_field="result.threats", api_key=os.environ["SCANNER_API_KEY"])`. Only HTTP 200 with JSON whose verdict matches a configured value, with the same type, counts; an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB or a clean verdict that names a signature fails the upload. HTTPS is required with the certificate checked (`ca_file` adds a private CA); plain `http://` is allowed only to `localhost`, for a sidecar. `body="multipart"` sends a form field (`file_field`) instead of raw bytes; the real filename is never sent.
+`HttpScanner` POSTs the file to a scanning API and reads the verdict from its JSON reply, for example `HttpScanner("https://scanner.example.com/v1/scan", verdict_field="result.status", clean_values=["clean"], detected_values=["infected"], signatures_field="result.threats", api_key=os.environ["SCANNER_API_KEY"])`. Only HTTP 200 with JSON whose verdict matches a configured value, with the same type, counts; an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB or a clean verdict that names a signature fails the upload. HTTPS is required with the certificate checked (`ca_file` adds a private CA; in a policy it goes in the `tls` mapping, as for ICAP); plain `http://` is allowed only to `localhost`, for a sidecar. `body="multipart"` sends a form field (`file_field`) instead of raw bytes; the real filename is never sent.
 
 `CommandScanner` runs a command-line scanner and reads the verdict from its exit code, for example `CommandScanner(["clamdscan", "--no-summary", "-"], signature_pattern=r": (.+) FOUND$")`. There is no shell: `argv` is a list, and the program is found on `PATH` once, at start-up. Exit code 0 is clean and 1 is a detection by default (`clean_exit_codes`, `detected_exit_codes`); any other code, a signal, a timeout or a program that will not start fails the upload, as does a clean exit whose output matches `signature_pattern`. The bytes go to stdin. For scanners that only take a path, `input="file"` is the **one exception to "nothing is written to disk"**: the bytes go to a private temporary file (mode 0600, random name, never the upload's filename) that replaces `{file}` in `argv` and is deleted after every scan, whatever the outcome.
 

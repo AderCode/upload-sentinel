@@ -12,11 +12,11 @@ import json
 import math
 import re
 import secrets
-import ssl
 import time
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from upload_sentinel.scanners._tls import tls_context
 from upload_sentinel.scanners.errors import ScanError
 
 if TYPE_CHECKING:
@@ -121,10 +121,9 @@ class HttpScanner:
                 raise ValueError("api_key and api_key_prefix must be printable ASCII, one line")
             self.headers[api_key_header] = value
         self.body, self.file_field = body, file_field
-        try:
-            self.context = ssl.create_default_context(cafile=ca_file) if self.https else None
-        except (OSError, ssl.SSLError) as exc:
-            raise ValueError(f"ca_file could not be loaded: {exc}") from exc
+        if ca_file is not None and not self.https:
+            raise ValueError("ca_file needs an https:// url; plain http:// would ignore it")
+        self.context = tls_context(ca_file) if self.https else None
         self.timeout = float(timeout)
 
     @staticmethod

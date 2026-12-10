@@ -33,15 +33,17 @@ def threat(header: bytes) -> bytes:
 class FakeIcap:
     """Answers one RESPMOD: reads the ICAP headers and the chunked body, then sends ``reply``."""
 
-    def __init__(self, reply):
+    def __init__(self, reply, context=None):
         self.reply = reply
+        self.context = context
         self.head = b""
         self.body = b""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(1)
         self.port = self.sock.getsockname()[1]
-        self.url = f"icap://127.0.0.1:{self.port}/avscan"
+        scheme = "icap" if context is None else "icaps"
+        self.url = f"{scheme}://127.0.0.1:{self.port}/avscan"
         threading.Thread(target=self._serve, daemon=True).start()
 
     def _serve(self):
@@ -49,6 +51,12 @@ class FakeIcap:
             conn, _ = self.sock.accept()
         except OSError:
             return
+        if self.context is not None:
+            try:
+                conn = self.context.wrap_socket(conn, server_side=True)
+            except OSError:  # the client refused our certificate
+                conn.close()
+                return
         with conn:
             try:
                 buf = b""
@@ -92,8 +100,8 @@ class FakeIcap:
 def fake():
     servers = []
 
-    def make(reply):
-        s = FakeIcap(reply)
+    def make(reply, context=None):
+        s = FakeIcap(reply, context)
         servers.append(s)
         return s
 
@@ -201,7 +209,6 @@ class TestUrl:
     @pytest.mark.parametrize(
         "url",
         [
-            "icaps://scanner/avscan",  # TLS is not supported yet: refuse rather than send plain
             "http://scanner/avscan",
             "icap://scanner",
             "icap:///avscan",
@@ -218,6 +225,50 @@ class TestUrl:
     def test_bad_urls_are_refused(self, url):
         with pytest.raises(ValueError):
             IcapScanner(url)
+
+
+class TestTls:
+    def test_a_trusted_server_gives_its_verdict(self, fake, tls):
+        s = fake(threat(b"X-Virus-ID: EICAR"), context=tls[0])
+        assert IcapScanner(s.url, ca_file=tls[1]).scan(b"x") == ["EICAR"]
+
+    def test_the_bytes_arrive_whole_over_tls(self, fake, tls):
+        s = fake(CLEAN, context=tls[0])
+        data = os.urandom(200_000)
+        assert IcapScanner(s.url, ca_file=tls[1]).scan(data) == []
+        res_len = int(s.headers()["encapsulated"].rpartition("=")[2])
+        assert dechunk(s.body[res_len:]) == data
+
+    def test_an_untrusted_certificate_is_refused(self, fake, tls):
+        with pytest.raises(ScanError):
+            IcapScanner(fake(CLEAN, context=tls[0]).url, timeout=2).scan(b"x")
+
+    def test_a_certificate_for_another_host_is_refused(self, fake, tls):
+        s = fake(CLEAN, context=tls[0])  # the certificate names 127.0.0.1, not localhost
+        url = s.url.replace("127.0.0.1", "localhost")
+        with pytest.raises(ScanError):
+            IcapScanner(url, ca_file=tls[1], timeout=2).scan(b"x")
+
+    def test_a_server_that_does_not_speak_tls_fails(self, fake, tls):
+        s = fake(CLEAN)  # plain ICAP behind an icaps:// url
+        with pytest.raises(ScanError):
+            IcapScanner(s.url.replace("icap://", "icaps://"), ca_file=tls[1], timeout=2).scan(b"x")
+
+    def test_default_port_is_11344(self):
+        assert IcapScanner("icaps://scanner.internal/avscan").port == 11344
+
+    def test_host_header_names_a_non_default_port(self, fake, tls):
+        s = fake(CLEAN, context=tls[0])
+        IcapScanner(s.url, ca_file=tls[1]).scan(b"x")
+        assert s.headers()["host"] == f"127.0.0.1:{s.port}"
+
+    def test_a_ca_file_with_plain_icap_is_refused(self, tls):
+        with pytest.raises(ValueError):
+            IcapScanner("icap://scanner/avscan", ca_file=tls[1])
+
+    def test_a_missing_ca_file_is_refused(self):
+        with pytest.raises(ValueError):
+            IcapScanner("icaps://scanner/avscan", ca_file="/no/such/ca.pem")
 
 
 class TestEndToEnd:

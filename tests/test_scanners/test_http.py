@@ -10,9 +10,6 @@ does not verify) raises, so the validator above it fails closed.
 from __future__ import annotations
 
 import json
-import shutil
-import ssl
-import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -29,7 +26,7 @@ HANG = object()
 class FakeApi:
     """Answers POST requests with ``reply``: (status, body) or (status, body, headers), or HANG."""
 
-    def __init__(self, reply, context: ssl.SSLContext | None = None):
+    def __init__(self, reply, context=None):
         self.reply = reply
         self.released = threading.Event()
         self.requests: list[tuple[str, str, dict[str, str], bytes]] = []
@@ -182,23 +179,6 @@ class TestFailures:
             scanner("http://127.0.0.1:1/scan", timeout=2).scan(b"x")
 
 
-@pytest.fixture(scope="module")
-def tls(tmp_path_factory):
-    if shutil.which("openssl") is None:
-        pytest.skip("openssl is needed to make a test certificate")
-    d = tmp_path_factory.mktemp("tls")
-    cert, key = d / "cert.pem", d / "key.pem"
-    subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
-         "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
-         "-keyout", str(key), "-out", str(cert)],
-        check=True, capture_output=True,
-    )  # fmt: skip
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(cert, key)
-    return context, str(cert)
-
-
 class TestTls:
     def test_an_untrusted_certificate_is_refused(self, api, tls):
         with pytest.raises(ScanError):
@@ -207,6 +187,11 @@ class TestTls:
     def test_a_private_ca_file_is_trusted(self, api, tls):
         s = api((200, {"status": "clean"}), context=tls[0])
         assert scanner(s.url, ca_file=tls[1]).scan(b"x") == []
+
+    def test_a_ca_file_with_plain_http_is_refused(self, tls):
+        # Plain http would ignore it, so a trust setting that does nothing is a mistake.
+        with pytest.raises(ValueError):
+            scanner("http://127.0.0.1:8080/scan", ca_file=tls[1])
 
 
 class TestConfiguration:

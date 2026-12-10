@@ -48,6 +48,12 @@ VALID = [
     {"rules": {"malware": {"engine": "yara", "rules_path": "/etc/rules", "timeout": 5}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://av.internal:1344/avscan"}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://[::1]/srv_clamav", "timeout": 5}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/avscan"}}},
+    {
+        "rules": {
+            "malware": {"engine": "icap", "url": "icaps://av:11344/s", "tls": {"ca_file": "c"}}
+        }
+    },
     {
         "rules": {
             "malware": {
@@ -86,8 +92,8 @@ VALID = [
                     "api_key_prefix": "",
                     "body": "multipart",
                     "file_field": "inputFile",
-                    "ca_file": "ca.pem",
                 },
+                "tls": {"ca_file": "ca.pem"},
             }
         }
     },
@@ -167,7 +173,12 @@ INVALID = [
     {"rules": {"malware": {"engine": "acme", "options": {"timeout": 1}}}},
     {"rules": {"malware": {"engine": "acme", "options": None}}},
     {"rules": {"malware": {"engine": "icap"}}},
-    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/avscan"}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "tls": {"ca_file": "c"}}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"verify": False}}}},
+    {"rules": {"malware": {"engine": "icap", "url": "icaps://av/s", "tls": {"ca_file": ""}}}},
+    {"rules": {"malware": {"engine": "clamd", "tls": {"ca_file": "c"}}}},
+    {"rules": {"malware": {"engine": "acme", "tls": {"ca_file": "c"}}}},
+    {"rules": {"malware": {"engine": "command", "command": {"argv": ["s"]}, "tls": {}}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://av"}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://av/a b"}}},
     {"rules": {"malware": {"engine": "icap", "url": "icap://av/avscan", "address": "h:1"}}},
