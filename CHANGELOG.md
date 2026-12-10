@@ -14,6 +14,9 @@ breaking changes, which are called out here.
 
 ### Security
 
+- `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.
+- The CLI shows control characters in file names, archive entry names and messages as `\xNN`, so a scanned file cannot send escape sequences to the terminal, and with `rich` installed, `[...]` in a name is no longer read as markup.
+- The HTTP service no longer replaces an empty upload filename with `upload`, so `filename_empty` is reported.
 - ZIP entries are now decompressed (capped at the archive limits) and must really hold the size and CRC they declare, so declared sizes can no longer hide a bomb. Encrypted entries and compression methods other than stored and deflate fail `archive_integrity`. **Breaking:** archive formats nothing here parses (`.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`, `.cab`, `.iso` and others) now fail `content_not_inspected` (high) instead of passing content checks unexamined.
 - Broader SVG checks that fail closed. Any `on…=` event handler attribute (with any spacing), script and embedding elements (`script`, `foreignObject`, `iframe`, `embed`, `object`, `handler`, `listener`) under any namespace prefix, `javascript:`, `vbscript:` and `data:text/html` even when spelled with numeric character references or tabs and newlines, and `<?xml-stylesheet` all fail as `svg_script`. Entity declarations and an XML declaration naming an encoding the scan cannot read fail as `svg_encoding`. `data-onclick` and similar attributes no longer count as handlers.
 

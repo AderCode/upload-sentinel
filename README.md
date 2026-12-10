@@ -200,7 +200,7 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field.
 
 - A policy is **required** (`-p` or `UPLOAD_SENTINEL_POLICY`); the server won't run with implicit rules.
-- Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server binds to `127.0.0.1` by default; the Docker image binds `0.0.0.0`, so set a key or keep it on a private network.
+- Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server only listens on `127.0.0.1`: `serve` refuses any other `--host` (the Docker image uses `0.0.0.0`) unless a key is set or you pass `--allow-unauthenticated` because something in front of it already controls access.
 - Nothing is stored by the validators, which work on bytes in memory. The multipart parser behind the service may spool a large upload to a temporary file while it is received. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
 - Use the validator **in addition to** your own storage rules: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
 

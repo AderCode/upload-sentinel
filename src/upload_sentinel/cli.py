@@ -13,6 +13,7 @@ from upload_sentinel.policy import Policy
 
 try:
     from rich.console import Console
+    from rich.markup import escape
     from rich.panel import Panel
     from rich.table import Table
     from rich.text import Text
@@ -32,6 +33,14 @@ SEVERITY_ICONS = {
 }
 
 
+def _term(text: str) -> str:
+    """Make untrusted text (file names, archive entries) safe to print to a terminal: control
+    characters, including the escape that starts terminal sequences, are shown as \\xNN."""
+    return "".join(
+        f"\\x{ord(c):02x}" if ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F else c for c in text
+    )
+
+
 def _render_result(result: ValidationResult, verbose: bool = False) -> None:
     """Render a validation result to the terminal."""
 
@@ -48,7 +57,7 @@ def _render_result_plain(result: ValidationResult, verbose: bool = False) -> Non
     click.echo(f"{'=' * 70}")
     click.echo("  Upload Sentinel — OWASP File Upload Cheat Sheet Compliance")
     click.echo(
-        f"  {result.filename}  •  {result.file_size:,} bytes  •  {status_text}  •  Score: "
+        f"  {_term(result.filename)}  •  {result.file_size:,} bytes  •  {status_text}  •  Score: "
         f"{result.score}"
     )
     click.echo(f"{'=' * 70}")
@@ -58,17 +67,18 @@ def _render_result_plain(result: ValidationResult, verbose: bool = False) -> Non
             continue
         icon = SEVERITY_ICONS[finding.severity]
         click.echo(
-            f"  {icon} [{finding.severity.value.upper():8s}] {finding.check}: {finding.message}"
+            f"  {icon} [{finding.severity.value.upper():8s}] {finding.check}: "
+            f"{_term(finding.message)}"
         )
         if verbose and finding.details:
-            click.echo(f"             {finding.details}")
+            click.echo(f"             {_term(finding.details)}")
 
     failed = result.failed_checks
     if failed:
         click.echo()
         click.echo(f"  {len(failed)} check(s) failed:")
         for f in failed:
-            click.echo(f"    • [{f.severity.value.upper()}] {f.message}")
+            click.echo(f"    • [{f.severity.value.upper()}] {_term(f.message)}")
     click.echo()
 
 
@@ -88,7 +98,7 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
     console.print()
     console.print(
         Panel(
-            f"[bold]{result.filename}[/bold]  •  {result.file_size:,} bytes  •  "
+            f"[bold]{escape(_term(result.filename))}[/bold]  •  {result.file_size:,} bytes  •  "
             f"[{status_color} bold]{status_text}[/{status_color} bold]  •  "
             f"Score: {result.score}",
             title="[bold]Upload Sentinel[/bold]",
@@ -115,12 +125,12 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
             Text(icon, style=icon_style),
             finding.check,
             Text(finding.severity.value.upper(), style=severity_style),
-            finding.message,
+            Text(_term(finding.message)),
             finding.owasp_reference,
         )
 
         if verbose and finding.details:
-            table.add_row("", "", "", Text(finding.details, style="dim"), "")
+            table.add_row("", "", "", Text(_term(finding.details), style="dim"), "")
 
     console.print(table)
 
@@ -130,7 +140,8 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
         console.print(f"[red bold]{len(failed)} check(s) failed:[/red bold]")
         for f in failed:
             console.print(
-                f"  [{severity_colors[f.severity]}]• [{f.severity.value.upper()}] {f.message}[/]"
+                f"  [{severity_colors[f.severity]}]• [{f.severity.value.upper()}] "
+                f"{escape(_term(f.message))}[/]"
             )
     console.print()
 
@@ -384,9 +395,23 @@ def audit(policy: str | None) -> None:
     help="Name of the environment variable holding the API key. If it is set, every "
     "/v1/validate request must send it as 'Authorization: Bearer <key>' or 'X-API-Key'.",
 )
-def serve(policy: str, host: str, port: int, api_key_env: str) -> None:
+@click.option(
+    "--allow-unauthenticated",
+    is_flag=True,
+    help="Listen on a non-loopback address without an API key (only when something in front "
+    "of the service already controls who can reach it).",
+)
+def serve(policy: str, host: str, port: int, api_key_env: str, allow_unauthenticated: bool) -> None:
     """Run an HTTP validation service (requires: pip install upload-sentinel[serve])."""
     import os
+
+    loopback = host in ("127.0.0.1", "localhost", "::1")
+    if not os.environ.get(api_key_env) and not loopback and not allow_unauthenticated:
+        raise click.ClickException(
+            f"Refusing to listen on {host} with no API key: anyone who can reach it could use "
+            f"it. Set {api_key_env}, listen on 127.0.0.1, or pass --allow-unauthenticated if "
+            "something in front of it (a private network, a proxy) already controls access."
+        )
 
     try:
         import uvicorn
@@ -402,9 +427,10 @@ def serve(policy: str, host: str, port: int, api_key_env: str) -> None:
         app = create_app(policy, api_key=os.environ.get(api_key_env) or None)
     except (ValueError, ImportError, OSError) as e:
         raise click.ClickException(f"Cannot start with this policy: {e}") from e
-    if not os.environ.get(api_key_env) and host not in ("127.0.0.1", "localhost", "::1"):
+    if not os.environ.get(api_key_env) and not loopback:
         click.echo(
-            f"Warning: listening on {host} with no API key ({api_key_env} is unset).",
+            f"Warning: listening on {host} with no API key ({api_key_env} is unset), as allowed "
+            "by --allow-unauthenticated.",
             err=True,
         )
     uvicorn.run(app, host=host, port=port, log_level="info")

@@ -158,7 +158,7 @@ def create_app(
         result = await run_in_threadpool(
             sentinel.validate_bytes,
             data,
-            file.filename or "upload",
+            file.filename if file.filename is not None else "",  # an empty name is reported
             file.content_type,
         )
         return result.to_dict()

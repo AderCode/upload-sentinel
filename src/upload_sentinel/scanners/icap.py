@@ -72,10 +72,11 @@ class IcapScanner:
 
     ``url`` is ``icap://host[:port]/service`` (port 1344 by default) or ``icaps://`` for ICAP over
     TLS (port 11344 by default); the service path is vendor-specific, often ``/avscan`` or
-    ``/srv_clamav``. With ``icaps://`` only: ``ca_file`` trusts a private CA as well as the
-    system ones, and ``cert_file``/``key_file``/``key_password`` give a client certificate to
-    servers that demand one. ``timeout`` is the budget in seconds for the whole scan, as with
-    :class:`ClamdScanner`.
+    ``/srv_clamav``. Resolving a host *name* is not bounded by ``timeout``, so prefer an IP
+    address, as with :class:`ClamdScanner`. With ``icaps://`` only: ``ca_file`` trusts a
+    private CA as well as the system ones, and ``cert_file``/``key_file``/``key_password`` give
+    a client certificate to servers that demand one. ``timeout`` is the budget in seconds for
+    the whole scan, as with :class:`ClamdScanner`.
     """
 
     def __init__(
