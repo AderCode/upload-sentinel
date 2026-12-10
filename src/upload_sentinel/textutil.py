@@ -6,6 +6,7 @@ platform's path library, so every port can implement the identical algorithm.
 
 from __future__ import annotations
 
+import re
 import string
 
 ASCII_WHITESPACE = " \t\n\r\f\v"
@@ -47,3 +48,8 @@ def split_ext(name: str) -> tuple[str, str]:
 def utf8_len(s: str) -> int:
     """Length in UTF-8 bytes (lone surrogates count as one byte, like Java/JS encoders)."""
     return len(s.encode("utf-8", "replace"))
+
+
+# An environment variable name a policy may refer to (api_key_env, key_password_env, pass_env);
+# policy.schema.json uses the same pattern.
+ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")

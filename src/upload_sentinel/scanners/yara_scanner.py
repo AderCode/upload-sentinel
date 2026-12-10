@@ -15,6 +15,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from upload_sentinel.scanners._common import check_timeout
 from upload_sentinel.scanners.errors import ScanError
 
 RULE_SUFFIXES = (".yar", ".yara")
@@ -42,10 +43,7 @@ class YaraScanner:
             raise ImportError(
                 "YaraScanner needs yara-python: pip install 'upload-sentinel[yara]'"
             ) from exc
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a number of seconds")
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be a positive, finite number of seconds")
+        timeout = check_timeout(timeout)
         if rules_path is not None and not str(rules_path).strip():
             raise ValueError("rules_path is empty")
         if (rules_path is None) == (source is None):

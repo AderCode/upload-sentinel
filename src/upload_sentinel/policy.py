@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from upload_sentinel.textutil import ENV_NAME
 from upload_sentinel.validators.file_size import parse_size
 
 _SECTION_KEYS: dict[str, set[str]] = {
@@ -137,7 +138,6 @@ _HTTP_KEYS = {
 }  # fmt: skip
 _TLS_KEYS = {"ca_file", "cert_file", "key_file", "key_password_env"}
 _TLS_FILES = ("ca_file", "cert_file", "key_file")
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 
 
 def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
@@ -153,7 +153,7 @@ def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
         if key in http and not isinstance(http[key], str):
             raise ValueError(f"{where}.{key} must be a string")
     env = http.get("api_key_env")
-    if env is not None and not _ENV_NAME.fullmatch(env):
+    if env is not None and not ENV_NAME.fullmatch(env):
         raise ValueError(f"{where}.api_key_env must be an environment variable name")
     if env is None and ({"api_key_header", "api_key_prefix"} & http.keys()):
         raise ValueError(f"{where}.api_key_header and api_key_prefix need api_key_env")
@@ -183,7 +183,7 @@ def _parse_tls(tls: object, url: str) -> dict:  # type: ignore[type-arg]
     if "cert_file" not in tls and ({"key_file", "key_password_env"} & tls.keys()):
         raise ValueError(f"{where}.key_file and key_password_env need cert_file")
     env = tls.get("key_password_env")
-    if env is not None and not _ENV_NAME.fullmatch(env):
+    if env is not None and not ENV_NAME.fullmatch(env):
         raise ValueError(f"{where}.key_password_env must be an environment variable name")
     return dict(tls)
 
