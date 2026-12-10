@@ -1123,6 +1123,54 @@ def build_cases() -> None:
     case(s, "script", "script element", "a.svg", [t(SV.format("<script>alert(1)</script>"))], SVGC)
     case(
         s,
+        "handler_spaced",
+        "event handler with space before =",
+        "a.svg",
+        [t(SV.format('<rect onclick ="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_other_name",
+        "any on* attribute, not just the classic four",
+        "a.svg",
+        [t(SV.format('<animate onbegin="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_after_slash",
+        "handler right after a slash",
+        "a.svg",
+        [t('<svg/onload="x"></svg>')],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_data_attr_ok",
+        "data-onclick is not an event handler",
+        "a.svg",
+        [t(SV.format('<rect data-onclick="x"/>'))],
+        SVGC,
+    )
+    case(
+        s,
+        "handler_text_ok",
+        "on = in text with no name is not a handler",
+        "a.svg",
+        [t(SV.format("<text>turn it on = done</text>"))],
+        SVGC,
+    )
+    case(
+        s,
+        "script_prefixed",
+        "script under a namespace prefix",
+        "a.svg",
+        [t(SV.format("<x:script>alert(1)</x:script>"))],
+        SVGC,
+    )
+    case(
+        s,
         "script_upper",
         "script, uppercase",
         "a.svg",
