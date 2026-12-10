@@ -80,9 +80,9 @@ class TestParsing:
         f.write_text(
             f"rules:\n  malware:\n    engine: http\n    url: '{URL}'\n    http:\n"
             "      verdict_field: status\n      clean_values: [clean]\n"
-            "      detected_values: [infected]\n      ca_file: certs/ca.pem\n"
+            "      detected_values: [infected]\n    tls:\n      ca_file: certs/ca.pem\n"
         )
-        assert Policy.load(f).malware_http["ca_file"] == str(tmp_path / "certs" / "ca.pem")
+        assert Policy.load(f).malware_tls["ca_file"] == str(tmp_path / "certs" / "ca.pem")
 
 
 class TestStartUp:

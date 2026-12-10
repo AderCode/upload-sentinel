@@ -18,7 +18,17 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
     "content": {"check", "rewrite_images"},
-    "malware": {"engine", "address", "rules_path", "url", "http", "command", "timeout", "options"},
+    "malware": {
+        "engine",
+        "address",
+        "rules_path",
+        "url",
+        "http",
+        "command",
+        "tls",
+        "timeout",
+        "options",
+    },  # fmt: skip
 }
 
 
@@ -109,6 +119,7 @@ _ENGINE_KEYS = {
     "url": ("icap", "http"),
     "http": ("http",),
     "command": ("command",),
+    "tls": ("icap", "http"),
 }
 _REQUIRED_KEYS = {
     "yara": ("rules_path",),
@@ -120,8 +131,9 @@ _BUILTIN = ("clamd", "yara", "icap", "http", "command")
 _COMMAND_KEYS = {"argv", "input", "clean_exit_codes", "detected_exit_codes", "signature_pattern"}
 _HTTP_KEYS = {
     "verdict_field", "clean_values", "detected_values", "signatures_field", "api_key_env",
-    "api_key_header", "api_key_prefix", "body", "file_field", "ca_file",
+    "api_key_header", "api_key_prefix", "body", "file_field",
 }  # fmt: skip
+_TLS_KEYS = {"ca_file"}
 _ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 
 
@@ -144,7 +156,7 @@ def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
         raise ValueError(f"{where}.api_key_header and api_key_prefix need api_key_env")
     from upload_sentinel.scanners.http_scanner import HttpScanner
 
-    settings = {k: v for k, v in http.items() if k not in ("api_key_env", "ca_file")}
+    settings = {k: v for k, v in http.items() if k != "api_key_env"}
     if env is not None:
         settings["api_key"] = "checked-at-start-up"
     try:
@@ -152,6 +164,20 @@ def _parse_http(http: object) -> dict:  # type: ignore[type-arg]
     except (ValueError, TypeError) as exc:
         raise ValueError(f"{where}: {exc}") from exc
     return dict(http)
+
+
+def _parse_tls(tls: object, url: str) -> dict:  # type: ignore[type-arg]
+    """Check the ``tls`` mapping; files are loaded only at start-up."""
+    where = "Invalid policy: rules.malware.tls"
+    if not isinstance(tls, dict):
+        raise ValueError(f"{where} must be a mapping")
+    _check_keys("malware.tls", tls, _TLS_KEYS)
+    for key, value in tls.items():
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"{where}.{key} must be a non-empty string")
+    if not url.startswith(("icaps://", "https://")):
+        raise ValueError(f"{where} needs an icaps:// or https:// url; a plain url would ignore it")
+    return dict(tls)
 
 
 def _parse_command(command: object) -> dict:  # type: ignore[type-arg]
@@ -209,6 +235,8 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
             raise ValueError(f"Invalid policy: rules.malware.url: {exc}") from exc
     if engine == "http":
         policy.malware_http = _parse_http(mal["http"])
+    if "tls" in mal:
+        policy.malware_tls = _parse_tls(mal["tls"], mal["url"])
     if engine == "command":
         policy.malware_command = _parse_command(mal["command"])
     address = mal.get("address")
@@ -291,6 +319,7 @@ class Policy:
     malware_url: str | None = None  # icap, http
     malware_command: dict | None = None  # type: ignore[type-arg]  # command: argv and verdict codes
     malware_http: dict | None = None  # type: ignore[type-arg]  # http: verdict mapping, key env
+    malware_tls: dict | None = None  # type: ignore[type-arg]  # icap, http: ca_file
     malware_timeout: float | None = None
     malware_options: dict[str, str | int | float | bool] | None = None  # plugin engines
 
@@ -310,9 +339,9 @@ class Policy:
         policy = cls._from_dict(data)
         if policy.malware_rules_path is not None:
             policy.malware_rules_path = str(path.resolve().parent / policy.malware_rules_path)
-        if policy.malware_http is not None and "ca_file" in policy.malware_http:
-            ca_file = path.resolve().parent / policy.malware_http["ca_file"]
-            policy.malware_http["ca_file"] = str(ca_file)
+        if policy.malware_tls is not None and "ca_file" in policy.malware_tls:
+            ca_file = path.resolve().parent / policy.malware_tls["ca_file"]
+            policy.malware_tls["ca_file"] = str(ca_file)
         return policy
 
     @classmethod
@@ -466,6 +495,8 @@ class Policy:
                 malware["http"] = dict(self.malware_http)
             if self.malware_command is not None:
                 malware["command"] = dict(self.malware_command)
+            if self.malware_tls is not None:
+                malware["tls"] = dict(self.malware_tls)
             if self.malware_timeout is not None:
                 malware["timeout"] = self.malware_timeout
             if self.malware_options is not None:

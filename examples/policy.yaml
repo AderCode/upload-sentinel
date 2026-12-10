@@ -59,5 +59,6 @@ rules:
   #   engine: clamd             # or: yara, icap, http, command (see the README)
   #   address: "127.0.0.1:3310"  # clamd only (host:port or a socket path)
   #   # rules_path: ./rules     # yara only: a rule file or a directory of .yar/.yara files
-  #   # url: "icap://av.internal/avscan"  # icap only
+  #   # url: "icaps://av.internal/avscan"  # icap (icaps:// is TLS) and http only
+  #   # tls: {ca_file: certs/ca.pem}       # icaps:// or https:// only: trust a private CA
   #   timeout: 10               # seconds per scan; a timeout fails the upload
