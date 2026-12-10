@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -19,7 +20,7 @@ try:
     from rich.text import Text
 
     HAS_RICH = True
-    console = Console()
+    console: Any = Console()  # None when rich is not installed
 except ImportError:
     HAS_RICH = False
     console = None
