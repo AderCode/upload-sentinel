@@ -9,11 +9,10 @@ bytes go straight down the socket. The scanner is strict about what it accepts. 
 
 from __future__ import annotations
 
-import math
 import socket
 import struct
-import time
 
+from upload_sentinel.scanners._common import Deadline, check_timeout, connect_tcp
 from upload_sentinel.scanners.errors import ScanError
 
 CHUNK_SIZE = 64 * 1024
@@ -38,11 +37,7 @@ class ClamdScanner:
     """
 
     def __init__(self, address: str = "127.0.0.1:3310", timeout: float = 10.0) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a number of seconds")
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be a positive, finite number of seconds")
-        self.timeout = float(timeout)
+        self.timeout = check_timeout(timeout)
         self._unix: str | None = None
         self._host = ""
         self._port = 0
@@ -61,14 +56,7 @@ class ClamdScanner:
         self._host, self._port = host, int(port)
 
     def scan(self, data: bytes) -> list[str]:
-        deadline = time.monotonic() + self.timeout
-
-        def remaining() -> float:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                raise ScanError("scan timed out")
-            return left
-
+        remaining = Deadline(self.timeout).remaining
         try:
             sock = self._connect(remaining)
         except OSError as exc:
@@ -101,21 +89,7 @@ class ClamdScanner:
                 sock.close()
                 raise
             return sock
-        # Try each resolved address with only what is left of the budget (create_connection
-        # would give every address the full timeout). Name resolution itself is not bounded.
-        last: OSError = OSError("no address to connect to")
-        for family, kind, proto, _, addr in socket.getaddrinfo(
-            self._host, self._port, type=socket.SOCK_STREAM
-        ):
-            sock = socket.socket(family, kind, proto)
-            try:
-                sock.settimeout(remaining())
-                sock.connect(addr)
-                return sock
-            except OSError as exc:
-                sock.close()
-                last = exc
-        raise last
+        return connect_tcp(self._host, self._port, remaining)
 
     def _read_reply(self, sock: socket.socket, remaining, quiet: bool = False) -> str:  # type: ignore[no-untyped-def]
         buf = b""

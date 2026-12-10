@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import http.client
 import json
-import math
 import re
 import secrets
-import time
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from upload_sentinel.scanners._common import Deadline, check_timeout
 from upload_sentinel.scanners._tls import check_tls_only, tls_context
 from upload_sentinel.scanners.errors import ScanError
 
@@ -100,10 +99,7 @@ class HttpScanner:
         key_password: str | None = None,
         timeout: float = 10.0,
     ) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a number of seconds")
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be a positive, finite number of seconds")
+        self.timeout = check_timeout(timeout)
         self.https, self.host, self.port, self.path = parse_http_url(url)
         self.verdict_path = self._path("verdict_field", verdict_field)
         self.signatures_path = (
@@ -132,7 +128,6 @@ class HttpScanner:
         }  # fmt: skip
         check_tls_only("https://", self.https, **settings)
         self.context = tls_context(**settings) if self.https else None
-        self.timeout = float(timeout)
 
     @staticmethod
     def _path(name: str, dotted: str) -> tuple[str, ...]:
@@ -159,13 +154,7 @@ class HttpScanner:
         )
 
     def _post(self, data: bytes) -> bytes:
-        deadline = time.monotonic() + self.timeout
-
-        def remaining() -> float:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                raise ScanError("scan timed out")
-            return left
+        remaining = Deadline(self.timeout).remaining
 
         payload, content_type = self._encode(data)
         headers = {**self.headers, "Content-Type": content_type, "Accept": "application/json"}
