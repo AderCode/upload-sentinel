@@ -14,6 +14,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- `sanitize_filename` now always returns a safe name: no separators of either kind, control characters or `..`, no trailing dot or space, Windows device names (`CON`, `LPT1`...) prefixed with `_`, and at most `max_length` UTF-8 bytes even when the extension is long (an extension is kept only if it is 1 to 16 ASCII letters or digits). `generate_filename` keeps only such an extension. Both now use the same ASCII-only text rules as the validators instead of `pathlib`.
 - Broader SVG checks that fail closed. Any `on…=` event handler attribute (with any spacing), script and embedding elements (`script`, `foreignObject`, `iframe`, `embed`, `object`, `handler`, `listener`) under any namespace prefix, `javascript:`, `vbscript:` and `data:text/html` even when spelled with numeric character references or tabs and newlines, and `<?xml-stylesheet` all fail as `svg_script`. Entity declarations and an XML declaration naming an encoding the scan cannot read fail as `svg_encoding`. `data-onclick` and similar attributes no longer count as handlers.
 
 ### Added
