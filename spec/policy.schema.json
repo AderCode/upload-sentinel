@@ -113,7 +113,8 @@
                 "input": {"enum": ["stdin", "file"], "default": "stdin", "description": "stdin writes nothing to disk. file is the one opt-in exception: a private temporary file, deleted after every scan."},
                 "clean_exit_codes": {"$ref": "#/$defs/exitCodes", "default": [0]},
                 "detected_exit_codes": {"$ref": "#/$defs/exitCodes", "default": [1]},
-                "signature_pattern": {"type": "string", "description": "A regular expression with exactly one group, matched against each line of standard output to name what was found."}
+                "signature_pattern": {"type": "string", "description": "A regular expression with exactly one group, matched against each line of standard output to name what was found."},
+                "pass_env": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"}, "description": "Environment variables the program may see besides PATH, HOME, locale and temporary-directory ones. Nothing else from the service's environment reaches it."}
               }
             },
             "tls": {
