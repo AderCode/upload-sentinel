@@ -14,6 +14,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- ZIP entries are now decompressed (capped at the archive limits) and must really hold the size and CRC they declare, so declared sizes can no longer hide a bomb. Encrypted entries and compression methods other than stored and deflate fail `archive_integrity`. **Breaking:** archive formats nothing here parses (`.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`, `.cab`, `.iso` and others) now fail `content_not_inspected` (high) instead of passing content checks unexamined.
 - Broader SVG checks that fail closed. Any `on…=` event handler attribute (with any spacing), script and embedding elements (`script`, `foreignObject`, `iframe`, `embed`, `object`, `handler`, `listener`) under any namespace prefix, `javascript:`, `vbscript:` and `data:text/html` even when spelled with numeric character references or tabs and newlines, and `<?xml-stylesheet` all fail as `svg_script`. Entity declarations and an XML declaration naming an encoding the scan cannot read fail as `svg_encoding`. `data-onclick` and similar attributes no longer count as handlers.
 
 ### Added
