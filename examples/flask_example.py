@@ -51,19 +51,17 @@ def upload_file():
     )
 
     if not result.passed:
-        return jsonify(
-            {
-                "error": "File validation failed",
-                "findings": [
-                    {
-                        "check": f.check,
-                        "severity": f.severity.value,
-                        "message": f.message,
-                    }
-                    for f in result.failed_checks
-                ],
-            }
-        ), 422
+        return jsonify({
+            "error": "File validation failed",
+            "findings": [
+                {
+                    "check": f.check,
+                    "severity": f.severity.value,
+                    "message": f.message,
+                }
+                for f in result.failed_checks
+            ],
+        }), 422
 
     # Generate a safe filename (OWASP recommendation)
     safe_name = generate_filename(file.filename)
@@ -72,14 +70,12 @@ def upload_file():
     # Store exactly the bytes that were validated
     save_path.write_bytes(data)
 
-    return jsonify(
-        {
-            "message": "File uploaded successfully",
-            "filename": safe_name,
-            "original_filename": file.filename,
-            "score": result.score,
-        }
-    ), 201
+    return jsonify({
+        "message": "File uploaded successfully",
+        "filename": safe_name,
+        "original_filename": file.filename,
+        "score": result.score,
+    }), 201
 
 
 if __name__ == "__main__":
