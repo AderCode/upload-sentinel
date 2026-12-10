@@ -145,7 +145,7 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 - **Fail closed.** When a file can't be inspected (too large, malformed archive, unexpected encoding), the result should be a failing finding, not a silent pass.
 - **Add a test for every bypass you close**, and a vector when the behaviour is part of the spec. Test the *hostile* input: the odd filename, the polyglot, the truncated archive.
 - **Be careful with text handling.** Filenames are untrusted. Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, byte length) rather than `str.lower()`, `pathlib` or `os.path`, whose behaviour differs by platform and Unicode version. The reasons are written up in the spec.
-- **Don't write uploaded content to disk.** Validators work on bytes in memory.
+- **Don't write uploaded content to disk.** Validators work on bytes in memory. The only exception is the command scanner's opt-in `input: file` mode, which writes a private temporary file and deletes it after every scan.
 - **New dependencies need a reason.** The core library has few dependencies on purpose. Heavy or optional ones belong in an extra (like `serve` or `image`).
 - **Keep [docs/asvs-mapping.md](docs/asvs-mapping.md) true.** If a change adds or alters a check that supports an ASVS requirement, name it in the pull request and update that row (status, limits, tests) in the same change.
 - **Severity matters.** A result fails only on a CRITICAL or HIGH finding. Think about which one a new check should be, and say why in the pull request.

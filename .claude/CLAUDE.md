@@ -29,7 +29,7 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 
 - **Fail closed.** If a file cannot be inspected (too large, malformed archive, unexpected encoding) the result is a failing finding, not a pass. A result fails only on a CRITICAL or HIGH finding, so choose severities deliberately.
 - **Filenames are untrusted.** Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, trailing dots and spaces ignored, byte length). Do not use `str.lower()`, `pathlib` or `os.path` on them.
-- **Never write uploaded content to disk;** validators work on bytes.
+- **Never write uploaded content to disk;** validators work on bytes. The one exception is the command scanner's opt-in `input: file` mode (a private temporary file, deleted after every scan); do not add another without the maintainer's agreement.
 - **Test first with the hostile input**, and make sure the new test fails without your change. Do not write tests that merely restate the implementation.
 - **Behaviour change means spec change.** Update `spec/SPEC.md`, add cases in `scripts/gen_vectors.py`, regenerate, and review the vector diff by hand. The expected values come from the code itself, so a regenerated vector approves whatever the code now does. Treat any case that moves from failing to passing as a possible bypass.
 - Edit data tables in `spec/data/`, then run the sync script.

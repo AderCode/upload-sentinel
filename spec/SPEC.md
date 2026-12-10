@@ -165,7 +165,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 **Polyglot** (always, last): if the first `header_read_bytes` bytes start with `GIF` and contain `PK\x03\x04`: `polyglot_detection` failed (critical).
 
 ### 4.7 Malware (optional)
-Not part of the default pipeline: an implementation runs it only when the integrator supplies a **scanner** or the policy has a `malware` section (below) (an engine that takes the whole file's bytes and returns the names of the signatures or rules that matched, an empty list meaning none). It runs **last**, after the Content group, and never writes the file to disk.
+Not part of the default pipeline: an implementation runs it only when the integrator supplies a **scanner** or the policy has a `malware` section (below) (an engine that takes the whole file's bytes and returns the names of the signatures or rules that matched, an empty list meaning none). It runs **last**, after the Content group, and never writes the file to disk, except for the command engine's opt-in file mode.
 
 | Situation | Findings (nothing else from this group) |
 |---|---|
