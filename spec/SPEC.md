@@ -5,7 +5,7 @@ package is the reference implementation; **this document, `spec/data/`, `spec/po
 and `spec/vectors/` are the contract.** An implementation conforms when it passes every case in
 `spec/vectors/` and rejects every policy `policy.schema.json` rejects.
 
-Status: draft. Nothing is published yet, so this may change incompatibly until 1.0.
+Status: draft. The Python reference is published on PyPI, but the project is pre-1.0, so this may change incompatibly until 1.0; such changes are called out in `CHANGELOG.md`.
 
 ## 1. Model
 
@@ -263,8 +263,8 @@ regeneration by eye** — the corpus is only as right as that review.
 ## 6. Known limitations
 
 - `archive_symlink` reads only the Unix mode in the central directory. A link defined by anything else (for example an extra field) is not detected.
-- Entries **without** a data descriptor are tied to the directory only by their sizes: the compressed bytes themselves are not inflated or CRC-checked, and a reader that ignores sizes and scans for signatures can still disagree with the directory. Entries with a data descriptor must be deflate (stored, bzip2, LZMA and encrypted ones are rejected, which includes some writers that mark stored entries with a descriptor, and zero-length entries written with an empty compressed payload). Archives that use ZIP64 markers in the end record skip the declared-offset and entry-count comparison.
-- Archive sizes are the *declared* sizes; a malicious archive can lie. Do not extract based on these alone.
+- Every entry is decompressed and must hold exactly its declared size and CRC, but only stored and deflate entries can be checked: encrypted entries, other methods (bzip2, LZMA...) and stored entries with a data descriptor are rejected, which includes some writers that mark stored entries with a descriptor. Archives that use ZIP64 markers in the end record skip the declared-offset and entry-count comparison.
+- Only ZIP-based archives are opened, one level deep: nested archives and the contents of entries are not inspected, and other formats fail `content_not_inspected`.
 - ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
 - `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
 - Image rewriting needs an imaging library and is optional; it is outside the vectors.
