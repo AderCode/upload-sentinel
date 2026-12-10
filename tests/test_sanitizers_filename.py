@@ -96,3 +96,15 @@ def test_seeded_fuzz():
         name = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
         assert_safe(sanitize_filename(name, max_length=rng.choice([8, 32, 255])),
                     max_length=255)  # fmt: skip
+
+
+def test_every_dangerous_character_in_the_spec_data_is_replaced():
+    from upload_sentinel import _spec
+
+    rules = _spec.rules()
+    chars = set(rules["dangerous_filename_chars"])
+    for lo, hi in rules["dangerous_filename_control_ranges"]:
+        chars |= {chr(c) for c in range(lo, hi + 1)}
+    for c in sorted(chars):
+        out = sanitize_filename(f"a{c}b.txt")
+        assert c not in out, repr(c)
