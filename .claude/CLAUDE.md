@@ -7,7 +7,7 @@ Python library, CLI and HTTP service that validates file uploads against the OWA
 ## Commands
 
 ```bash
-pip install -e ".[dev]"                      # Python 3.10+ only
+pip install -e ".[dev]"                      # Python 3.11+ only
 pytest                                       # whole suite, about a second
 ruff check src/ tests/ && ruff format --check src/ tests/
 mypy src/upload_sentinel --ignore-missing-imports
@@ -17,7 +17,7 @@ python scripts/gen_vectors.py --table        # regenerate spec/vectors/ and prin
 python scripts/review_vectors.py             # summary of vector changes for the PR description
 ```
 
-CI runs the tests on every Python version from 3.10 to the newest stable release (the matrix in `.github/workflows/ci.yml`), so do not use anything newer than 3.10. A new Python release goes into that matrix and the `pyproject.toml` classifiers together; `tests/test_supported_pythons.py` checks they agree.
+CI runs the tests on every Python version from 3.11 to the newest stable release (the matrix in `.github/workflows/ci.yml`), so do not use anything newer than 3.11. A new Python release goes into that matrix and the `pyproject.toml` classifiers together; `tests/test_supported_pythons.py` checks they agree.
 
 ## Where things are
 

@@ -17,7 +17,7 @@ Everything in this repository is public: the docs, the spec, the CHANGELOG, code
 Pick one:
 
 - **Dev container** (VS Code, GitHub Codespaces): nothing to install. See [Dev container](#dev-container-optional).
-- **Your own machine**: Python 3.10 or newer, then the commands below.
+- **Your own machine**: Python 3.11 or newer, then the commands below.
 
 ```bash
 git clone https://github.com/AderCode/upload-sentinel.git
@@ -70,7 +70,7 @@ mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py --check
 ```
 
-CI runs the tests on every Python version from 3.10 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.10.
+CI runs the tests on every Python version from 3.11 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.11.
 
 **When a new Python version is released,** add it to that matrix and to the `Programming Language :: Python` classifiers in `pyproject.toml` in one pull request. If the tests pass on it, merge it; if they do not, fix the cause first. `tests/test_supported_pythons.py` fails when the two lists disagree.
 
@@ -104,7 +104,7 @@ AI assistants are welcome here and we encourage you to use them: for drafting co
 
 - **You are the author.** Whatever a tool wrote, the pull request is yours. You must have read every line, understand it, and be able to explain and defend it in review. "The AI did it" is not an answer to a review comment.
 - **Review the output before you submit it.** Run the checks yourself, read the diff, and delete what is unneeded: extra abstractions, speculative options, comments that restate the code, unrelated edits.
-- **Verify what the tool tells you.** Check that the libraries, functions and flags it used actually exist in the versions we support (Python 3.10+), and that any claim in the pull request description is true.
+- **Verify what the tool tells you.** Check that the libraries, functions and flags it used actually exist in the versions we support (Python 3.11+), and that any claim in the pull request description is true.
 - **Be extra careful on security-sensitive code.** For validators, parsing and archive or filename handling, generated code often looks right and has a subtle hole. Think about hostile inputs yourself rather than trusting the tool's reasoning.
 - **Do not let a tool write the tests that vouch for its own code.** A test that merely restates the implementation proves nothing. For every bypass or bug you fix, check that the new test fails without the fix, and review conformance vector changes by hand (see above).
 - **Keep it small.** AI makes large changes cheap, which is exactly why the size limits above apply to it in full.
