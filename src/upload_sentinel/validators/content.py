@@ -721,27 +721,62 @@ class ContentValidator:
             passed=True,
         )
 
+    def _active_in(
+        self, data: bytes, ext: str, depth: int, budget: list[int]
+    ) -> tuple[bool, str | None]:
+        """(is a document, why it is active or None) for ``data`` and, down to
+        ``max_archive_depth`` levels, for the documents and ZIPs inside it. ``budget`` is the
+        bytes still allowed to be read, shared with every level."""
+        if is_pdf(data, ext):
+            return True, pdf_active_content(
+                data, self.max_decompress_size, self.max_decompress_ratio
+            )
+        if data[:8] == CFB_SIGNATURE:
+            return True, "it is a legacy binary Office file (OLE), which cannot be checked"
+        if is_rtf(data, ext):
+            return True, rtf_active_content(data)
+        if not looks_like_zip(data):
+            return False, None
+        opened = self._open_zip(data)
+        if isinstance(opened, _Untrusted):
+            return False, None  # archive_integrity already fails it
+        zf, entries = opened
+        kind = package_kind(entries)
+        if kind is not None:
+            reason = zip_active_content(zf, entries, kind)
+            if reason is not None:
+                return True, reason
+        if depth >= self.max_archive_depth:
+            return kind is not None, None  # deeper ZIPs fail archive_nesting
+        for e in entries:
+            if e.is_dir():
+                continue
+            _, inner_ext = split_ext(basename(e.filename))
+            head, tail = _peek_entry(zf, e)
+            if not (
+                is_pdf(head, inner_ext)
+                or head[:8] == CFB_SIGNATURE
+                or is_rtf(head, inner_ext)
+                or head[:4] == b"PK\x03\x04"
+                or _has_zip_end_record(tail)
+            ):
+                continue
+            if e.file_size > budget[0]:
+                return kind is not None, None  # archive_size or archive_bomb fails it
+            budget[0] -= e.file_size
+            _, reason = self._active_in(zf.read(e), inner_ext, depth + 1, budget)
+            if reason is not None:
+                return True, f"{e.filename!r} inside it: {reason}"
+        return kind is not None, None
+
     def _check_active_content(self, data: bytes, ext: str) -> list[ValidationFinding]:
         """Opt-in: documents that can run code or carry files fail (PDF, Office, OpenDocument,
-        RTF); legacy binary Office files cannot be checked, so they fail."""
-        reason: str | None
-        if is_pdf(data, ext):
-            reason = pdf_active_content(data, self.max_decompress_size, self.max_decompress_ratio)
-        elif data[:8] == CFB_SIGNATURE:
-            reason = "it is a legacy binary Office file (OLE), which cannot be checked"
-        elif is_rtf(data, ext):
-            reason = rtf_active_content(data)
-        elif looks_like_zip(data):
-            opened = self._open_zip(data)
-            if isinstance(opened, _Untrusted):
-                return []  # archive_integrity already fails it
-            zf, entries = opened
-            kind = package_kind(entries)
-            if kind is None:
-                return []  # an ordinary archive, not a document
-            reason = zip_active_content(zf, entries, kind)
-        else:
-            return []
+        RTF), and so does a file with one inside it; legacy binary Office files cannot be
+        checked, so they fail."""
+        budget = [min(self.max_decompress_size, self.max_decompress_ratio * len(data))]
+        is_document, reason = self._active_in(data, ext, 1, budget)
+        if reason is None and not is_document:
+            return []  # not a document, and no active document inside
         if reason is not None:
             return [
                 _fail(
