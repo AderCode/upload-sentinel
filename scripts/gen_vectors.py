@@ -1066,6 +1066,152 @@ def build_cases() -> None:
         pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JavaScript/JS(x)>>")),
         AC,
     )
+    case(
+        s,
+        "pdf_objstm_unreadable",
+        "an object stream in an encoding the check cannot read",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JS>>", b"/LZWDecode")),
+        AC,
+    )
+    case(
+        s,
+        "pdf_encrypted",
+        "an encrypted PDF fails closed",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog>>", trailer=b"<</Root 1 0 R/Encrypt 2 0 R>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_lookalike_names",
+        "/JSON and /Launcher are not active names",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog/JSON 1/Launcher 2>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_named_txt",
+        "a PDF named .txt is found by its header",
+        "a.txt",
+        pdf_doc(b"<</S/JavaScript>>"),
+        AC,
+    )
+    case(
+        s,
+        "off_by_default",
+        "without the option nothing is reported",
+        "a.pdf",
+        pdf_doc(b"<</S/JavaScript>>"),
+        pol(allowed=[".pdf"], magic=False, filename=False),
+    )
+
+    # Office, OpenDocument, RTF and legacy binary Office (same option).
+    AO = pol(
+        allowed=[".docx", ".xlsx", ".odt", ".rtf", ".doc", ".zip"],
+        magic=False,
+        filename=False,
+        active=True,
+    )
+    ctypes = (
+        b'<Types><Override PartName="/word/document.xml" ContentType="application/'
+        b'vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+    )
+    body = b"<w:document><w:body><w:p/></w:body></w:document>"
+
+    def ooxml(
+        *extra: tuple[str, bytes], types: bytes = ctypes, doc: bytes = body
+    ) -> list[dict[str, Any]]:
+        return [
+            h(make_zip([("[Content_Types].xml", types), ("word/document.xml", doc), *extra]).hex())
+        ]
+
+    template_rel = (
+        b"<Relationships><Relationship Id='r1' TargetMode='External' "
+        b"Target='https://example.invalid/t.dotm' Type='http://schemas.openxmlformats.org/"
+        b"officeDocument/2006/relationships/attachedTemplate'/></Relationships>"
+    )
+    dde_doc = (
+        b"<w:document><w:body><w:p><w:r><w:instrText> DD</w:instrText></w:r><w:r>"
+        b'<w:instrText>EAUTO c:\\x.exe "a"</w:instrText></w:r></w:p></w:body></w:document>'
+    )
+    odt = [
+        ("mimetype", b"application/vnd.oasis.opendocument.text"),
+        ("content.xml", b"<office:document-content/>"),
+    ]
+    case(s, "docx_clean", "a plain Office document passes", "a.docx", ooxml(), AO)
+    case(
+        s,
+        "docx_macro_project",
+        "vbaProject.bin in any case",
+        "a.docx",
+        ooxml(("word/VBAProject.bin", b"x")),
+        AO,
+    )
+    case(
+        s,
+        "docx_macro_content_type",
+        "macro-enabled content type",
+        "a.docx",
+        ooxml(
+            types=ctypes.replace(
+                b"wordprocessingml.document.main", b"ms-word.document.macroEnabled.main"
+            )
+        ),
+        AO,
+    )
+    case(
+        s,
+        "docx_ole_object",
+        "embedded OLE object",
+        "a.docx",
+        ooxml(("word/embeddings/oleObject1.bin", b"x")),
+        AO,
+    )
+    case(
+        s,
+        "docx_remote_template",
+        "template fetched from elsewhere",
+        "a.docx",
+        ooxml(("word/_rels/settings.xml.rels", template_rel)),
+        AO,
+    )
+    case(s, "docx_dde_split", "a DDE field split across runs", "a.docx", ooxml(doc=dde_doc), AO)
+    case(
+        s,
+        "odt_basic_macro",
+        "OpenDocument Basic macro",
+        "a.odt",
+        [h(make_zip([*odt, ("Basic/Standard/Module1.xml", b"x")]).hex())],
+        AO,
+    )
+    case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
+    case(
+        s,
+        "zip_not_a_document",
+        "an ordinary zip with a Scripts folder gets no active_content",
+        "a.zip",
+        [h(make_zip([("Scripts/run.txt", b"x")]).hex())],
+        AO,
+    )
+    case(
+        s,
+        "rtf_object",
+        "RTF embedding an object",
+        "a.rtf",
+        [t("{\\rtf1{\\object\\objemb{\\*\\objdata 01}}}")],
+        AO,
+    )
+    case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
+    case(
+        s,
+        "legacy_doc",
+        "OLE compound file cannot be checked",
+        "a.doc",
+        [h("d0cf11e0a1b11ae1" + "00" * 504)],
+        AO,
+    )
 
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)

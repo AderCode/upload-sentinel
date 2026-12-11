@@ -24,7 +24,15 @@ from typing import NamedTuple
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
-from upload_sentinel.validators.active_content import is_pdf, pdf_active_content
+from upload_sentinel.validators.active_content import (
+    CFB_SIGNATURE,
+    is_pdf,
+    is_rtf,
+    package_kind,
+    pdf_active_content,
+    rtf_active_content,
+    zip_active_content,
+)
 from upload_sentinel.validators.extension import (
     DANGEROUS_EXTENSIONS,
     cut_at_separator,
@@ -546,10 +554,26 @@ class ContentValidator:
         return zf, entries
 
     def _check_active_content(self, data: bytes, ext: str) -> list[ValidationFinding]:
-        """Opt-in: documents that can run code or carry files fail (PDF)."""
-        if not is_pdf(data, ext):
+        """Opt-in: documents that can run code or carry files fail (PDF, Office, OpenDocument,
+        RTF); legacy binary Office files cannot be checked, so they fail."""
+        reason: str | None
+        if is_pdf(data, ext):
+            reason = pdf_active_content(data, self.max_decompress_size, self.max_decompress_ratio)
+        elif data[:8] == CFB_SIGNATURE:
+            reason = "it is a legacy binary Office file (OLE), which cannot be checked"
+        elif is_rtf(data, ext):
+            reason = rtf_active_content(data)
+        elif looks_like_zip(data):
+            opened = self._open_zip(data)
+            if isinstance(opened, _Untrusted):
+                return []  # archive_integrity already fails it
+            zf, entries = opened
+            kind = package_kind(entries)
+            if kind is None:
+                return []  # an ordinary archive, not a document
+            reason = zip_active_content(zf, entries, kind)
+        else:
             return []
-        reason = pdf_active_content(data, self.max_decompress_size, self.max_decompress_ratio)
         if reason is not None:
             return [
                 _fail(
