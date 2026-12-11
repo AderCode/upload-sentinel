@@ -37,10 +37,10 @@ def failed(sentinel: UploadSentinel, data: bytes, name: str = "a.zip") -> set[st
     return {f.check for f in sentinel.validate_bytes(data, name).findings if not f.passed}
 
 
-def test_zipfile_reports_the_unicode_path_name():
-    # The premise: the name Python shows is not the name stored in the archive.
-    info = zipfile.ZipFile(io.BytesIO(make("evil.php", "invoice.txt"))).infolist()[0]
-    assert (info.filename, info.orig_filename) == ("invoice.txt", "evil.php")
+def test_findings_name_both_names():
+    result = S.validate_bytes(make("evil.php", "invoice.txt"), "a.zip")
+    messages = [f.message for f in result.findings if f.check == "archive_dangerous_contents"]
+    assert "evil.php (Unicode Path name: invoice.txt)" in messages[0]
 
 
 @pytest.mark.parametrize(

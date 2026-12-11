@@ -497,10 +497,12 @@ def check_pixel_limit(value: object) -> int:
 
 
 def _entry_label(e: zipfile.ZipInfo) -> str:
-    """How findings name an entry: its stored name, and its Unicode Path name if different."""
-    if e.orig_filename == e.filename:
-        return e.filename
-    return f"{e.orig_filename} (Unicode Path name: {e.filename})"
+    """How findings name an entry: its stored name, then any other name it goes by."""
+    stored = e.orig_filename.replace("\\", "/")
+    others = [v.filename for v in name_views([e]) if v.filename.replace("\\", "/") != stored]
+    if not others:
+        return e.orig_filename
+    return f"{e.orig_filename} (Unicode Path name: {', '.join(others)})"
 
 
 def _is_unsafe_entry(name: str) -> bool:
