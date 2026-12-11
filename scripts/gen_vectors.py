@@ -982,6 +982,57 @@ def build_cases() -> None:
     case(s, "normal", "ordinary zip", "a.zip", [fl("zip_normal.zip")], C)
     case(s, "docx_normal", "ordinary docx", "a.docx", [fl("docx_normal.docx")], C)
     case(s, "empty_zip", "zip with no entries", "a.zip", [fl("zip_empty.zip")], C)
+    # ZIP data under a name that is not an archive extension still gets the archive checks.
+    slip = make_zip([("../../evil.php", b"<?php system($_GET[1]);")])
+    case(
+        s,
+        "renamed_zip_txt",
+        "zip named .txt (starts with a local header)",
+        "notes.txt",
+        [h(slip.hex())],
+        C,
+    )
+    case(
+        s,
+        "renamed_zip_csv",
+        "zip named .csv with a dangerous entry",
+        "data.csv",
+        [h(make_zip([("shell.php", b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "zip_after_png",
+        "zip appended to an image (found by its end record)",
+        "a.png",
+        PNG + [h(slip.hex())],
+        C,
+    )
+    case(
+        s,
+        "zip_trailing_junk",
+        "zip with bytes after its end record",
+        "notes.txt",
+        [h(slip.hex()), t("junk")],
+        C,
+    )
+    case(
+        s,
+        "truncated_local_header",
+        "starts like a zip but is cut short",
+        "notes.txt",
+        [h(slip[:40].hex())],
+        C,
+    )
+    eocd_disk1 = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 0, 0, 0, 0, 0)
+    case(
+        s,
+        "end_record_other_disk",
+        "end-record bytes with disk number 1 are not a zip here",
+        "notes.txt",
+        [t("text "), h(eocd_disk1.hex())],
+        C,
+    )
     case(
         s,
         "nul_in_entry_name",
