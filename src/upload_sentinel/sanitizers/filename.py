@@ -108,3 +108,28 @@ def generate_filename(
     if prefix:
         name = f"{prefix}_{name}"
     return f"{name}{ext}"
+
+
+# RFC 5987 attr-char, the characters an ext-value may carry unencoded.
+_ATTR_CHAR = re.compile(r"[A-Za-z0-9!#$&+\-.^_`|~]")
+
+
+def content_disposition(filename: str, *, inline: bool = False) -> str:
+    """A ``Content-Disposition`` header value for serving a file under ``filename``.
+
+    The name is passed through :func:`sanitize_filename` first, so it has no path, control or
+    invisible characters. The header always carries an ASCII ``filename="..."`` (other
+    characters become ``_``) and, when the name is not plain ASCII, the exact name as
+    ``filename*=UTF-8''...`` (RFC 6266, RFC 5987), which current browsers prefer. The value
+    is printable ASCII only, so it cannot break out of the header.
+    """
+    name = sanitize_filename(filename)
+    fallback = "".join(c if " " <= c <= "~" and c not in '"\\' else "_" for c in name)
+    value = f'{"inline" if inline else "attachment"}; filename="{fallback}"'
+    if fallback != name:
+        encoded = "".join(
+            c if _ATTR_CHAR.fullmatch(c) else "".join(f"%{b:02X}" for b in c.encode("utf-8"))
+            for c in name
+        )
+        value += f"; filename*=UTF-8''{encoded}"
+    return value
