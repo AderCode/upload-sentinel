@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from upload_sentinel.models import UploadInput, ValidationResult
+from upload_sentinel.models import UploadInput, ValidationFinding, ValidationResult
 from upload_sentinel.policy import Policy
 from upload_sentinel.validators.content import (
     MAX_ARCHIVE_DEPTH,
@@ -23,7 +24,29 @@ from upload_sentinel.validators.magic_bytes import MagicBytesValidator
 from upload_sentinel.validators.malware import MalwareValidator, Scanner
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
+
+
+class _Background:
+    """Runs ``fn(arg)`` on a daemon thread; ``wait()`` returns its result or raises its error."""
+
+    def __init__(self, fn: Callable[[UploadInput], list[ValidationFinding]], arg: UploadInput):
+        self._result: list[ValidationFinding] = []
+        self._error: BaseException | None = None
+        self._thread = threading.Thread(target=self._run, args=(fn, arg), daemon=True)
+        self._thread.start()
+
+    def _run(self, fn: Callable[[UploadInput], list[ValidationFinding]], arg: UploadInput) -> None:
+        try:
+            self._result = fn(arg)
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller in wait()
+            self._error = exc
+
+    def wait(self) -> list[ValidationFinding]:
+        self._thread.join()
+        if self._error is not None:
+            raise self._error
+        return self._result
 
 
 def _scanner_from_policy(policy: Policy) -> Scanner | None:
@@ -300,8 +323,28 @@ class UploadSentinel:
         )
 
     def validate_upload(self, upload: UploadInput) -> ValidationResult:
-        """Validate a prepared :class:`UploadInput` (the primitive the other methods build on)."""
+        """Validate a prepared :class:`UploadInput` (the primitive the other methods build on).
+
+        A built-in malware scanner mostly waits on another program or service, so it starts
+        first, on its own thread, and the other checks run meanwhile; its findings still come
+        last. Other scanners run in order on the calling thread, which they may rely on.
+        """
         result = ValidationResult(filename=upload.filename, file_size=upload.size)
-        for validator in self._validators:
+        validators = self._validators
+        last = validators[-1] if validators else None
+        if (
+            isinstance(last, MalwareValidator)
+            and len(validators) > 1
+            and type(last.scanner).__module__.startswith("upload_sentinel.scanners.")
+        ):
+            scan = _Background(last.validate, upload)
+            try:
+                for validator in validators[:-1]:
+                    result.findings.extend(validator.validate(upload))
+            finally:
+                malware_findings = scan.wait()
+            result.findings.extend(malware_findings)
+            return result
+        for validator in validators:
             result.findings.extend(validator.validate(upload))
         return result

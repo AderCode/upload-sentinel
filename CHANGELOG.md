@@ -24,6 +24,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Changed
 
+- A built-in malware scanner (ClamAV, ICAP, HTTP, command, YARA) now runs while the other checks run, so its wait overlaps theirs instead of adding to it. Findings and their order are unchanged. Custom scanners still run last, on the calling thread.
 - **Breaking:** Python 3.10 is no longer supported (it reached end of life); 0.3.0 needs Python 3.11 or newer.
 - The Docker image runs on Python 3.15 (was 3.12).
 - `ClamdScanner` closes its socket when a scan's time runs out while it is still connecting. Before, each such scan left a socket open until garbage collection. The new ICAP scanner shares the fix.
