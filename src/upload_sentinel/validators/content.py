@@ -24,6 +24,7 @@ from typing import NamedTuple
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
+from upload_sentinel.validators.active_content import is_pdf, pdf_active_content
 from upload_sentinel.validators.extension import (
     DANGEROUS_EXTENSIONS,
     cut_at_separator,
@@ -432,7 +433,9 @@ class ContentValidator:
         max_decompress_size: int = MAX_DECOMPRESS_SIZE,
         max_decompress_ratio: int = MAX_DECOMPRESS_RATIO,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
+        block_active_content: bool = False,
     ) -> None:
+        self.block_active_content = block_active_content
         self.max_image_pixels = check_pixel_limit(max_image_pixels)
         if rewrite_images:
             # A requested check that cannot run is a configuration error, reported at start-up,
@@ -495,6 +498,9 @@ class ContentValidator:
         if ext in _HTML_EXTS:
             findings.extend(self._check_html())
 
+        if self.block_active_content:
+            findings.extend(self._check_active_content(data, ext))
+
         # General polyglot detection
         findings.extend(self._check_polyglot(data))
 
@@ -538,6 +544,31 @@ class ContentValidator:
                 "Parsers disagree on where such a name ends, so the real name is ambiguous.",
             )
         return zf, entries
+
+    def _check_active_content(self, data: bytes, ext: str) -> list[ValidationFinding]:
+        """Opt-in: documents that can run code or carry files fail (PDF)."""
+        if not is_pdf(data, ext):
+            return []
+        reason = pdf_active_content(data, self.max_decompress_size, self.max_decompress_ratio)
+        if reason is not None:
+            return [
+                _fail(
+                    "active_content",
+                    ValidationSeverity.HIGH,
+                    f"Document has active content: {reason}",
+                    "block_active_content is on. Strip it with a document sanitiser, or turn "
+                    "the option off for documents you trust.",
+                )
+            ]
+        return [
+            ValidationFinding(
+                check="active_content",
+                severity=ValidationSeverity.INFO,
+                message="No active content found in the document",
+                owasp_reference=OWASP_REF,
+                passed=True,
+            )
+        ]
 
     def _check_archive(self, data: bytes) -> list[ValidationFinding]:
         """Check an archive, and the archives inside it, for bombs and dangerous contents.

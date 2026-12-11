@@ -35,6 +35,7 @@ breaking changes, which are called out here.
 
 ### Added
 
+- `block_active_content` (`rules.content.block_active_content`, off by default): a PDF that can run code or carry files (`/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile(s)`, `/GoToE`, `/RichMedia`, `/XFA`, `/AA`) fails the new `active_content` finding (high). Names are read with `#xx` escapes decoded, and from inside compressed object streams, within the archive size limits; an encrypted PDF or an object stream it cannot decode fails closed. PDFs are recognised by their header under any name. Needs content checks on.
 - `UploadInput` (what `validate_upload` takes) is exported from `upload_sentinel`, and `sanitize_filename`, `generate_filename` and `rewrite_image` from `upload_sentinel.sanitizers`.
 - `require_signature` (`rules.magic_bytes.require_signature` in a policy, off by default): an extension with no known signature, such as `.txt` or a name with no extension, fails `magic_bytes` (high) instead of passing with a LOW "cannot verify" finding. For services that should accept only types they can verify. It needs the magic bytes check on; turning it on with that check off is an error.
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.
