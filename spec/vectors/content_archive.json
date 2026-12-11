@@ -750,6 +750,355 @@
    }
   },
   {
+   "id": "content_archive/nested_traversal",
+   "description": "../ inside a zip inside the zip",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000800000021505c4d1238500000008100000005000000302e7a69700bf0666611616060e0606060500c6816bbd3c3ccc0c0c0c8c0c0c0c7c0c0a0a7a7afa7a79f5a9699a3579051b09a8121c09b91498419b70618680009a0690ff066656300ab6564b0616060d007ab0400504b01021403140000000800000021505c4d12385000000081000000050000000000000000000000800100000000302e7a6970504b0506000000000100010033000000730000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "archive_path_traversal",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_by_bytes",
+   "description": "a zip named photo.jpg holding shell.php",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000800000021507270de2a4b000000770000000900000070686f746f2e6a70670bf0666611616060e0606060500c6816bbd3c3ccc0c0c0c8c0c0c0c9c0c0509c919a93a3579051b09a8121c09b91498419b75a1868000920740678b3b23180953132983330306881150100504b01021403140000000800000021507270de2a4b0000007700000009000000000000000000000080010000000070686f746f2e6a7067504b0506000000000100010037000000720000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_gzip",
+   "description": "gzip data inside, under a .txt name",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150c27b4786090000000b000000090000006e6f7465732e74787493efe6600003e60a00504b0102140314000000080000002150c27b4786090000000b0000000900000000000000000000008001000000006e6f7465732e747874504b0506000000000100010037000000300000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_nesting",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_three_levels_ok",
+   "description": "three levels of clean archives",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150511b5e949a000000bd00000005000000312e7a69700bf0666611616060e0606060500c3070d77914c8c0c050cbc0c0c0cac0c060a0579559c0fd212d4d303121e141424242004f46b45ac2b173070e1c3875e0c081a3070e044c993563d2ec55e1418145b71ebf3939f90d0fe3bd1e1fa5333b4c0f38302b33777d63c80f339bc0a1ccacdccccaccdc6c1721ca10e0cdc824c28cdb561868606480b921c09b950dc4616460643066606028012b0000504b0102140314000000080000002150511b5e949a000000bd000000050000000000000000000000800100000000312e7a6970504b0506000000000100010033000000bd0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_too_deep",
+   "description": "a zip at level four is not opened",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215079b7120de40000000601000005000000322e7a69700bf0666611616060e0606060500c08948e9b328b8181612f0303032b030383a15e556601f787b434c1c4848407090909013c0605d72b454e1c381070fac08103a70e1c4858103e35f2c05f455d5f0343c5878e4e4e4e0cfe6e5ba20e6d2c66e793b1287d70a071313b1f8bcf4cd3e44b6f421f3a36ba6e97db6f69f99397fff15e39f9a5c6d63efc1606dac6e5b5c927f88d671f587866cd9d33a7cedcc911573c25f0e0ec0995433db7c3243212521a762a1e983d95f748624a428a415a428206a33603438037239308336ee7c340032303cc3301deac6c200e23032383315429030300504b010214031400000008000000215079b7120de400000006010000050000000000000000000000800100000000322e7a6970504b0506000000000100010033000000070100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_nesting",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_broken",
+   "description": "a cut-off zip inside fails integrity",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000000000021502e52d3d3690000006900000009000000696e6e65722e7a6970504b03041400000008000000215086a61036070000000500000005000000612e747874cb48cdc9c90700504b010214031400000008000000215086a610360700000005000000050000000000000000000000800100000000612e747874504b05060000000001000100504b01021403140000000000000021502e52d3d36900000069000000090000000000000000000000800100000000696e6e65722e7a6970504b0506000000000100010037000000900000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/renamed_gzip",
    "description": "gzip data named .txt",
    "policy": {
