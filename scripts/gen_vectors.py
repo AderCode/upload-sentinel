@@ -136,6 +136,7 @@ def pol(
     double: bool = True,
     null: bool = True,
     max_pixels: int | None = None,
+    active: bool = False,
 ) -> dict[str, Any]:
     rules: dict[str, Any] = {}
     ext: dict[str, Any] = {}
@@ -171,6 +172,8 @@ def pol(
         rules["content"] = {"check": False}
     elif max_pixels is not None:
         rules["content"] = {"max_image_pixels": max_pixels}
+    elif active:
+        rules["content"] = {"block_active_content": True}
     return {"version": "1", "rules": rules}
 
 
@@ -1012,6 +1015,56 @@ def build_cases() -> None:
         [t("BM")],
         pol(magic=False, content=False, filename=False),
         ct="image/x-ms-bmp",
+    )
+
+    # ---------------- content: active content (opt-in) ----------------
+    s = "content_active"
+    AC = pol(allowed=[".pdf", ".txt"], magic=False, filename=False, active=True)
+
+    def pdf_doc(*objs: bytes, trailer: bytes = b"<</Root 1 0 R>>") -> list[dict[str, Any]]:
+        body = b"".join(b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n" for i, o in enumerate(objs))
+        return [h((b"%PDF-1.7\n" + body + b"trailer\n" + trailer + b"\n%%EOF\n").hex())]
+
+    def objstm_obj(inner: bytes, filt: bytes = b"/FlateDecode") -> bytes:
+        data = zlib.compress(inner, 9) if filt == b"/FlateDecode" else inner
+        head = b"<</Type/ObjStm/N 1/First 4/Filter" + filt + b"/Length %d>>\nstream\n" % len(data)
+        return head + data + b"\nendstream"
+
+    case(
+        s, "pdf_clean", "a plain PDF passes", "a.pdf", pdf_doc(b"<</Type/Catalog/Pages 2 0 R>>"), AC
+    )
+    case(
+        s,
+        "pdf_javascript",
+        "OpenAction running JavaScript",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>"),
+        AC,
+    )
+    case(s, "pdf_launch", "a launch action", "a.pdf", pdf_doc(b"<</S/Launch/F(cmd.exe)>>"), AC)
+    case(
+        s,
+        "pdf_embedded_file",
+        "an embedded file",
+        "a.pdf",
+        pdf_doc(b"<</Type/EmbeddedFile/Length 3>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_hex_escaped_name",
+        "/J#61vaScript is /JavaScript",
+        "a.pdf",
+        pdf_doc(b"<</S/J#61vaScript>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_objstm_javascript",
+        "JavaScript only inside a compressed object stream",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JavaScript/JS(x)>>")),
+        AC,
     )
 
     # ---------------- content: archives ----------------
