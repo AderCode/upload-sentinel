@@ -196,6 +196,13 @@ class CommandScanner:
         finally:
             for t in threads:
                 t.join(timeout=5)
+            # Close each pipe once its thread is done with it, so no descriptor is left for
+            # the garbage collector. A pipe whose thread is still blocked stays open: closing
+            # it under the thread is unsafe, and that scan raises just below.
+            for pipe, thread in ((stdout, threads[0]), (stdin, threads[-1])):
+                if pipe is not None and not thread.is_alive():
+                    with contextlib.suppress(OSError):
+                        pipe.close()
         if any(t.is_alive() for t in threads):
             raise ScanError("the scanner's output did not end after it exited")
         return code, bytes(kept)
