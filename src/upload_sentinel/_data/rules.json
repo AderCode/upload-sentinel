@@ -239,7 +239,7 @@
     ".xhtml"
   ],
   "active_content": {
-    "description": "Opt-in (content.block_active_content). PDF names, with #xx escapes decoded, that make a document run code, open other programs or carry files. Exact matches only.",
+    "description": "Opt-in (content.block_active_content). Names and parts that make a document run code, open other programs, fetch remote content or carry files. PDF names match whole, with #xx escapes decoded; ZIP part names compare ASCII-case-insensitively.",
     "pdf_names": [
       "JavaScript",
       "JS",
@@ -250,6 +250,37 @@
       "RichMedia",
       "XFA",
       "AA"
+    ],
+    "zip_macro_files": [
+      "vbaproject.bin",
+      "vbadata.xml"
+    ],
+    "zip_active_folders": [
+      "activex"
+    ],
+    "zip_ole_object_prefix": "oleobject",
+    "macro_package_extensions": [
+      ".docm",
+      ".dotm",
+      ".xlsm",
+      ".xltm",
+      ".xlam",
+      ".xlsb",
+      ".pptm",
+      ".potm",
+      ".ppsm",
+      ".ppam",
+      ".sldm"
+    ],
+    "external_relationship_types": [
+      "attachedTemplate",
+      "oleObject",
+      "subDocument",
+      "frame"
+    ],
+    "odf_script_folders": [
+      "Basic",
+      "Scripts"
     ]
   },
   "image_embedded_patterns": [
