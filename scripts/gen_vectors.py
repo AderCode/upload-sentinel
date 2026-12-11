@@ -49,8 +49,41 @@ def fl(name: str) -> dict[str, Any]:
 
 
 PDF = [t("%PDF-1.4\n%%EOF\n")]
+
+
 # Smallest real headers (1 x 1 pixel), so image cases pass the image_dimensions check and keep
 # testing what they were written for.
+def png_of(w: int, h_: int) -> list[dict[str, Any]]:
+    ihdr = b"IHDR" + struct.pack(">IIBBBBB", w, h_, 8, 2, 0, 0, 0)
+    tail = struct.pack(">I", 13) + ihdr + struct.pack(">I", zlib.crc32(ihdr))
+    return [h("89504e470d0a1a0a" + tail.hex())]
+
+
+def jpg_of(w: int, h_: int) -> list[dict[str, Any]]:
+    sof = "ffc0000b08" + struct.pack(">HH", h_, w).hex() + "01011100"
+    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof)]
+
+
+def gif_frame(sw: int, sh: int, left: int, top: int, fw: int, fh: int) -> list[dict[str, Any]]:
+    head = b"GIF89a" + struct.pack("<HHBBB", sw, sh, 0, 0, 0)
+    frame = b"\x2c" + struct.pack("<HHHHB", left, top, fw, fh, 0) + b"\x02\x02\x4c\x01\x00"
+    return [h((head + frame + b"\x3b").hex())]
+
+
+def bmp_of(w: int, h_: int) -> list[dict[str, Any]]:
+    head = b"BM" + struct.pack("<IHHI", 58, 0, 0, 54)
+    return [h((head + struct.pack("<IiiHHIIiiII", 40, w, h_, 1, 24, 0, 4, 0, 0, 0, 0)).hex())]
+
+
+def tif_pages(*pages: tuple[int, int]) -> list[dict[str, Any]]:
+    out = bytearray(b"II*\x00" + struct.pack("<I", 8))
+    for i, (w, h_) in enumerate(pages):
+        out += struct.pack("<H", 2) + struct.pack("<HHII", 256, 4, 1, w)
+        out += struct.pack("<HHII", 257, 4, 1, h_)
+        out += struct.pack("<I", 0 if i == len(pages) - 1 else len(out) + 4)
+    return [h(bytes(out).hex())]
+
+
 _IHDR = b"IHDR" + struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
 PNG = [
     h(
@@ -96,6 +129,7 @@ def pol(
     allowed_chars: str | None = None,
     double: bool = True,
     null: bool = True,
+    max_pixels: int | None = None,
 ) -> dict[str, Any]:
     rules: dict[str, Any] = {}
     ext: dict[str, Any] = {}
@@ -127,6 +161,8 @@ def pol(
         rules["magic_bytes"] = {"enabled": False}
     if not content:
         rules["content"] = {"check": False}
+    elif max_pixels is not None:
+        rules["content"] = {"max_image_pixels": max_pixels}
     return {"version": "1", "rules": rules}
 
 
@@ -1210,6 +1246,35 @@ def build_cases() -> None:
         "a.gif",
         GIF + [rep("00", 600), t("PK\u0003\u0004")],
         C,
+    )
+    # image_dimensions: a small limit keeps the files tiny
+    PX = pol(magic=False, filename=False, max_pixels=100)
+    case(s, "pixels_at_limit", "10 x 10 at a 100-pixel limit passes", "a.png", png_of(10, 10), PX)
+    case(s, "pixels_over_limit", "11 x 10 at a 100-pixel limit fails", "a.png", png_of(11, 10), PX)
+    case(
+        s,
+        "gif_frame_past_screen",
+        "a frame past the screen counts",
+        "a.gif",
+        gif_frame(5, 5, 60, 0, 1, 1),
+        PX,
+    )
+    case(s, "jpeg_over_limit", "JPEG frame header over the limit", "a.jpg", jpg_of(20, 6), PX)
+    case(
+        s,
+        "bmp_top_down_over",
+        "negative (top-down) height counts by size",
+        "a.bmp",
+        bmp_of(10, -11),
+        PX,
+    )
+    case(
+        s,
+        "tiff_largest_page",
+        "the largest TIFF page counts",
+        "a.tif",
+        tif_pages((5, 5), (20, 20)),
+        PX,
     )
     case(
         s,
