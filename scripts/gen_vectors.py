@@ -1856,6 +1856,28 @@ def build_cases() -> None:
             [h(make_zip_unicode_path(stored, shown).hex())],
             C,
         )
+    appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
+    p = appended.rfind(b"PK\x05\x06")
+    disk1 = appended[: p + 4] + struct.pack("<HH", 1, 1) + appended[p + 8 :]
+    case(
+        s,
+        "appended_zip_disk_one",
+        "a ZIP after 680 bytes of text, its end record naming disk 1",
+        "notes.txt",
+        [h((b"plain text notes\n" * 40 + disk1).hex())],
+        C,
+    )
+    stray = (
+        bytes(range(256)) * 12 + b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 2, 2, 999, 123, 0)
+    )
+    case(
+        s,
+        "stray_end_record_not_zip",
+        "end-record bytes that lead to no central directory",
+        "notes.txt",
+        [h(stray.hex())],
+        C,
+    )
     ut = struct.pack("<HHBI", 0x5455, 5, 1, 0)
     case(
         s,
