@@ -1107,6 +1107,69 @@ def build_cases() -> None:
         pol(allowed=[".pdf"], magic=False, filename=False),
     )
 
+    # Office, OpenDocument, RTF and legacy binary Office (same option).
+    AO = pol(
+        allowed=[".docx", ".xlsx", ".odt", ".rtf", ".doc", ".zip"],
+        magic=False,
+        filename=False,
+        active=True,
+    )
+    ctypes = (
+        b'<Types><Override PartName="/word/document.xml" ContentType="application/'
+        b'vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
+    )
+    body = b"<w:document><w:body><w:p/></w:body></w:document>"
+
+    def ooxml(
+        *extra: tuple[str, bytes], types: bytes = ctypes, doc: bytes = body
+    ) -> list[dict[str, Any]]:
+        return [
+            h(make_zip([("[Content_Types].xml", types), ("word/document.xml", doc), *extra]).hex())
+        ]
+
+    template_rel = (
+        b"<Relationships><Relationship Id='r1' TargetMode='External' "
+        b"Target='https://example.invalid/t.dotm' Type='http://schemas.openxmlformats.org/"
+        b"officeDocument/2006/relationships/attachedTemplate'/></Relationships>"
+    )
+    case(s, "docx_clean", "a plain Office document passes", "a.docx", ooxml(), AO)
+    case(
+        s,
+        "docx_macro_project",
+        "vbaProject.bin in any case",
+        "a.docx",
+        ooxml(("word/VBAProject.bin", b"x")),
+        AO,
+    )
+    case(
+        s,
+        "docx_macro_content_type",
+        "macro-enabled content type",
+        "a.docx",
+        ooxml(
+            types=ctypes.replace(
+                b"wordprocessingml.document.main", b"ms-word.document.macroEnabled.main"
+            )
+        ),
+        AO,
+    )
+    case(
+        s,
+        "docx_ole_object",
+        "embedded OLE object",
+        "a.docx",
+        ooxml(("word/embeddings/oleObject1.bin", b"x")),
+        AO,
+    )
+    case(
+        s,
+        "docx_remote_template",
+        "template fetched from elsewhere",
+        "a.docx",
+        ooxml(("word/_rels/settings.xml.rels", template_rel)),
+        AO,
+    )
+
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
     s = "content_archive"
