@@ -1,0 +1,198 @@
+"""Image width and height from the file header, without decoding any pixel data.
+
+Implements the "Image dimensions" rules of spec/SPEC.md (§4.6). Every read is bounds-checked:
+anything that runs past the data, does not match the format, or gives a width or height of 0
+makes the header unreadable, and ``image_size`` returns ``None`` (the caller fails closed).
+"""
+
+from __future__ import annotations
+
+import struct
+
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_JPEG_SOF = frozenset(
+    (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
+)
+_MAX_GIF_BLOCKS = 100_000
+_MAX_JPEG_SEGMENTS = 10_000
+_MAX_TIFF_IFDS = 1_000
+
+
+class _UnreadableError(Exception):
+    """The header does not follow the format; the image's size cannot be trusted."""
+
+
+def _u(data: bytes, offset: int, fmt: str) -> int:
+    size = struct.calcsize(fmt)
+    if offset < 0 or offset + size > len(data):
+        raise _UnreadableError
+    value: int = struct.unpack_from(fmt, data, offset)[0]
+    return value
+
+
+def _png(data: bytes) -> tuple[int, int]:
+    if data[:8] != _PNG_SIGNATURE or _u(data, 8, ">I") != 13 or data[12:16] != b"IHDR":
+        raise _UnreadableError
+    return _u(data, 16, ">I"), _u(data, 20, ">I")
+
+
+def _gif_sub_blocks(data: bytes, p: int) -> int:
+    """Skip sub-blocks (a size byte, then that many bytes) up to and past the 0 terminator."""
+    while True:
+        n = _u(data, p, "B")
+        p += 1
+        if n == 0:
+            return p
+        p += n
+
+
+def _gif(data: bytes) -> tuple[int, int]:
+    if data[:6] not in (b"GIF87a", b"GIF89a"):
+        raise _UnreadableError
+    w, h = _u(data, 6, "<H"), _u(data, 8, "<H")
+    flags = _u(data, 10, "B")
+    p = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)
+    for _ in range(_MAX_GIF_BLOCKS):
+        block = _u(data, p, "B")
+        if block == 0x3B:  # trailer
+            return w, h
+        if block == 0x21:  # extension: label byte, then sub-blocks
+            _u(data, p + 1, "B")
+            p = _gif_sub_blocks(data, p + 2)
+        elif block == 0x2C:  # image: a frame can reach past the logical screen
+            left, top = _u(data, p + 1, "<H"), _u(data, p + 3, "<H")
+            fw, fh = _u(data, p + 5, "<H"), _u(data, p + 7, "<H")
+            local = _u(data, p + 9, "B")
+            w, h = max(w, left + fw), max(h, top + fh)
+            p += 10 + (3 << ((local & 7) + 1) if local & 0x80 else 0)
+            _u(data, p, "B")  # LZW minimum code size
+            p = _gif_sub_blocks(data, p + 1)
+        else:
+            raise _UnreadableError
+    raise _UnreadableError
+
+
+def _jpeg(data: bytes) -> tuple[int, int]:
+    if data[:2] != b"\xff\xd8":
+        raise _UnreadableError
+    p = 2
+    for _ in range(_MAX_JPEG_SEGMENTS):
+        if _u(data, p, "B") != 0xFF:
+            raise _UnreadableError
+        while _u(data, p, "B") == 0xFF:  # fill bytes
+            p += 1
+        marker = _u(data, p, "B")
+        p += 1
+        if 0xD0 <= marker <= 0xD7 or marker == 0x01:  # no length
+            continue
+        if marker in (0xD9, 0xDA):  # end of image or start of scan before a frame header
+            raise _UnreadableError
+        length = _u(data, p, ">H")
+        if length < 2:
+            raise _UnreadableError
+        if marker in _JPEG_SOF:
+            return _u(data, p + 5, ">H"), _u(data, p + 3, ">H")  # precision at p+2
+        p += length
+    raise _UnreadableError
+
+
+def _bmp(data: bytes) -> tuple[int, int]:
+    if data[:2] != b"BM":
+        raise _UnreadableError
+    dib = _u(data, 14, "<I")
+    if dib == 12:
+        return _u(data, 18, "<H"), _u(data, 20, "<H")
+    if dib >= 40:
+        w = _u(data, 18, "<i")
+        if w <= 0:
+            raise _UnreadableError
+        return w, abs(_u(data, 22, "<i"))
+    raise _UnreadableError
+
+
+def _webp(data: bytes) -> tuple[int, int]:
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise _UnreadableError
+    chunk = data[12:16]
+    if chunk == b"VP8X":
+        # 24-bit fields, each stored as the value minus one
+        w = int.from_bytes(_slice(data, 24, 3), "little") + 1
+        h = int.from_bytes(_slice(data, 27, 3), "little") + 1
+        return w, h
+    if chunk == b"VP8 ":
+        if _slice(data, 23, 3) != b"\x9d\x01\x2a":
+            raise _UnreadableError
+        return _u(data, 26, "<H") & 0x3FFF, _u(data, 28, "<H") & 0x3FFF
+    if chunk == b"VP8L":
+        if _u(data, 20, "B") != 0x2F:
+            raise _UnreadableError
+        b = _u(data, 21, "<I")
+        return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+    raise _UnreadableError
+
+
+def _slice(data: bytes, offset: int, n: int) -> bytes:
+    if offset + n > len(data):
+        raise _UnreadableError
+    return data[offset : offset + n]
+
+
+def _tiff(data: bytes) -> tuple[int, int]:
+    if data[:4] == b"II*\x00":
+        e = "<"
+    elif data[:4] == b"MM\x00*":
+        e = ">"
+    else:  # includes BigTIFF (43), which is not read
+        raise _UnreadableError
+    offset = _u(data, 4, e + "I")
+    seen: set[int] = set()
+    best: tuple[int, int] | None = None
+    while offset:
+        if offset in seen or len(seen) >= _MAX_TIFF_IFDS:
+            raise _UnreadableError
+        seen.add(offset)
+        count = _u(data, offset, e + "H")
+        size: dict[int, int] = {}
+        for i in range(count):
+            entry = offset + 2 + 12 * i
+            tag, kind, n = _u(data, entry, e + "H"), _u(data, entry + 2, e + "H"), 0
+            if tag in (256, 257):
+                n = _u(data, entry + 4, e + "I")
+                if n != 1 or kind not in (3, 4):
+                    raise _UnreadableError
+                fmt = e + ("H" if kind == 3 else "I")
+                size[tag] = _u(data, entry + 8, fmt)
+        if 256 not in size or 257 not in size:
+            raise _UnreadableError
+        page = (size[256], size[257])
+        if best is None or page[0] * page[1] > best[0] * best[1]:
+            best = page
+        offset = _u(data, offset + 2 + 12 * count, e + "I")
+    if best is None:
+        raise _UnreadableError
+    return best
+
+
+_READERS = {
+    ".png": _png,
+    ".gif": _gif,
+    ".jpg": _jpeg,
+    ".jpeg": _jpeg,
+    ".bmp": _bmp,
+    ".webp": _webp,
+    ".tif": _tiff,
+    ".tiff": _tiff,
+}
+
+
+def image_size(ext: str, data: bytes) -> tuple[int, int] | None:
+    """(width, height) from the header for a supported image extension (ASCII-lowercased,
+    with its dot), or ``None`` if the header is unreadable or the extension is not one of them."""
+    reader = _READERS.get(ext)
+    if reader is None:
+        return None
+    try:
+        w, h = reader(data)
+    except _UnreadableError:
+        return None
+    return (w, h) if w > 0 and h > 0 else None
