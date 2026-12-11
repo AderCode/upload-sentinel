@@ -9,7 +9,7 @@ $ upload-sentinel scan -v -e .pdf,.png,.jpg resume.pdf
 
 ======================================================================
   Upload Sentinel — OWASP File Upload Cheat Sheet Compliance
-  resume.pdf  •  245,891 bytes  •  PASS  •  Score: 11/11
+  resume.pdf  •  245,891 bytes  •  PASS  •  0 failed
 ======================================================================
   ✓ [INFO    ] null_byte_injection: No null-byte injection detected
   ✓ [INFO    ] double_extension: No double extension detected
