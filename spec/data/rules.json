@@ -4,6 +4,7 @@
     "max_decompress_size": 104857600,
     "max_decompress_ratio": 100,
     "max_archive_entries": 10000,
+    "max_archive_depth": 3,
     "header_read_bytes": 512,
     "default_max_filename_length": 255,
     "default_max_file_size": 10485760,
