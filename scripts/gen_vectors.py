@@ -1132,6 +1132,14 @@ def build_cases() -> None:
         b"Target='https://example.invalid/t.dotm' Type='http://schemas.openxmlformats.org/"
         b"officeDocument/2006/relationships/attachedTemplate'/></Relationships>"
     )
+    dde_doc = (
+        b"<w:document><w:body><w:p><w:r><w:instrText> DD</w:instrText></w:r><w:r>"
+        b'<w:instrText>EAUTO c:\\x.exe "a"</w:instrText></w:r></w:p></w:body></w:document>'
+    )
+    odt = [
+        ("mimetype", b"application/vnd.oasis.opendocument.text"),
+        ("content.xml", b"<office:document-content/>"),
+    ]
     case(s, "docx_clean", "a plain Office document passes", "a.docx", ooxml(), AO)
     case(
         s,
@@ -1167,6 +1175,41 @@ def build_cases() -> None:
         "template fetched from elsewhere",
         "a.docx",
         ooxml(("word/_rels/settings.xml.rels", template_rel)),
+        AO,
+    )
+    case(s, "docx_dde_split", "a DDE field split across runs", "a.docx", ooxml(doc=dde_doc), AO)
+    case(
+        s,
+        "odt_basic_macro",
+        "OpenDocument Basic macro",
+        "a.odt",
+        [h(make_zip([*odt, ("Basic/Standard/Module1.xml", b"x")]).hex())],
+        AO,
+    )
+    case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
+    case(
+        s,
+        "zip_not_a_document",
+        "an ordinary zip with a Scripts folder gets no active_content",
+        "a.zip",
+        [h(make_zip([("Scripts/run.txt", b"x")]).hex())],
+        AO,
+    )
+    case(
+        s,
+        "rtf_object",
+        "RTF embedding an object",
+        "a.rtf",
+        [t("{\\rtf1{\\object\\objemb{\\*\\objdata 01}}}")],
+        AO,
+    )
+    case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
+    case(
+        s,
+        "legacy_doc",
+        "OLE compound file cannot be checked",
+        "a.doc",
+        [h("d0cf11e0a1b11ae1" + "00" * 504)],
         AO,
     )
 
