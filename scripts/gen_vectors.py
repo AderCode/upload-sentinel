@@ -1099,6 +1099,23 @@ def build_cases() -> None:
         pdf_doc(b"<</S/J#61vaScript>>"),
         AC,
     )
+    objstm_js = zlib.compress(b"3 0 <</S/JavaScript/JS(x)>>", 9)
+    for cid, desc, head, eol in (
+        ("pdf_objstm_bare_cr", "object stream after 'stream' and a lone CR",
+         b"<</Type/ObjStm/N 1/First 4/Filter/FlateDecode>>", b"\r"),
+        ("pdf_objstm_untyped", "object stream without /Type /ObjStm",
+         b"<</N 1/First 4/Filter/FlateDecode>>", b"\n"),
+        ("pdf_objstm_filter_reference", "object stream whose /Filter is an indirect reference",
+         b"<</Type/ObjStm/N 1/First 4/Filter 9 0 R>>", b"\n"),
+    ):  # fmt: skip
+        case(
+            s,
+            cid,
+            desc,
+            "a.pdf",
+            pdf_doc(b"<</Type/Catalog>>", head + b"\nstream" + eol + objstm_js + b"\nendstream"),
+            AC,
+        )
     case(
         s,
         "pdf_objstm_javascript",

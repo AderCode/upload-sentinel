@@ -34,7 +34,10 @@ _PDF_HEADER_WINDOW = 1024
 # A PDF name: "/" then regular characters (anything but white space and delimiters).
 _NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]*)")
 _HEX_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
-_STREAM = re.compile(rb"(?<!end)stream\r?\n")
+# Readers accept the keyword followed by spaces or tabs, then CR LF, LF or a lone CR.
+_STREAM = re.compile(rb"(?<!end)stream[ \t]*(?:\r\n|\r|\n)")
+# A stream key given as an indirect reference: its value is elsewhere in the file.
+_INDIRECT_KEY = re.compile(rb"/(?:Filter|F|DecodeParms|DP)\s+\d+\s+\d+\s+R\b")
 _OBJ = re.compile(rb"\bobj\b")
 
 
@@ -76,8 +79,12 @@ def pdf_active_content(data: bytes, max_bytes: int, max_ratio: int) -> str | Non
         i = bisect.bisect_right(obj_ends, m.start()) - 1
         head = data[obj_ends[i] if i >= 0 else 0 : m.start()]
         names = _names(head)
-        if b"ObjStm" not in names:
+        # Readers know an object stream from the cross-reference table, not its /Type; /First
+        # is the key no other stream has.
+        if b"ObjStm" not in names and b"First" not in names:
             continue
+        if _INDIRECT_KEY.search(head):
+            return "an object stream's encoding is stored elsewhere, so this check cannot read it"
         end = data.find(b"endstream", m.end())
         raw = data[m.end() : end if end != -1 else len(data)]
         filters = names & {
