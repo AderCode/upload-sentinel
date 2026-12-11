@@ -305,9 +305,11 @@ regeneration by eye** — the corpus is only as right as that review.
 
 ## 6. Known limitations
 
-- Every entry is decompressed and must hold exactly its declared size and CRC, but only stored and deflate entries can be checked: encrypted entries, other methods (bzip2, LZMA...) and stored entries with a data descriptor are rejected, which includes some writers that mark stored entries with a descriptor. Archives that use ZIP64 markers in the end record skip the declared-offset and entry-count comparison.
-- Only ZIP-based archives are opened, one level deep: nested archives and the contents of entries are not inspected, and other formats fail `content_not_inspected`.
-- ZIP parsers disagree on malformed input. Entry names with a NUL byte are rejected (`archive_integrity`); other disagreements may remain. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
-- `archive_entry_count` has no vector (a 10,001-entry zip is large); implement and unit-test it separately.
+These are limits of scope: what this specification does not set out to do.
+
+- Only ZIP-based archives are opened (to `max_archive_depth`); every other archive format is rejected with `content_not_inspected`. Of ZIP entries, only stored and deflate are read; encrypted entries and other compression methods are rejected.
+- Inside an archive, a file whose extension has no signature is not type-checked, and nothing inside a file is scanned beyond what §4.6 lists.
+- ZIP parsers disagree on malformed input. Rule for ports: if you cannot parse it cleanly, fail closed (`archive_integrity`).
+- `archive_entry_count` with the default limit has no vector (a 10,001-entry zip is large); the vectors check it with a lowered limit.
 - Image rewriting needs an imaging library and is optional; it is outside the vectors.
 - Magic bytes, content scans and MIME maps are best-effort defence in depth, not malware detection. The optional malware check (§4.7) delegates to an engine the integrator chooses and inherits that engine's blind spots.
