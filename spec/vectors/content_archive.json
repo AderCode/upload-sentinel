@@ -43,6 +43,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -92,6 +97,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -137,6 +147,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -508,6 +523,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -557,6 +577,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": false,
       "severity": "critical"
@@ -602,6 +627,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -660,6 +690,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -710,6 +745,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -768,6 +808,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -818,6 +863,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -876,6 +926,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -930,6 +985,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -975,6 +1035,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1028,6 +1093,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -1073,6 +1143,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1126,6 +1201,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -1171,6 +1251,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1224,6 +1309,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -1269,6 +1359,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1322,6 +1417,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -1367,6 +1467,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1420,6 +1525,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -1465,6 +1575,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1518,6 +1633,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -1563,6 +1683,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1621,6 +1746,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -1675,6 +1805,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -1720,6 +1855,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1778,6 +1918,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -1828,6 +1973,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1886,6 +2036,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -1931,6 +2086,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1984,6 +2144,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -2033,6 +2198,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
@@ -2078,6 +2248,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2132,6 +2307,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2198,6 +2378,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "content_not_inspected",
       "passed": false,
       "severity": "high"
@@ -2260,6 +2445,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "content_not_inspected",
       "passed": false,
       "severity": "high"
@@ -2314,6 +2504,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "archive_bomb",
       "passed": true,
       "severity": "info"
@@ -2359,6 +2554,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2418,6 +2618,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": false,
+      "severity": "high"
+     },
+     {
       "check": "content_not_inspected",
       "passed": false,
       "severity": "high"
@@ -2463,6 +2668,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2520,6 +2730,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }

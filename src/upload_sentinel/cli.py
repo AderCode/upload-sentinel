@@ -212,7 +212,7 @@ def scan(
     files: tuple[str, ...],
     policy: str | None,
     extensions: str | None,
-    max_size: str | None,
+    max_size: str,
     content_type: str | None,
     verbose: bool,
     json_output: bool,

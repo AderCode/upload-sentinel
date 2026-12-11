@@ -773,6 +773,20 @@ def build_cases() -> None:
         SZ,
         declared_size=5000,
     )
+    # No file_size section: the 10 MB default applies.
+    D = pol(magic=False, content=False, filename=False)
+    ten_mb = 10 * 1024 * 1024
+    case(s, "default_exact", "no limit set: exactly 10 MB passes", "a.bin", [rep("41", ten_mb)], D)
+    case(
+        s,
+        "default_over",
+        "no limit set: one byte over 10 MB fails",
+        "a.bin",
+        [rep("41", 10)],
+        D,
+        declared_size=ten_mb + 1,
+    )
+    case(s, "default_empty", "no limit set: an empty file fails", "a.bin", [], D)
 
     # ---------------- magic_bytes ----------------
     M = pol(magic=True, content=False, filename=False)
