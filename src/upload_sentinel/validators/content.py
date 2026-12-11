@@ -89,6 +89,20 @@ def _peek_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> tuple[bytes, bytes]:
     return head, tail
 
 
+def _entry_bytes_at(zf: zipfile.ZipFile, e: zipfile.ZipInfo, start: int, n: int) -> bytes:
+    """``n`` bytes of an entry's data from ``start``, read in bounded pieces so the entry is
+    never held in memory whole."""
+    out = b""
+    pos = 0
+    with zf.open(e) as f:
+        while len(out) < n and (piece := f.read(_READ_PIECE)):
+            lo, hi = max(start - pos, 0), min(start + n - pos, len(piece))
+            if lo < hi:
+                out += piece[lo:hi]
+            pos += len(piece)
+    return out
+
+
 def _is_arj(data: bytes) -> bool:
     """An ARJ archive: 60 EA, a basic header of 1 to 2600 bytes, and that header's CRC-32."""
     if data[:2] != b"\x60\xea" or len(data) < 4:
@@ -646,7 +660,9 @@ def looks_like_zip(data: bytes) -> bool:
     return data[:4] == b"PK\x03\x04" or _has_zip_end_record(data)
 
 
-def _has_zip_end_record(data: bytes, whole: Callable[[], bytes] | None = None) -> bool:
+def _has_zip_end_record(
+    data: bytes, read_at: Callable[[int, int], bytes] | None = None, total: int = 0
+) -> bool:
     """True if an end record sits where readers look for one and looks real.
 
     A record looks real if both disk numbers are 0 or 0xFFFF, or if it leads to its central
@@ -655,12 +671,12 @@ def _has_zip_end_record(data: bytes, whole: Callable[[], bytes] | None = None) -
     ZIP64 locator just before it. A signature in random bytes passes neither test by chance.
     The disk numbers are not trusted on their own: lenient readers ignore them.
 
-    ``data`` may be just the last ``_EOCD_SEARCH`` bytes of something larger; ``whole`` then
-    returns all of it, read only if a directory would start before those bytes.
+    ``data`` may be just the last ``_EOCD_SEARCH`` bytes of something ``total`` bytes long;
+    ``read_at(start, n)`` then returns ``n`` bytes of the whole from ``start``, asked only if a
+    directory would start before ``data``.
     """
     start = max(0, len(data) - _EOCD_SEARCH)
     p = data.rfind(_EOCD, start)
-    full: bytes | None = None
     while p != -1:
         if p + 22 <= len(data):
             disk, cd_disk, _, _, cd_size, cd_offset = struct.unpack_from("<4H2I", data, p + 4)
@@ -671,13 +687,11 @@ def _has_zip_end_record(data: bytes, whole: Callable[[], bytes] | None = None) -
             if p - cd_size >= 0:
                 if data[p - cd_size : p - cd_size + 4] == _CENTRAL_HEADER:
                     return True
-            elif whole is not None:
-                if full is None:
-                    full = whole()
-                q = len(full) - len(data) + p
-                if q - cd_size >= 0 and full[q - cd_size : q - cd_size + 4] == _CENTRAL_HEADER:
+            elif read_at is not None:
+                q = total - len(data) + p
+                if q - cd_size >= 0 and read_at(q - cd_size, 4) == _CENTRAL_HEADER:
                     return True
-            if whole is None and data[cd_offset : cd_offset + 4] == _CENTRAL_HEADER:
+            if read_at is None and data[cd_offset : cd_offset + 4] == _CENTRAL_HEADER:
                 return True
         p = data.rfind(_EOCD, start, p + 3)
     return False
@@ -884,7 +898,7 @@ class ContentValidator:
                 scannable
                 or head[:8] == CFB_SIGNATURE
                 or head[:4] == b"PK\x03\x04"
-                or _has_zip_end_record(tail, functools.partial(zf.read, e))
+                or _has_zip_end_record(tail, functools.partial(_entry_bytes_at, zf, e), e.file_size)
             ):
                 continue
             inner_ext = scannable[0] if scannable else inner_exts[0]
@@ -970,7 +984,7 @@ class ContentValidator:
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(
-                        tail, functools.partial(zf.read, e)
+                        tail, functools.partial(_entry_bytes_at, zf, e), e.file_size
                     )
                     inner = zf.read(e) if is_zip and depth < self.max_archive_depth else b""
                 except Exception:  # verified above, so this is never expected; never a pass

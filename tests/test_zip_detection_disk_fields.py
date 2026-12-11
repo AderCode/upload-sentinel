@@ -67,3 +67,22 @@ def test_an_end_record_signature_in_random_bytes_is_not_a_zip():
         + rng[3000:3100]
     )
     assert failed(junk, "data.bin") == set()
+
+
+def test_following_a_directory_back_does_not_hold_the_entry_in_memory():
+    import random
+    import tracemalloc
+
+    rng = random.Random(1)  # noqa: S311
+    block = rng.randbytes(16384)
+    body = b"".join(block + rng.randbytes(200) for _ in range(1900))  # ~31 MB, compresses ~47x
+    # An end record pointing 31 MB back, at bytes that are not a central directory.
+    end = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 1, 1, len(body) - 1000, 0, 0)
+    outer = zip_bytes(**{"data.bin": body + end})
+    tracemalloc.start()
+    try:
+        S.validate_bytes(outer, "a.zip")
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 16_000_000
