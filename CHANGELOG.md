@@ -20,6 +20,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- **Breaking: renamed archives in formats nothing here parses fail.** gzip, 7-Zip, RAR, xz, Zstandard, bzip2, tar, Cabinet, lzip, Unix compress and ISO 9660 data now fails `content_not_inspected` (high) under any name, recognised by its bytes (`uninspected_archive_signatures` in `rules.json`). Before, a `.tar.gz` holding `../../evil.php` renamed `notes.txt` passed.
 - **Breaking: archive checks follow the content, not just the name.** Data a ZIP reader could open (it starts with a local file header, or has a ZIP end record where readers look for one) now gets the archive checks under any name. Before, a ZIP renamed `.txt` or `.csv`, or appended to an image, passed with only a LOW "cannot verify" finding even when it held `../` paths or `.php` files. ZIP-based formats outside the archive list (`.epub`, `.apk`, ...) are now inspected too, so one holding names on the dangerous list (an EPUB's `.xhtml` pages) fails `archive_dangerous_contents`.
 - `rewrite_images` without Pillow now stops start-up (`ImportError`, a clean error in the CLI and service). Before, each image got a LOW finding and the upload passed without the requested check.
 - `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.

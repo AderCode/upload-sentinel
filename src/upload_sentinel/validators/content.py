@@ -44,6 +44,20 @@ MAX_ARCHIVE_ENTRIES: int = _LIMITS["max_archive_entries"]  # Max files in an arc
 
 _ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
 _UNINSPECTED_EXTS = frozenset(_RULES["uninspected_archive_extensions"])
+_UNINSPECTED_SIGNATURES = [
+    (sig["description"], [(p["offset"], bytes.fromhex(p["hex"])) for p in sig["parts"]])
+    for sig in _RULES["uninspected_archive_signatures"]
+]
+
+
+def uninspected_archive_format(data: bytes) -> str | None:
+    """Name of an archive format nothing here parses, recognised by its bytes, or None."""
+    for description, parts in _UNINSPECTED_SIGNATURES:
+        if all(data[off : off + len(sig)] == sig for off, sig in parts):
+            return description
+    return None
+
+
 _IMAGE_EXTS = frozenset(_RULES["image_extensions"])
 _SVG_EXTS = frozenset(_RULES["svg_extensions"])
 _HTML_EXTS = frozenset(_RULES["html_extensions"])
@@ -426,6 +440,18 @@ class ContentValidator:
                     f"Archive format '{ext}' cannot be inspected; its contents are unknown",
                     "Only ZIP-based archives are opened. Allow this format only with content "
                     "checks off for it, and scan it with another tool.",
+                )
+            ]
+        renamed = uninspected_archive_format(data)
+        if renamed is not None:
+            return [
+                _fail(
+                    "content_not_inspected",
+                    ValidationSeverity.HIGH,
+                    f"File is a {renamed} archive, which cannot be inspected; its contents are "
+                    "unknown",
+                    "Recognised by its bytes, whatever the file is named. Only ZIP-based "
+                    "archives are opened.",
                 )
             ]
         if ext in _ARCHIVE_EXTS or looks_like_zip(data):
