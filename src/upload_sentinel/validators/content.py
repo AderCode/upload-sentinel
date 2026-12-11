@@ -83,11 +83,45 @@ def _peek_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> tuple[bytes, bytes]:
     return head, tail
 
 
+def _is_arj(data: bytes) -> bool:
+    """An ARJ archive: 60 EA, a basic header of 1 to 2600 bytes, and that header's CRC-32."""
+    if data[:2] != b"\x60\xea" or len(data) < 4:
+        return False
+    (size,) = struct.unpack_from("<H", data, 2)
+    if not 1 <= size <= 2600 or len(data) < 8 + size:
+        return False
+    return zlib.crc32(data[4 : 4 + size]) == struct.unpack_from("<I", data, 4 + size)[0]
+
+
+# Dictionary sizes xz accepts when it decides by itself whether a file is .lzma: 2^n or
+# 2^n + 2^(n-1). tar's --lzma goes through that decision, so so does this check.
+_LZMA_DICT_SIZES = frozenset(
+    size for n in range(12, 32) for size in (1 << n, (1 << n) + (1 << (n - 1)))
+)
+
+
+def _is_lzma_alone(data: bytes) -> bool:
+    """A raw LZMA (.lzma) stream as xz recognises one: a properties byte below 225 with
+    lc + lp at most 4, one of those dictionary sizes from 4 KiB, an uncompressed size that is
+    unknown or at most 256 GiB, and a first data byte of 0 (the range coder starts with it)."""
+    if len(data) < 14 or data[0] >= 225 or data[13] != 0:
+        return False
+    lc, lp = data[0] % 9, data[0] // 9 % 5
+    if lc + lp > 4:
+        return False
+    dict_size, usize = struct.unpack_from("<IQ", data, 1)
+    return dict_size in _LZMA_DICT_SIZES and (usize == 2**64 - 1 or usize <= 1 << 38)
+
+
 def uninspected_archive_format(data: bytes) -> str | None:
     """Name of an archive format nothing here parses, recognised by its bytes, or None."""
     for description, parts in _UNINSPECTED_SIGNATURES:
         if all(data[off : off + len(sig)] == sig for off, sig in parts):
             return description
+    if _is_arj(data):
+        return "ARJ"
+    if _is_lzma_alone(data):
+        return "LZMA"
     return None
 
 
