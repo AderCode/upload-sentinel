@@ -699,6 +699,318 @@
    }
   },
   {
+   "id": "content_image/pixels_at_limit",
+   "description": "10 x 10 at a 100-pixel limit passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a0000000d494844520000000a0000000a0802000000025058ea"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/pixels_over_limit",
+   "description": "11 x 10 at a 100-pixel limit fails",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a0000000d494844520000000b0000000a0802000000ed9233d4"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/gif_frame_past_screen",
+   "description": "a frame past the screen counts",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.gif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "474946383961050005000000002c3c000000010001000002024c01003b"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_over_limit",
+   "description": "JPEG frame header over the limit",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080006001401011100"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/bmp_top_down_over",
+   "description": "negative (top-down) height counts by size",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bmp",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "424d3a0000000000000036000000280000000a000000f5ffffff01001800000000000400000000000000000000000000000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_largest_page",
+   "description": "the largest TIFF page counts",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a0008000000020000010400010000000500000001010400010000000500000026000000020000010400010000001400000001010400010000001400000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_image/polyglot_non_gif",
    "description": "PK in a non-GIF is not a GIFAR",
    "policy": {
