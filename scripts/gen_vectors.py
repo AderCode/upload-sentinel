@@ -49,9 +49,38 @@ def fl(name: str) -> dict[str, Any]:
 
 
 PDF = [t("%PDF-1.4\n%%EOF\n")]
-PNG = [h("89504e470d0a1a0a"), rep("00", 32)]
-JPG = [h("ffd8ffe000104a46494600"), rep("00", 16)]
-GIF = [t("GIF89a"), rep("00", 16)]
+# Smallest real headers (1 x 1 pixel), so image cases pass the image_dimensions check and keep
+# testing what they were written for.
+_IHDR = b"IHDR" + struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+PNG = [
+    h(
+        "89504e470d0a1a0a"
+        + (struct.pack(">I", 13) + _IHDR + struct.pack(">I", zlib.crc32(_IHDR))).hex()
+    )
+]
+JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100")]
+GIF = [h(b"GIF89a".hex() + struct.pack("<HHBBB", 1, 1, 0, 0, 0).hex() + "3b")]
+BMP = [
+    h(
+        (
+            b"BM"
+            + struct.pack("<IHHI", 58, 0, 0, 54)
+            + struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0)
+        ).hex()
+    ),
+    rep("00", 4),
+]
+TIF = [
+    h(
+        (
+            b"II*\x00"
+            + struct.pack("<IH", 8, 2)
+            + struct.pack("<HHII", 256, 4, 1, 1)
+            + struct.pack("<HHII", 257, 4, 1, 1)
+            + struct.pack("<I", 0)
+        ).hex()
+    )
+]
 
 
 # ---- policies -----------------------------------------------------------------
@@ -1164,14 +1193,14 @@ def build_cases() -> None:
         PNG + [t("<script>"), t("<?php"), t("<html>")],
         C,
     )
-    case(s, "bmp_clean", "bmp is an image extension", "a.bmp", [t("BM"), rep("00", 20)], C)
-    case(s, "tiff_php", "tiff is an image extension", "a.tiff", [t("II*\u0000"), t("<?php")], C)
+    case(s, "bmp_clean", "bmp is an image extension", "a.bmp", BMP, C)
+    case(s, "tiff_php", "tiff is an image extension", "a.tiff", TIF + [t("<?php")], C)
     case(
         s,
         "gifar",
         "GIF that is also a ZIP/JAR",
         "a.gif",
-        [t("GIF89a"), rep("00", 10), t("PK\u0003\u0004"), rep("00", 10)],
+        GIF + [t("PK\u0003\u0004"), rep("00", 10)],
         C,
     )
     case(
@@ -1179,7 +1208,7 @@ def build_cases() -> None:
         "gifar_outside_window",
         "PK marker beyond the first 512 bytes is not flagged",
         "a.gif",
-        [t("GIF89a"), rep("00", 600), t("PK\u0003\u0004")],
+        GIF + [rep("00", 600), t("PK\u0003\u0004")],
         C,
     )
     case(

@@ -402,13 +402,7 @@
     "content_type": "application/pdf",
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      }
     ]
    },
