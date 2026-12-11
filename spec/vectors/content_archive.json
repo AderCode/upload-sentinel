@@ -868,6 +868,11 @@
       "check": "archive_dangerous_contents",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "archive_type_mismatch",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
@@ -1092,6 +1097,291 @@
      },
      {
       "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/entry_php_as_png",
+   "description": "PHP inside, named .png",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150dbbd3bbb1c0000001a0000000c000000696d672f6c6f676f2e706e67b3b12fc8285028ae2c2e49cdd5508977770d89368cd5b456b0b70300504b0102140314000000080000002150dbbd3bbb1c0000001a0000000c0000000000000000000000800100000000696d672f6c6f676f2e706e67504b050600000000010001003a000000460000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_type_mismatch",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/entry_real_png",
+   "description": "a real PNG inside passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150bd695be020000000210000000c000000696d672f6c6f676f2e706e67eb0cf073e7e592e2626060e0f5f470096260606004610e2606068609e5c1f700504b0102140314000000080000002150bd695be020000000210000000c0000000000000000000000800100000000696d672f6c6f676f2e706e67504b050600000000010001003a0000004a0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/entry_xml_without_declaration",
+   "description": "XML parts need no declaration",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150115ee74c090000000700000008000000646174612e786d6cb329cacf2fd1b70300504b0102140314000000080000002150115ee74c0900000007000000080000000000000000000000800100000000646174612e786d6c504b05060000000001000100360000002f0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/entry_empty_pdf",
+   "description": "an empty .pdf entry has no signature",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215000000000020000000000000009000000656d7074792e7064660300504b0102140314000000080000002150000000000200000000000000090000000000000000000000800100000000656d7074792e706466504b0506000000000100010037000000290000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_type_mismatch",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/nested_entry_mismatch",
+   "description": "checked in nested zips too",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150696e0a41490000007000000006000000696e2e7a69700bf0666611616060e0606060500c889dbda19f8581818189818181958181a1422fab20fd732f13438037239308336e8530d0c0c800d316e0cdca06e23032303218333030a883150000504b0102140314000000080000002150696e0a414900000070000000060000000000000000000000800100000000696e2e7a6970504b05060000000001000100340000006d0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_type_mismatch",
       "passed": false,
       "severity": "high"
      }
@@ -3268,6 +3558,11 @@
      },
      {
       "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "archive_type_mismatch",
       "passed": false,
       "severity": "high"
      }

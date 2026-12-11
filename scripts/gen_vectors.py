@@ -362,7 +362,9 @@ def write_files() -> None:
         "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
         "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
         "zip_double_ext.zip": make_zip([("ok.txt", b"x"), ("img/shell.php.jpg", b"x")]),
-        "zip_multi_dot_ok.zip": make_zip([("archive.tar.gz", b"x"), ("v1.2.3.txt", b"x")]),
+        "zip_multi_dot_ok.zip": make_zip(
+            [("report.final.v2.pdf", b"%PDF-1.4\n%%EOF\n"), ("v1.2.3.txt", b"x")]
+        ),
         "docx_normal.docx": make_zip(
             [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
         ),
@@ -1357,6 +1359,48 @@ def build_cases() -> None:
         "a cut-off zip inside fails integrity",
         "a.zip",
         [h(make_zip([("inner.zip", broken)], compress=False).hex())],
+        C,
+    )
+    # Files inside must be the type their name says, like uploads (ASVS 5.2.2).
+    png = bytes.fromhex(PNG[0]["hex"])
+    case(
+        s,
+        "entry_php_as_png",
+        "PHP inside, named .png",
+        "a.zip",
+        [h(make_zip([("img/logo.png", b"<?php system($_GET[1]); ?>")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_real_png",
+        "a real PNG inside passes",
+        "a.zip",
+        [h(make_zip([("img/logo.png", png)]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_xml_without_declaration",
+        "XML parts need no declaration",
+        "a.zip",
+        [h(make_zip([("data.xml", b"<root/>")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_empty_pdf",
+        "an empty .pdf entry has no signature",
+        "a.zip",
+        [h(make_zip([("empty.pdf", b"")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "nested_entry_mismatch",
+        "checked in nested zips too",
+        "a.zip",
+        [h(make_zip([("in.zip", make_zip([("x.jpg", b"MZ")]))]).hex())],
         C,
     )
     # Archive formats nothing here parses fail under any name, recognised by their bytes.

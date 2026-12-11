@@ -27,6 +27,18 @@ RIFF_FORM_TYPES: dict[str, bytes] = _spec.riff_form_types()
 HEADER_READ_BYTES: int = _spec.rules()["limits"]["header_read_bytes"]
 
 
+def signature_match(expected: list[tuple[int, bytes, str]], ext: str, header: bytes) -> str | None:
+    """The description of the first signature in ``expected`` that ``header`` matches, or
+    None. A ``RIFF`` signature also needs the extension's form type at bytes 8-12."""
+    for offset, sig, desc in expected:
+        if len(header) >= offset + len(sig) and header[offset : offset + len(sig)] == sig:
+            form = RIFF_FORM_TYPES.get(ext)
+            if sig == b"RIFF" and form is not None and header[8:12] != form:
+                continue
+            return desc
+    return None
+
+
 class MagicBytesValidator:
     """Validates file signatures (magic bytes) against expected types.
 
@@ -96,19 +108,8 @@ class MagicBytesValidator:
             )
             return findings
 
-        # Check if any expected signature matches
-        matched = False
-        matched_desc = ""
-        for offset, sig, desc in expected:
-            if len(header) >= offset + len(sig) and header[offset : offset + len(sig)] == sig:
-                form = RIFF_FORM_TYPES.get(ext)
-                if sig == b"RIFF" and form is not None and header[8:12] != form:
-                    continue
-                matched = True
-                matched_desc = desc
-                break
-
-        if matched:
+        matched_desc = signature_match(expected, ext, header)
+        if matched_desc is not None:
             findings.append(
                 ValidationFinding(
                     check="magic_bytes",

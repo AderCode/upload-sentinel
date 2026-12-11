@@ -21,6 +21,13 @@
     ".jar",
     ".war"
   ],
+  "archive_entry_signature_exempt": {
+    "description": "Extensions whose signature is optional text (an XML declaration), so files inside archives are not held to it.",
+    "extensions": [
+      ".xml",
+      ".svg"
+    ]
+  },
   "uninspected_archive_extensions": [
     ".7z",
     ".rar",
