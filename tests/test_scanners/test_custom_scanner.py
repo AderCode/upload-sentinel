@@ -34,7 +34,7 @@ def readme_example() -> str:
 
 
 def sentinel_with(scanner: Scanner) -> UploadSentinel:
-    return UploadSentinel(allowed_extensions=[".txt"], scan_malware=scanner)
+    return UploadSentinel(allowed_extensions=[".txt"], scanner=scanner)
 
 
 def malware_findings(result):

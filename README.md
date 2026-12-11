@@ -118,7 +118,7 @@ sentinel = UploadSentinel(
     allowed_extensions=[".pdf", ".docx", ".png", ".jpg"],
     max_file_size="10MB",
     check_magic_bytes=True,
-    sanitize_filename=True,
+    check_filename=True,
     check_content=True,
 )
 
@@ -317,7 +317,7 @@ rules:
 
 `engine: command` runs a program, so a policy is not enough on its own: also set `UPLOAD_SENTINEL_ALLOW_COMMAND=1` in the environment of the CLI or service, or start-up stops. That way, someone who can only edit a policy file cannot make the service run programs.
 
-From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")`, `IcapScanner("icap://av.internal/avscan")`, `HttpScanner(...)` or `CommandScanner(...)` (below), all from `upload_sentinel.scanners`.
+From Python: `UploadSentinel(scanner=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")`, `IcapScanner("icap://av.internal/avscan")`, `HttpScanner(...)` or `CommandScanner(...)` (below), all from `upload_sentinel.scanners`.
 
 `IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. For servers that demand a client certificate (mutual TLS), both `IcapScanner` and `HttpScanner` take `cert_file=`, `key_file=` and `key_password=`. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
 
@@ -327,7 +327,7 @@ From Python: `UploadSentinel(scan_malware=ClamdScanner("127.0.0.1:3310"))`, `Yar
 
 ### Bring your own scanner
 
-Any engine works from Python, not just the built-in ones: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scan_malware`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
+Any engine works from Python, not just the built-in ones: a vendor SDK, an internal scanning service, a hash blocklist. Write a class with one method, `scan(data: bytes) -> list[str]`, and pass it as `scanner`. It follows the `Scanner` protocol in `upload_sentinel.scanners`:
 
 - Return the names of what matched. An empty list means nothing matched, and it is the **only** answer that passes.
 - Raise on any problem (unreachable, timed out, unexpected reply). The upload then fails with `malware_scan_failed`.
@@ -355,7 +355,7 @@ class HashBlocklistScanner:
 KNOWN_BAD = b"%PDF-1.7 pretend this is a known-bad file"
 sentinel = UploadSentinel(
     allowed_extensions=[".pdf"],
-    scan_malware=HashBlocklistScanner([hashlib.sha256(KNOWN_BAD).hexdigest()]),
+    scanner=HashBlocklistScanner([hashlib.sha256(KNOWN_BAD).hexdigest()]),
 )
 result = sentinel.validate_bytes(KNOWN_BAD, "report.pdf")
 print(result.passed)  # False: malware_detected

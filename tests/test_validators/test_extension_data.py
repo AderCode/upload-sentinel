@@ -20,8 +20,8 @@ def failed(sentinel, name, data=b"x"):
     return {f.check for f in sentinel.validate_bytes(data, name).failed_checks}
 
 
-BLOCKLIST = UploadSentinel(check_magic_bytes=False, check_content=False, sanitize_filename=False)
-ALLOW_JPG = UploadSentinel(allowed_extensions=[".jpg", ".ini", ".txt"], sanitize_filename=False)
+BLOCKLIST = UploadSentinel(check_magic_bytes=False, check_content=False, check_filename=False)
+ALLOW_JPG = UploadSentinel(allowed_extensions=[".jpg", ".ini", ".txt"], check_filename=False)
 
 
 @pytest.mark.parametrize(

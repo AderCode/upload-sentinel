@@ -173,13 +173,13 @@ class TestConfiguration:
 
 class TestEndToEnd:
     def test_a_detection_fails_the_upload(self):
-        result = UploadSentinel(scan_malware=exits(1, "x: EICAR FOUND\n")).validate_bytes(
+        result = UploadSentinel(scanner=exits(1, "x: EICAR FOUND\n")).validate_bytes(
             b"%PDF-1.4 x", "a.pdf"
         )
         assert not result.passed
         assert any(f.check == "malware_detected" for f in result.findings)
 
     def test_a_broken_scanner_fails_the_upload(self):
-        result = UploadSentinel(scan_malware=exits(2)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
+        result = UploadSentinel(scanner=exits(2)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_scan_failed" for f in result.findings)

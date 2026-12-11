@@ -311,7 +311,7 @@ class Policy:
     max_file_size: int | str = MAX_FILE_SIZE
 
     # Filename
-    sanitize_filename: bool = True
+    check_filename: bool = True
     max_filename_length: int = 255
     allowed_filename_chars: str | None = None
 
@@ -430,7 +430,7 @@ class Policy:
 
         # Filename
         fn_rules = sections["filename"]
-        policy.sanitize_filename = _bool(fn_rules, "sanitize", True)
+        policy.check_filename = _bool(fn_rules, "sanitize", True)
         max_length = fn_rules.get("max_length", 255)
         if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 1:
             raise ValueError("Invalid policy: rules.filename.max_length must be an integer >= 1")
@@ -493,7 +493,7 @@ class Policy:
 
         # Filename
         rules["filename"] = {
-            "sanitize": self.sanitize_filename,
+            "sanitize": self.check_filename,
             "max_length": self.max_filename_length,
         }
         if self.allowed_filename_chars:

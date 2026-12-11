@@ -85,8 +85,8 @@ class IcapScanner:
     def __init__(
         self,
         url: str,
-        timeout: float = 10.0,
         *,
+        timeout: float = 10.0,
         ca_file: str | None = None,
         cert_file: str | None = None,
         key_file: str | None = None,

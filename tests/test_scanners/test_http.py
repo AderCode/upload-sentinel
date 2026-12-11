@@ -244,12 +244,12 @@ class TestConfiguration:
 class TestEndToEnd:
     def test_a_detection_fails_the_upload(self, api):
         s = api((200, {"status": "infected"}))
-        result = UploadSentinel(scan_malware=scanner(s.url)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
+        result = UploadSentinel(scanner=scanner(s.url)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_detected" for f in result.findings)
 
     def test_an_unknown_verdict_fails_the_upload(self, api):
         s = api((200, {"status": "queued"}))
-        result = UploadSentinel(scan_malware=scanner(s.url)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
+        result = UploadSentinel(scanner=scanner(s.url)).validate_bytes(b"%PDF-1.4 x", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_scan_failed" for f in result.findings)

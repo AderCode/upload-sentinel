@@ -235,7 +235,7 @@ def scan(
             allowed_extensions=allowed_ext,
             max_file_size=max_size,
             check_magic_bytes=True,
-            sanitize_filename=True,
+            check_filename=True,
             check_content=not no_content,
         )
 
@@ -299,7 +299,7 @@ def init(output: str, extensions: str, max_size: str) -> None:
         allowed_extensions=allowed_ext,
         max_file_size=max_size,
         check_magic_bytes=True,
-        sanitize_filename=True,
+        check_filename=True,
         check_content=True,
         max_filename_length=200,
         check_double_extensions=True,
@@ -342,7 +342,7 @@ def audit(policy: str | None) -> None:
         "Extension Validation": True,  # without an allowlist, the built-in blocklist applies
         "Content-Type Validation": bool(p.allowed_content_types),
         "File Signature Validation": p.check_magic_bytes,
-        "Filename Safety": p.sanitize_filename,
+        "Filename Safety": p.check_filename,
         "File Content Validation": p.check_content,
         "Upload and Download Limits": p.max_file_size is not None,
         "Antivirus / Sandbox": p.malware_engine is not None,
