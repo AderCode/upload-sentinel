@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import threading
+from collections import OrderedDict
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationResult
 from upload_sentinel.policy import Policy
@@ -27,6 +30,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 
+class _Validator(Protocol):
+    def validate(self, upload: UploadInput) -> list[ValidationFinding]: ...
+
+
 class _Background:
     """Runs ``fn(arg)`` on a daemon thread; ``wait()`` returns its result or raises its error."""
 
@@ -47,6 +54,45 @@ class _Background:
         if self._error is not None:
             raise self._error
         return self._result
+
+
+class _ResultCache:
+    """A bounded, thread-safe map from an upload's key to its local findings (oldest dropped
+    first). Findings are copied in and out, so callers cannot change what is stored."""
+
+    def __init__(self, size: int) -> None:
+        self._size = size
+        self._entries: OrderedDict[bytes, list[ValidationFinding]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def key(upload: UploadInput) -> bytes:
+        h = hashlib.sha256()
+        for part in (
+            upload.filename.encode("utf-8", "surrogatepass"),
+            (upload.content_type or "").encode("utf-8", "surrogatepass"),
+        ):
+            h.update(len(part).to_bytes(8, "little"))
+            h.update(part)
+        h.update(b"\x01" if upload.content_type is None else b"\x00")
+        h.update(upload.data)
+        return h.digest()
+
+    def get(self, key: bytes) -> list[ValidationFinding] | None:
+        with self._lock:
+            found = self._entries.get(key)
+            if found is None:
+                return None
+            self._entries.move_to_end(key)
+        return [dataclasses.replace(f) for f in found]
+
+    def put(self, key: bytes, findings: list[ValidationFinding]) -> None:
+        stored = [dataclasses.replace(f) for f in findings]
+        with self._lock:
+            self._entries[key] = stored
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._size:
+                self._entries.popitem(last=False)
 
 
 def _scanner_from_policy(policy: Policy) -> Scanner | None:
@@ -174,7 +220,11 @@ class UploadSentinel:
         max_archive_entries: int = MAX_ARCHIVE_ENTRIES,
         max_archive_depth: int = MAX_ARCHIVE_DEPTH,
         scanner: Scanner | None = None,
+        cache_size: int = 0,
     ) -> None:
+        if type(cache_size) is not int or cache_size < 0:
+            raise ValueError("cache_size must be a whole number of results, 0 or more")
+        self._cache = _ResultCache(cache_size) if cache_size else None
         self._validators: list[
             ExtensionValidator
             | ContentTypeValidator
@@ -251,11 +301,14 @@ class UploadSentinel:
             self._validators.append(MalwareValidator(scanner))
 
     @classmethod
-    def from_policy(cls, policy_path: str | Path | Policy) -> UploadSentinel:
+    def from_policy(
+        cls, policy_path: str | Path | Policy, *, cache_size: int = 0
+    ) -> UploadSentinel:
         """Create an UploadSentinel from a YAML policy file (or an already-parsed Policy)."""
         policy = policy_path if isinstance(policy_path, Policy) else Policy.load(policy_path)
         return cls(
             scanner=_scanner_from_policy(policy),
+            cache_size=cache_size,
             allowed_extensions=policy.allowed_extensions,
             blocked_extensions=policy.blocked_extensions,
             allowed_content_types=policy.allowed_content_types,
@@ -328,23 +381,43 @@ class UploadSentinel:
         A built-in malware scanner mostly waits on another program or service, so it starts
         first, on its own thread, and the other checks run meanwhile; its findings still come
         last. Other scanners run in order on the calling thread, which they may rely on.
+
+        With ``cache_size``, the other checks' findings for an upload seen before (same bytes,
+        name and content type) are reused. The malware scan always runs, since signatures
+        change.
         """
         result = ValidationResult(filename=upload.filename, file_size=upload.size)
         validators = self._validators
-        last = validators[-1] if validators else None
-        if (
-            isinstance(last, MalwareValidator)
+        malware = (
+            validators[-1] if validators and isinstance(validators[-1], MalwareValidator) else None
+        )
+        local = validators[:-1] if malware is not None else validators
+        overlap = (
+            malware is not None
             and len(validators) > 1
-            and type(last.scanner).__module__.startswith("upload_sentinel.scanners.")
-        ):
-            scan = _Background(last.validate, upload)
-            try:
-                for validator in validators[:-1]:
-                    result.findings.extend(validator.validate(upload))
-            finally:
-                malware_findings = scan.wait()
+            and type(malware.scanner).__module__.startswith("upload_sentinel.scanners.")
+        )
+        scan = _Background(malware.validate, upload) if overlap and malware is not None else None
+        try:
+            result.findings.extend(self._local_findings(local, upload))
+        finally:
+            malware_findings = scan.wait() if scan is not None else None
+        if malware is not None:
+            if malware_findings is None:
+                malware_findings = malware.validate(upload)
             result.findings.extend(malware_findings)
-            return result
-        for validator in validators:
-            result.findings.extend(validator.validate(upload))
         return result
+
+    def _local_findings(
+        self, validators: Sequence[_Validator], upload: UploadInput
+    ) -> list[ValidationFinding]:
+        key = None
+        if self._cache is not None and not upload.truncated:
+            key = _ResultCache.key(upload)
+            cached = self._cache.get(key)
+            if cached is not None:
+                return cached
+        findings = [f for validator in validators for f in validator.validate(upload)]
+        if key is not None and self._cache is not None:
+            self._cache.put(key, findings)
+        return findings

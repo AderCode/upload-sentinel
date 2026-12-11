@@ -414,13 +414,29 @@ def audit(policy: str | None) -> None:
     "process, so use about one per CPU core for many uploads at once.",
 )
 @click.option(
+    "--cache-size",
+    envvar="UPLOAD_SENTINEL_CACHE_SIZE",
+    default=0,
+    show_default=True,
+    type=click.IntRange(0, 10_000_000),
+    help="Remember the checks' findings for this many recent uploads (or set "
+    "UPLOAD_SENTINEL_CACHE_SIZE), so an identical upload is not checked again; the malware "
+    "scan still runs. 0 turns it off. Per worker process.",
+)
+@click.option(
     "--allow-unauthenticated",
     is_flag=True,
     help="Listen on a non-loopback address without an API key (only when something in front "
     "of the service already controls who can reach it).",
 )
 def serve(
-    policy: str, host: str, port: int, api_key_env: str, workers: int, allow_unauthenticated: bool
+    policy: str,
+    host: str,
+    port: int,
+    api_key_env: str,
+    workers: int,
+    cache_size: int,
+    allow_unauthenticated: bool,
 ) -> None:
     """Run an HTTP validation service (requires: pip install upload-sentinel[serve])."""
     import os
@@ -436,7 +452,12 @@ def serve(
     try:
         import uvicorn
 
-        from upload_sentinel.server import SERVE_KEY_ENV_ENV, SERVE_POLICY_ENV, create_app
+        from upload_sentinel.server import (
+            SERVE_CACHE_ENV,
+            SERVE_KEY_ENV_ENV,
+            SERVE_POLICY_ENV,
+            create_app,
+        )
     except ImportError as e:
         raise click.ClickException(
             "The server needs extra dependencies. Install with: "
@@ -444,7 +465,7 @@ def serve(
         ) from e
 
     try:
-        app = create_app(policy, api_key=os.environ.get(api_key_env) or None)
+        app = create_app(policy, api_key=os.environ.get(api_key_env) or None, cache_size=cache_size)
     except (ValueError, ImportError, OSError) as e:
         raise click.ClickException(f"Cannot start with this policy: {e}") from e
     if not os.environ.get(api_key_env) and not loopback:
@@ -461,6 +482,7 @@ def serve(
 
     os.environ[SERVE_POLICY_ENV] = str(Path(policy).resolve())
     os.environ[SERVE_KEY_ENV_ENV] = api_key_env
+    os.environ[SERVE_CACHE_ENV] = str(cache_size)
     uvicorn.run(
         "upload_sentinel.server:app_from_environment",
         factory=True,
