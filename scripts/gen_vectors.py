@@ -137,6 +137,7 @@ def pol(
     null: bool = True,
     max_pixels: int | None = None,
     active: bool = False,
+    content_opts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     rules: dict[str, Any] = {}
     ext: dict[str, Any] = {}
@@ -174,6 +175,8 @@ def pol(
         rules["content"] = {"max_image_pixels": max_pixels}
     elif active:
         rules["content"] = {"block_active_content": True}
+    elif content_opts:
+        rules["content"] = dict(content_opts)
     return {"version": "1", "rules": rules}
 
 
@@ -1401,6 +1404,49 @@ def build_cases() -> None:
         "checked in nested zips too",
         "a.zip",
         [h(make_zip([("in.zip", make_zip([("x.jpg", b"MZ")]))]).hex())],
+        C,
+    )
+    # The archive limits can be set per policy.
+    rows = b"".join(b"row %d,%d,ok\n" % (i % 97, i % 13) for i in range(5000))  # about 17:1
+    three = make_zip([("a.txt", b"x"), ("b.txt", b"x"), ("c.txt", b"x")])
+    case(
+        s,
+        "limit_entries",
+        "max_archive_entries: 2",
+        "a.zip",
+        [h(three.hex())],
+        pol(magic=False, filename=False, content_opts={"max_archive_entries": 2}),
+    )
+    case(
+        s,
+        "limit_depth",
+        "max_archive_depth: 1 leaves a nested zip unopened",
+        "a.zip",
+        [h(make_zip([("in.zip", make_zip([("a.txt", b"x")]))]).hex())],
+        pol(magic=False, filename=False, content_opts={"max_archive_depth": 1}),
+    )
+    case(
+        s,
+        "limit_ratio",
+        "max_compression_ratio: 10",
+        "a.zip",
+        [h(make_zip([("a.txt", rows)]).hex())],
+        pol(magic=False, filename=False, content_opts={"max_compression_ratio": 10}),
+    )
+    case(
+        s,
+        "limit_unpacked",
+        "max_unpacked_size: 1KB",
+        "a.zip",
+        [h(make_zip([("a.txt", b"x" * 2000)]).hex())],
+        pol(magic=False, filename=False, content_opts={"max_unpacked_size": "1KB"}),
+    )
+    case(
+        s,
+        "limit_ratio_default",
+        "the same file under the default ratio passes",
+        "a.zip",
+        [h(make_zip([("a.txt", rows)]).hex())],
         C,
     )
     # Archive formats nothing here parses fail under any name, recognised by their bytes.
