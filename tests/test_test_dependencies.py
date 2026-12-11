@@ -17,7 +17,7 @@ TEST_LIBRARIES = [
     "fastapi",
     "uvicorn",
     "multipart",
-    "httpx",
+    "httpx2",
     "jsonschema",
     "hypothesis",
     "yara",
