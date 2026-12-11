@@ -33,6 +33,7 @@ List open draft advisories (ask the maintainer if you cannot read them), open is
 
 ## 4. The tests are real
 
+- The newest stable Python release is in the CI matrix and the classifiers (check python.org/downloads; `tests/test_supported_pythons.py` keeps the two in step).
 - CI green on `main`, and no test skipped for a missing library (`tests/test_test_dependencies.py` fails CI otherwise).
 - Every check added since `PREV` has hostile tests and vectors: `git diff --stat PREV..origin/main -- src/upload_sentinel/validators tests spec/vectors`.
 - `python scripts/review_vectors.py --base PREV`: anything that moved toward passing needs a reason.

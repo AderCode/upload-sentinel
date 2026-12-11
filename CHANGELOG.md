@@ -55,6 +55,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Added
 
+- Python 3.14 and 3.15 are tested in CI and listed as supported.
 - `block_csv_formulas` (`rules.content.block_csv_formulas`, off by default): a `.csv` or `.tsv` with a cell that starts with a formula character (`=`, `+`, `-`, `@`, tab, CR, LF, NUL, or the full-width forms, per OWASP CSV Injection and ASVS 1.2.10) fails the new `csv_formula` finding (high), unless the cell is a plain number. Cells are split on `,`, `;` and tab and rows on CR LF, LF and CR, after leading spaces and an opening quote; UTF-8 and UTF-16 byte order marks are honoured. The finding names the line and cell, never the cell's text.
 - `upload_sentinel.sanitizers.content_disposition(filename, inline=False)` (ASVS 5.4.1, 5.4.2): a safe `Content-Disposition` header value for serving a file. The name is sanitised and given both as an ASCII `filename="..."` and, when needed, as an RFC 5987 `filename*=UTF-8''...`; the value is printable ASCII only, so a name cannot inject a header.
 - The archive limits can be set per upload feature (ASVS 5.1.1, 5.2.3): `max_unpacked_size` (100 MB), `max_compression_ratio` (100), `max_archive_entries` (10,000) and `max_archive_depth` (3), in Python and under `rules.content` in a policy. The defaults are unchanged.

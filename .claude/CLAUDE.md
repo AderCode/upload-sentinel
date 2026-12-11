@@ -17,7 +17,7 @@ python scripts/gen_vectors.py --table        # regenerate spec/vectors/ and prin
 python scripts/review_vectors.py             # summary of vector changes for the PR description
 ```
 
-CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything newer than 3.10.
+CI runs the tests on every Python version from 3.10 to the newest stable release (the matrix in `.github/workflows/ci.yml`), so do not use anything newer than 3.10. A new Python release goes into that matrix and the `pyproject.toml` classifiers together; `tests/test_supported_pythons.py` checks they agree.
 
 ## Where things are
 

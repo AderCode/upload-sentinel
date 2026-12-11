@@ -31,7 +31,7 @@ The `dev` extra installs everything the tests and checks need; the list is in `p
 
 ### Dev container (optional)
 
-If you use VS Code, GitHub Codespaces or another tool that supports [dev containers](https://containers.dev), open the repository in the container and skip the steps above. `.devcontainer/devcontainer.json` gives you Python 3.12 with the dev extras installed, the Ruff, mypy and Python extensions, and port 8080 forwarded for `upload-sentinel serve`. It is a convenience for a consistent environment; CI is still the authority, and it also tests Python 3.10, 3.11 and 3.13.
+If you use VS Code, GitHub Codespaces or another tool that supports [dev containers](https://containers.dev), open the repository in the container and skip the steps above. `.devcontainer/devcontainer.json` gives you Python 3.12 with the dev extras installed, the Ruff, mypy and Python extensions, and port 8080 forwarded for `upload-sentinel serve`. It is a convenience for a consistent environment; CI is still the authority, and it tests every supported Python version.
 
 ## Branching and workflow
 
@@ -70,7 +70,9 @@ mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py --check
 ```
 
-CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13. If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.10.
+CI runs the tests on every Python version from 3.10 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.10.
+
+**When a new Python version is released,** add it to that matrix and to the `Programming Language :: Python` classifiers in `pyproject.toml` in one pull request. If the tests pass on it, merge it; if they do not, fix the cause first. `tests/test_supported_pythons.py` fails when the two lists disagree.
 
 Keep each pull request to one logical change, and describe what changed and why. If the change alters behaviour (a check starts failing, a severity changes), say so explicitly in the description.
 
@@ -196,7 +198,7 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 1. **Nothing open is disclosed.** Search the public text (README, `spec/`, `docs/`, `CHANGELOG.md`, `SECURITY.md`, code comments, and the descriptions of pull requests merged since the last release) for anything that describes a way past a check that is not fixed in this release. Reword it as scope, remove it, or fix the gap. Commit messages cannot be changed; prefer fixing what they describe.
 2. **Every known gap is closed or recorded.** List the known gaps (open draft advisories, open issues, anything found while preparing the release). Each one is either fixed in this release or has a draft advisory with its severity and a plan.
 3. **The docs are true.** Every claim in the README tables is re-run against the code (the examples in the tables really fail with those severities), no count is written out that will drift as the project grows (point to the file that holds the list instead), every policy example parses, `spec/SPEC.md` section 6 states scope only, `docs/asvs-mapping.md` statuses match the tests, and `CHANGELOG.md` covers every pull request merged since the last release, with breaking changes marked and an *Upgrading* note when there are any.
-4. **The tests are real.** CI is green on `main` with no test skipped for a missing library (`tests/test_test_dependencies.py` enforces this in CI); every check added since the last release has hostile tests that failed before it and conformance vectors; and `python scripts/review_vectors.py --base vX.Y.Z` (the last release) shows nothing that moved toward passing without a reason.
+4. **The tests are real.** CI is green on `main`, including the newest stable Python release, with no test skipped for a missing library (`tests/test_test_dependencies.py` enforces this in CI); every check added since the last release has hostile tests that failed before it and conformance vectors; and `python scripts/review_vectors.py --base vX.Y.Z` (the last release) shows nothing that moved toward passing without a reason.
 5. **The version is set.** `pyproject.toml` and the `CHANGELOG.md` heading name the new version.
 
 **For each release:**
