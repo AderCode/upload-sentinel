@@ -24,7 +24,6 @@ from upload_sentinel.validators.file_size import parse_size
 if TYPE_CHECKING:
     from pathlib import Path
 
-DEFAULT_MAX_UPLOAD = 10 * 1024 * 1024
 # Multipart framing (boundaries, headers) on top of the file itself.
 _MULTIPART_OVERHEAD = 64 * 1024
 
@@ -114,17 +113,13 @@ def create_app(
 ) -> FastAPI:
     """Build the ASGI app.
 
-    The upload size cap is the policy's ``file_size.max`` (default 10MB), so the
+    The upload size cap is the policy's ``file_size.max`` (10 MB by default), so the
     server never buffers more than the policy would allow anyway.
     """
     policy = Policy.load(policy_path)
     sentinel = UploadSentinel.from_policy(policy)
     if max_upload_bytes is None:
-        max_upload_bytes = (
-            parse_size(policy.max_file_size)
-            if policy.max_file_size is not None
-            else DEFAULT_MAX_UPLOAD
-        )
+        max_upload_bytes = parse_size(policy.max_file_size)
 
     app = FastAPI(
         title="Upload Sentinel",

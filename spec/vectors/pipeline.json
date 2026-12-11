@@ -799,6 +799,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "path_traversal",
       "passed": true,
       "severity": "info"

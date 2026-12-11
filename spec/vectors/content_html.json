@@ -51,6 +51,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "html_upload",
       "passed": false,
       "severity": "high"
@@ -104,6 +109,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -165,6 +175,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "html_upload",
       "passed": false,
       "severity": "high"
@@ -218,6 +233,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
