@@ -1,5 +1,13 @@
 # Upload Sentinel
 
+[![PyPI version](https://img.shields.io/pypi/v/upload-sentinel)](https://pypi.org/project/upload-sentinel/)
+[![Python versions](https://img.shields.io/pypi/pyversions/upload-sentinel)](https://pypi.org/project/upload-sentinel/)
+[![Downloads per month](https://img.shields.io/pypi/dm/upload-sentinel)](https://pypistats.org/packages/upload-sentinel)
+[![Total downloads](https://img.shields.io/pepy/dt/upload-sentinel)](https://pepy.tech/projects/upload-sentinel)
+[![CI](https://github.com/AderCode/upload-sentinel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AderCode/upload-sentinel/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/pypi/l/upload-sentinel)](https://github.com/AderCode/upload-sentinel/blob/main/LICENSE)
+[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
+
 **Validate file uploads against the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).**
 
 Upload Sentinel is a Python library, CLI tool and HTTP service that checks uploaded files against the OWASP File Upload Cheat Sheet, automating the checks a library can make on a file and its name. Use it as a library in Flask/FastAPI/Django, as a standalone CLI, in CI/CD pipelines, or from any language through the HTTP service.
