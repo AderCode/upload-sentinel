@@ -1914,6 +1914,163 @@
    }
   },
   {
+   "id": "content_archive/renamed_lzma",
+   "description": "raw LZMA (xz's .lzma format) named .txt",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "5d00008000ffffffffffffffff000000000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_not_inspected",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/renamed_arj",
+   "description": "ARJ with a valid header CRC, named .txt",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "60ea25001e0b01000000020000000000000000000000000000000000000000000000612e61726a0000d6a7dbd8"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_not_inspected",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/arj_bad_crc",
+   "description": "ARJ marker without a matching header CRC is not ARJ",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "60ea25001e0b01000000020000000000000000000000000000000000000000000000612e61726a0000d6a7db00"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/bzip2_needs_block_magic",
    "description": "text starting BZh9 is not bzip2",
    "policy": {

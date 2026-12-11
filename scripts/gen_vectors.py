@@ -1552,6 +1552,32 @@ def build_cases() -> None:
     )
     case(
         s,
+        "renamed_lzma",
+        "raw LZMA (xz's .lzma format) named .txt",
+        "notes.txt",
+        [h("5d00008000" + "ff" * 8 + "00" + "00" * 8)],
+        C,
+    )
+    arj_basic = bytes([30, 11, 1, 0, 0, 0, 2, 0]) + bytes(22) + b"a.arj\0\0"
+    arj = (
+        b"\x60\xea"
+        + struct.pack("<H", len(arj_basic))
+        + arj_basic
+        + struct.pack("<I", zlib.crc32(arj_basic))
+    )
+    case(
+        s, "renamed_arj", "ARJ with a valid header CRC, named .txt", "notes.txt", [h(arj.hex())], C
+    )
+    case(
+        s,
+        "arj_bad_crc",
+        "ARJ marker without a matching header CRC is not ARJ",
+        "notes.txt",
+        [h((arj[:-1] + b"\x00").hex())],
+        C,
+    )
+    case(
+        s,
         "bzip2_needs_block_magic",
         "text starting BZh9 is not bzip2",
         "notes.txt",

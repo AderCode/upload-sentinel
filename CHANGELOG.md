@@ -20,6 +20,7 @@ breaking changes, which are called out here.
 
 ### Security
 
+- **Breaking: raw LZMA and ARJ are recognised by their structure.** A raw `.lzma` stream (by the same header test xz uses to recognise the format) and an ARJ archive (by its header and header CRC) now fail `content_not_inspected` under any name, and `archive_nesting` inside a ZIP, like the other archive formats. Legacy MATLAB v4 `.mat` files can share the LZMA header pattern and are also treated as unreadable archives.
 - **Breaking: ZIP64 end records must agree with the archive.** An archive whose end record uses ZIP64 markers is now held to the same rules as one that does not: its ZIP64 record and locator must say one disk, entry counts equal to the entries read, and the directory where it really is, or it fails `archive_integrity`.
 - **Breaking: `archive_symlink` reads every place a link can be declared.** Besides the Unix mode bits, an entry now fails when the Windows reparse-point attribute is set, or a Unix extra field (ASi `0x756E` or PKWARE `0x000D`) declares a link, in the central directory or the local header.
 - **Breaking: files inside archives must be what their name says (ASVS 5.2.2).** The new `archive_type_mismatch` (high) fails a ZIP, or a ZIP nested in it, holding a file whose extension has a known signature that its content does not match: a `.png` holding PHP, an empty `.pdf`. `.xml` and `.svg` entries are exempt (`archive_entry_signature_exempt`), since their signature is an optional XML declaration that Office and OpenDocument parts often leave out.
