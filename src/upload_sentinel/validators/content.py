@@ -256,9 +256,10 @@ _SVG_ACTIVE_RE = re.compile(
     + rb"/>]|$)"
 )
 # Runs of the characters an attribute name can hold, and what may come before one.
-_SVG_NAME_RUN_RE = re.compile(rb"[a-z0-9_.:-]+")
+_SVG_EVENT_RUN_RE = re.compile(
+    rb"(?<![a-z0-9_.:-])(?=[a-z0-9_.:-]*?on)[a-z0-9_.:-]++(?=[" + _WS + rb"]*+=)"
+)
 _SVG_NAME_START = frozenset(ASCII_WHITESPACE.encode("ascii") + b"/\"'")
-_SVG_WS = frozenset(ASCII_WHITESPACE.encode("ascii"))
 # Numeric character references (";" optional, as HTML parsers accept), decoded before URL checks.
 _CHAR_REF_RE = re.compile(rb"&#(x[0-9a-f]+|[0-9]+);?")
 _XML_DECL_ENCODING_RE = re.compile(
@@ -271,21 +272,26 @@ def _has_svg_event_handler(lowered: bytes) -> bool:
     attribute can start (after whitespace, "/", a quote, or a namespace ":"), with optional
     whitespace before "=".
 
-    A scan over maximal runs of name characters, so it takes time in proportion to the input
-    (a regular expression for this backtracks quadratically on runs like ":ona:ona...").
+    Looks only at whole runs of name characters that contain "on" and are followed by "=":
+    each run is matched once from its start (the look-behind refuses a start inside a run), so
+    the time is linear. A plain regular expression for this backtracks quadratically on runs
+    like ":ona:ona...". Within a run, "on" counts after the run's start or after a ":".
     """
-    for run in _SVG_NAME_RUN_RE.finditer(lowered):
-        after = run.end()
-        while after < len(lowered) and lowered[after] in _SVG_WS:
-            after += 1
-        if lowered[after : after + 1] != b"=":
-            continue
+    for run in _SVG_EVENT_RUN_RE.finditer(lowered):
         name = run.group()
-        starts = [i + 1 for i, c in enumerate(name) if c == 0x3A]  # after each ":"
-        if run.start() > 0 and lowered[run.start() - 1] in _SVG_NAME_START:
-            starts.append(0)
-        if any(name[i : i + 2] == b"on" and name[i + 2 : i + 3].isalpha() for i in starts):
+        start = run.start()
+        if (
+            start > 0
+            and lowered[start - 1] in _SVG_NAME_START
+            and name[:2] == b"on"
+            and name[2:3].isalpha()
+        ):
             return True
+        i = name.find(b":on")
+        while i != -1:
+            if name[i + 3 : i + 4].isalpha():
+                return True
+            i = name.find(b":on", i + 1)
     return False
 
 
@@ -314,12 +320,14 @@ def _decode_char_refs(lowered: bytes) -> bytes:
     """Replace ASCII numeric character references with their byte, lowercased; drop the tab,
     newline and carriage return that URL parsers ignore. Other references stay as they are."""
 
-    def one(m: re.Match[bytes]) -> bytes:
-        ref = m.group(1)
+    if b"&#" not in lowered:
+        return lowered.translate(None, b"\t\n\r")
+    # Work out each distinct reference once: a file can hold millions of the same few.
+    table: dict[bytes, bytes] = {}
+    for ref in set(_CHAR_REF_RE.findall(lowered)):
         code = int(ref[1:], 16) if ref.startswith(b"x") else int(ref)
-        return bytes([code]).lower() if code < 128 else m.group(0)
-
-    return _CHAR_REF_RE.sub(one, lowered).translate(None, b"\t\n\r")
+        table[ref] = bytes([code]).lower() if code < 128 else b""
+    return _CHAR_REF_RE.sub(lambda m: table[m[1]] or m[0], lowered).translate(None, b"\t\n\r")
 
 
 _EOCD_SIGNATURE = b"PK\x05\x06"

@@ -47,7 +47,8 @@ def is_pdf(data: bytes, ext: str) -> bool:
 
 def _names(chunk: bytes) -> set[bytes]:
     """Every name in ``chunk``, with ``#xx`` escapes decoded as a reader decodes them."""
-    return {_HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), m[1]) for m in _NAME.finditer(chunk)}
+    raw = set(_NAME.findall(chunk))  # distinct names first: decoding is the slow part
+    return {_HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), n) if b"#" in n else n for n in raw}
 
 
 def _inflate(raw: bytes, budget: int) -> bytes | None:
@@ -134,20 +135,23 @@ def _instr_texts(xml: bytes) -> list[bytes]:
     it, no later one can have one either, so the scan stops there.
     """
     texts: list[bytes] = []
-    pos = 0
-    while (start := xml.find(_INSTR_OPEN, pos)) != -1:
-        after = start + len(_INSTR_OPEN)
-        if after < len(xml) and xml[after] in _WORD_CHARS:
-            pos = start + 1  # a longer name such as w:instrTextX
+    find = xml.find
+    n = len(xml)
+    open_len, close_len = len(_INSTR_OPEN), len(_INSTR_CLOSE)
+    start = find(_INSTR_OPEN)
+    while start != -1:
+        after = start + open_len
+        if after < n and xml[after] in _WORD_CHARS:
+            start = find(_INSTR_OPEN, start + 1)  # a longer name such as w:instrTextX
             continue
-        tag_end = xml.find(b">", after)
+        tag_end = find(b">", after)
         if tag_end == -1:
             break
-        close = xml.find(_INSTR_CLOSE, tag_end + 1)
+        close = find(_INSTR_CLOSE, tag_end + 1)
         if close == -1:
             break
         texts.append(xml[tag_end + 1 : close])
-        pos = close + len(_INSTR_CLOSE)
+        start = find(_INSTR_OPEN, close + close_len)
     return texts
 
 
