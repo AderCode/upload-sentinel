@@ -117,16 +117,17 @@ You do not need to disclose that you used an AI tool, but saying so in the descr
 
 | Path | What it is |
 | --- | --- |
-| `src/upload_sentinel/validators/` | One module per control (extension, content type, size, filename, magic bytes, content, malware) |
+| `src/upload_sentinel/validators/` | One module per control (extension, content type, size, filename, magic bytes, content, malware), plus helpers the content check uses (image headers, active content, CSV formulas) |
 | `src/upload_sentinel/scanners/` | The malware engines (ClamAV, YARA, ICAP, HTTP, command) and scanner plugins |
-| `src/upload_sentinel/sanitizers/` | Helpers for the application: safe filenames and image rewriting |
+| `src/upload_sentinel/sanitizers/` | Helpers for the application: safe filenames, `Content-Disposition` headers and image rewriting |
 | `src/upload_sentinel/core.py` | `UploadSentinel`, which runs the validators in order and combines the findings |
 | `src/upload_sentinel/policy.py` | Strict parsing of YAML/JSON policy files |
 | `src/upload_sentinel/server.py`, `cli.py` | The HTTP service and the command line |
 | `spec/SPEC.md` | The normative description of the behaviour |
 | `spec/data/*.json` | Shared data tables: dangerous extensions, signatures, MIME types, reserved names, limits |
 | `spec/policy.schema.json` | JSON Schema for policy files |
-| `spec/vectors/` | The conformance vectors: exact expected findings for ~250 inputs |
+| `spec/vectors/` | The conformance vectors: exact expected findings for about 360 inputs |
+| `scripts/` | `sync_spec_data.py` (copy `spec/data/` into the package), `gen_vectors.py` (write the vectors), `review_vectors.py` (summarise vector changes for a pull request) |
 | `tests/` | Unit tests plus the conformance runner |
 
 ### The spec is the source of truth

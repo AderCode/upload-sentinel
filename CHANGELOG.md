@@ -66,7 +66,7 @@ Optional malware scanning, a much stricter ZIP check, and an OWASP ASVS mapping.
   - an entry that uses a data descriptor but is not deflate (stored, bzip2, LZMA and encrypted ones are rejected), whose stream does not end exactly where the directory says, or whose size, CRC or descriptor do not match. These are inflated in small pieces, stopping at the declared size, and only when the archive's declared sizes are within the limits.
 - A ZIP entry that is a symbolic link is now a HIGH `archive_symlink` finding (ASVS 5.2.5), read from the Unix mode in the central directory.
 
-Not covered, and stated in `spec/SPEC.md` section 6: entries without a data descriptor are tied to the directory by size only (not inflated), links defined through extra fields, ZIP64 end records skip the declared-offset comparison, and formats other than ZIP are not parsed.
+Some ZIP shapes were not yet covered by this release; 0.3.0 checks them.
 
 ### Added
 
