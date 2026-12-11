@@ -66,7 +66,20 @@
         "magic_bytes": {
           "type": ["object", "null"],
           "additionalProperties": false,
-          "properties": {"enabled": {"type": "boolean", "default": true}}
+          "properties": {
+            "enabled": {"type": "boolean", "default": true},
+            "require_signature": {
+              "description": "Fail extensions that have no known signature (such as .txt) instead of passing them with a LOW finding. Needs enabled.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "if": {
+            "type": "object",
+            "properties": {"enabled": {"const": false}, "require_signature": {"const": true}},
+            "required": ["enabled", "require_signature"]
+          },
+          "then": false
         },
         "content": {
           "type": ["object", "null"],

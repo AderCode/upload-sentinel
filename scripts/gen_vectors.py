@@ -128,6 +128,7 @@ def pol(
     size: str | int | None = None,
     ct: list[str] | None = None,
     magic: bool = True,
+    require_sig: bool = False,
     content: bool = True,
     filename: bool = True,
     max_length: int | None = None,
@@ -164,6 +165,8 @@ def pol(
         rules["filename"] = fn
     if not magic:
         rules["magic_bytes"] = {"enabled": False}
+    elif require_sig:
+        rules["magic_bytes"] = {"require_signature": True}
     if not content:
         rules["content"] = {"check": False}
     elif max_pixels is not None:
@@ -798,6 +801,25 @@ def build_cases() -> None:
     s = "magic_bytes"
     MSVG = pol(allowed=[".svg"], content=False, filename=False)  # .svg is on the dangerous list
     case(s, "png_ok", "PNG signature", "a.png", PNG, M)
+    RS = pol(magic=True, require_sig=True, content=False, filename=False)
+    case(
+        s,
+        "require_sig_txt",
+        "require_signature: .txt has none, so it fails",
+        "a.txt",
+        [t("hi")],
+        RS,
+    )
+    case(s, "require_sig_no_ext", "require_signature: no extension fails", "README", [t("hi")], RS)
+    case(s, "require_sig_png", "require_signature: a real PNG passes", "a.png", PNG, RS)
+    case(
+        s,
+        "require_sig_spoofed",
+        "require_signature: PHP named .png still fails",
+        "a.png",
+        [t("<?php")],
+        RS,
+    )
     case(
         s, "png_spoofed_php", "PHP code named .png", "a.png", [t("<?php system($_GET['c']); ?>")], M
     )

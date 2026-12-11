@@ -29,6 +29,7 @@ breaking changes, which are called out here.
 
 ### Added
 
+- `require_signature` (`rules.magic_bytes.require_signature` in a policy, off by default): an extension with no known signature, such as `.txt` or a name with no extension, fails `magic_bytes` (high) instead of passing with a LOW "cannot verify" finding. For services that should accept only types they can verify. It needs the magic bytes check on; turning it on with that check off is an error.
 - `Scanner`, the protocol every malware engine meets, is now exported from `upload_sentinel.scanners`, and the README shows how to bring your own scanner (a vendor SDK, an internal service, a hash blocklist) from Python. Custom scanners are held to the same fail-closed rules as ClamAV and YARA; no behaviour changes.
 - Scanner plugins for policy files: an installed package can register a scanner under the `upload_sentinel.scanners` entry-point group, and `rules.malware.engine` can name it, with an optional `options` mapping passed to its factory. A plugin can never replace `clamd` or `yara`, and an unknown, duplicated or broken plugin stops start-up.
 - ICAP scanning (`engine: icap` with `url: icap://host[:port]/service` in a policy, or `IcapScanner` from Python), so any antivirus or DLP product that speaks ICAP (RFC 3507) can scan uploads. Only `204` with no threat header is clean; anything unexpected fails closed. `icaps://` is ICAP over TLS (port 11344 by default) with the certificate and host name checked. `icap` is a built-in name that a plugin cannot take.

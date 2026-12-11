@@ -68,6 +68,7 @@ dangerous list. Defaults:
 | `filename.sanitize` | `true` |
 | `filename.max_length` | `255` (UTF-8 bytes) |
 | `magic_bytes.enabled` | `true` |
+| `magic_bytes.require_signature` | `false` (`true` with `enabled: false` is an invalid policy) |
 | `content.check` | `true` |
 | `content.rewrite_images` | `false` (optional capability, outside conformance) |
 | `content.max_image_pixels` | `50000000` (`limits.default_max_image_pixels`) |
@@ -139,7 +140,7 @@ In order:
 ### 4.5 Magic bytes
 `ext = split_ext(basename(filename)).ext`. Emits exactly one `magic_bytes` finding:
 
-- `ext` has no signatures: passed (low).
+- `ext` has no signatures: passed (low); with `magic_bytes.require_signature`, failed (high).
 - Else take the first `max(max signature end offset, 512)` bytes. If empty: failed (high).
 - A signature matches if `header[offset:offset+len] == bytes`. Try signatures in file order, first match wins.
   For a `RIFF` signature on an extension listed in `riff_form_types`, `header[8:12]` must also equal that form type or the signature does not match.

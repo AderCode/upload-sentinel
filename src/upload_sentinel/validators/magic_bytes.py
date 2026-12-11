@@ -37,7 +37,9 @@ class MagicBytesValidator:
     def __init__(
         self,
         extra_signatures: dict[str, list[tuple[int, bytes, str]]] | None = None,
+        require_signature: bool = False,
     ) -> None:
+        self.require_signature = require_signature
         self.signatures = dict(SIGNATURES)
         if extra_signatures:
             self.signatures.update(extra_signatures)
@@ -47,6 +49,21 @@ class MagicBytesValidator:
         _, ext = split_ext(basename(upload.filename))
 
         if ext not in self.signatures:
+            if self.require_signature:
+                findings.append(
+                    ValidationFinding(
+                        check="magic_bytes",
+                        severity=ValidationSeverity.HIGH,
+                        message=f"No known signature for extension '{ext}': cannot verify its type",
+                        owasp_reference=OWASP_REF,
+                        passed=False,
+                        details=(
+                            "require_signature is on, so only types with a signature pass. "
+                            "Allow only extensions that have one, or turn require_signature off."
+                        ),
+                    )
+                )
+                return findings
             findings.append(
                 ValidationFinding(
                     check="magic_bytes",
