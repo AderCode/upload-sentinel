@@ -38,6 +38,187 @@
     ".arj",
     ".iso"
   ],
+  "uninspected_archive_signatures": [
+    {
+      "description": "gzip (deflate)",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f8b08"
+        }
+      ]
+    },
+    {
+      "description": "7-Zip",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "377abcaf271c"
+        }
+      ]
+    },
+    {
+      "description": "RAR 4 and 5",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "526172211a07"
+        }
+      ]
+    },
+    {
+      "description": "xz",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "fd377a585a00"
+        }
+      ]
+    },
+    {
+      "description": "Zstandard frame",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "28b52ffd"
+        }
+      ]
+    },
+    {
+      "description": "bzip2 with a data block",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "425a68"
+        },
+        {
+          "offset": 4,
+          "hex": "314159265359"
+        }
+      ]
+    },
+    {
+      "description": "bzip2, empty stream",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "425a68"
+        },
+        {
+          "offset": 4,
+          "hex": "177245385090"
+        }
+      ]
+    },
+    {
+      "description": "POSIX or GNU tar",
+      "parts": [
+        {
+          "offset": 257,
+          "hex": "7573746172"
+        }
+      ]
+    },
+    {
+      "description": "Microsoft Cabinet",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "4d53434600000000"
+        }
+      ]
+    },
+    {
+      "description": "lzip",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "4c5a4950"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 9-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d89"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 10-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8a"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 11-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8b"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 12-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8c"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 13-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8d"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 14-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8e"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 15-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d8f"
+        }
+      ]
+    },
+    {
+      "description": "Unix compress, 16-bit codes",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "1f9d90"
+        }
+      ]
+    },
+    {
+      "description": "ISO 9660 image",
+      "parts": [
+        {
+          "offset": 32769,
+          "hex": "4344303031"
+        }
+      ]
+    }
+  ],
   "image_extensions": [
     ".png",
     ".jpg",
