@@ -8,7 +8,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -62,7 +62,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -124,7 +124,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -186,7 +186,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -248,7 +248,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -310,7 +310,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -372,7 +372,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -434,7 +434,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -512,7 +512,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -572,7 +572,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -634,7 +634,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -702,7 +702,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -765,7 +765,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -822,7 +822,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -879,7 +879,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -936,7 +936,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -993,7 +993,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1050,7 +1050,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1107,7 +1107,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1164,7 +1164,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1221,7 +1221,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1284,7 +1284,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1341,7 +1341,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1398,7 +1398,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -1455,7 +1455,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false

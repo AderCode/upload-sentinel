@@ -8,7 +8,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -62,7 +62,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "require_signature": true
@@ -119,7 +119,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "require_signature": true
@@ -176,7 +176,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "require_signature": true
@@ -233,7 +233,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "require_signature": true
@@ -290,7 +290,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -344,7 +344,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -398,7 +398,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -452,7 +452,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -506,7 +506,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -566,7 +566,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -620,7 +620,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -674,7 +674,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -728,7 +728,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -788,7 +788,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -848,7 +848,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -908,7 +908,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -974,7 +974,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1031,7 +1031,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1097,7 +1097,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1163,7 +1163,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1229,7 +1229,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1295,7 +1295,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1361,7 +1361,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1415,7 +1415,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1478,7 +1478,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1538,7 +1538,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1603,7 +1603,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1662,7 +1662,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1721,7 +1721,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1775,7 +1775,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1835,7 +1835,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1890,7 +1890,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1944,7 +1944,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -1998,7 +1998,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -2052,7 +2052,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -2106,7 +2106,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "content": {
       "check": false
@@ -2160,7 +2160,7 @@
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false

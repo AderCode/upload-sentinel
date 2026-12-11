@@ -3969,13 +3969,13 @@
    }
   },
   {
-   "id": "filename/sanitize_off",
+   "id": "filename/check_off",
    "description": "filename checks can be switched off",
    "policy": {
     "version": "1",
     "rules": {
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false

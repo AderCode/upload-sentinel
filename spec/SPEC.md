@@ -65,7 +65,7 @@ dangerous list. Defaults:
 | `extensions.mode` | `allowlist` when `allowed` is set, `blocklist` otherwise (the dangerous list alone when nothing is listed) |
 | `extensions.check_double_extensions`, `check_null_bytes` | `true` |
 | `file_size.max` | `10485760` bytes, 10 MB (`limits.default_max_file_size`) |
-| `filename.sanitize` | `true` |
+| `filename.check` | `true` |
 | `filename.max_length` | `255` (UTF-8 bytes) |
 | `magic_bytes.enabled` | `true` |
 | `magic_bytes.require_signature` | `false` (`true` with `enabled: false` is an invalid policy) |
@@ -84,7 +84,7 @@ Validators that are enabled, in this order (the pipeline):
 1. **Extension** — always. Allowlist mode iff `extensions.allowed` is set; otherwise blocklist mode, with the dangerous list plus `extensions.blocked` if set.
 2. **Content-Type** — iff `content_types.allowed` is set.
 3. **File size** — always, with `file_size.max` or its default.
-4. **Filename** — iff `filename.sanitize`.
+4. **Filename** — iff `filename.check`.
 5. **Magic bytes** — iff `magic_bytes.enabled`.
 6. **Content** — iff `content.check` or `content.rewrite_images`.
 7. **Malware** — iff a scanner is supplied (§4.7), either by the integrator or by `malware.engine` in the policy.

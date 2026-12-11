@@ -17,7 +17,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "extensions": {"mode", "allowed", "blocked", "check_double_extensions", "check_null_bytes"},
     "content_types": {"allowed"},
     "file_size": {"max"},
-    "filename": {"sanitize", "max_length", "allowed_chars"},
+    "filename": {"check", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled", "require_signature"},
     "content": {"check", "rewrite_images", "max_image_pixels"},
     "malware": {
@@ -34,8 +34,16 @@ _SECTION_KEYS: dict[str, set[str]] = {
 }
 
 
+# Keys renamed before 1.0, so an old policy gets a pointer rather than a bare "unknown key".
+_RENAMED_KEYS = {"rules.filename.sanitize": "check"}
+
+
 def _check_keys(where: str, mapping: dict, allowed: set[str]) -> None:  # type: ignore[type-arg]
     """Reject unknown keys: a typo in a security policy must not silently disable a control."""
+    for key in mapping:
+        new = _RENAMED_KEYS.get(f"{where}.{key}")
+        if new is not None:
+            raise ValueError(f"Invalid policy: {where}.{key} was renamed to {new}")
     unknown = sorted(set(mapping) - allowed, key=str)
     if unknown:
         raise ValueError(
@@ -289,7 +297,7 @@ class Policy:
           file_size:
             max: "10MB"
           filename:
-            sanitize: true
+            check: true
             max_length: 200
           magic_bytes:
             enabled: true
@@ -430,7 +438,7 @@ class Policy:
 
         # Filename
         fn_rules = sections["filename"]
-        policy.check_filename = _bool(fn_rules, "sanitize", True)
+        policy.check_filename = _bool(fn_rules, "check", True)
         max_length = fn_rules.get("max_length", 255)
         if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 1:
             raise ValueError("Invalid policy: rules.filename.max_length must be an integer >= 1")
@@ -493,7 +501,7 @@ class Policy:
 
         # Filename
         rules["filename"] = {
-            "sanitize": self.check_filename,
+            "check": self.check_filename,
             "max_length": self.max_filename_length,
         }
         if self.allowed_filename_chars:

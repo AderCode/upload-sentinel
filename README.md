@@ -248,7 +248,7 @@ rules:
     max: "10MB"
 
   filename:
-    sanitize: true      # run the filename checks (nothing is renamed; see "Generate Safe Filenames")
+    check: true         # run the filename checks (nothing is renamed; see "Generate Safe Filenames")
     max_length: 200
 
   magic_bytes:
