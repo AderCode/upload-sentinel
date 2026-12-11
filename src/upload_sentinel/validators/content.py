@@ -14,12 +14,13 @@ result does not depend on a language's text decoding or locale rules (see spec/S
 
 from __future__ import annotations
 
+import functools
 import io
 import re
 import struct
 import zipfile
 import zlib
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
@@ -44,6 +45,9 @@ from upload_sentinel.validators.extension import (
 from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 OWASP_REF = "File Content Validation"
 
@@ -533,6 +537,7 @@ def _fail(
 # A ZIP reader finds the end record by searching back from the end of the file, at most
 # 22 bytes of record plus a 65,535-byte comment.
 _EOCD = b"PK\x05\x06"
+_CENTRAL_HEADER = b"PK\x01\x02"
 _EOCD_SEARCH = 22 + 0xFFFF
 
 
@@ -547,21 +552,44 @@ def looks_like_zip(data: bytes) -> bool:
     """True if a ZIP reader could open ``data``, whatever the file is named.
 
     Either it starts with a local file header, or an end-of-central-directory record sits
-    where readers look for one (the last 65,557 bytes) with both disk numbers 0 or 0xFFFF.
-    The disk-number test keeps random binary data from matching by chance.
+    where readers look for one (the last 65,557 bytes) and looks real: see
+    ``_has_zip_end_record``.
     """
     return data[:4] == b"PK\x03\x04" or _has_zip_end_record(data)
 
 
-def _has_zip_end_record(data: bytes) -> bool:
-    """True if an end record sits where readers look for one. ``data`` may be just the last
-    ``_EOCD_SEARCH`` bytes of a file: the answer is the same."""
+def _has_zip_end_record(data: bytes, whole: Callable[[], bytes] | None = None) -> bool:
+    """True if an end record sits where readers look for one and looks real.
+
+    A record looks real if both disk numbers are 0 or 0xFFFF, or if it leads to its central
+    directory the way readers find it: a ``PK\x01\x02`` header at the record's position minus
+    the directory size (data may be prepended) or at the directory offset it declares, or a
+    ZIP64 locator just before it. A signature in random bytes passes neither test by chance.
+    The disk numbers are not trusted on their own: lenient readers ignore them.
+
+    ``data`` may be just the last ``_EOCD_SEARCH`` bytes of something larger; ``whole`` then
+    returns all of it, read only if a directory would start before those bytes.
+    """
     start = max(0, len(data) - _EOCD_SEARCH)
     p = data.rfind(_EOCD, start)
+    full: bytes | None = None
     while p != -1:
         if p + 22 <= len(data):
-            disk, cd_disk = struct.unpack_from("<HH", data, p + 4)
+            disk, cd_disk, _, _, cd_size, cd_offset = struct.unpack_from("<4H2I", data, p + 4)
             if disk in (0, 0xFFFF) and cd_disk in (0, 0xFFFF):
+                return True
+            if p >= 20 and data[p - 20 : p - 16] == b"PK\x06\x07":
+                return True
+            if p - cd_size >= 0:
+                if data[p - cd_size : p - cd_size + 4] == _CENTRAL_HEADER:
+                    return True
+            elif whole is not None:
+                if full is None:
+                    full = whole()
+                q = len(full) - len(data) + p
+                if q - cd_size >= 0 and full[q - cd_size : q - cd_size + 4] == _CENTRAL_HEADER:
+                    return True
+            if whole is None and data[cd_offset : cd_offset + 4] == _CENTRAL_HEADER:
                 return True
         p = data.rfind(_EOCD, start, p + 3)
     return False
@@ -768,7 +796,7 @@ class ContentValidator:
                 scannable
                 or head[:8] == CFB_SIGNATURE
                 or head[:4] == b"PK\x03\x04"
-                or _has_zip_end_record(tail)
+                or _has_zip_end_record(tail, functools.partial(zf.read, e))
             ):
                 continue
             inner_ext = scannable[0] if scannable else inner_exts[0]
@@ -853,7 +881,9 @@ class ContentValidator:
                 shown = prefix + _entry_label(e)
                 try:
                     head, tail = _peek_entry(zf, e)
-                    is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(tail)
+                    is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(
+                        tail, functools.partial(zf.read, e)
+                    )
                     inner = zf.read(e) if is_zip and depth < self.max_archive_depth else b""
                 except Exception:  # verified above, so this is never expected; never a pass
                     return [
