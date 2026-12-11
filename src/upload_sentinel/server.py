@@ -109,6 +109,7 @@ class BodyLimitMiddleware:
 
 SERVE_POLICY_ENV = "UPLOAD_SENTINEL_SERVE_POLICY"
 SERVE_KEY_ENV_ENV = "UPLOAD_SENTINEL_SERVE_KEY_ENV"
+SERVE_CACHE_ENV = "UPLOAD_SENTINEL_SERVE_CACHE_SIZE"
 
 
 def app_from_environment() -> FastAPI:
@@ -118,13 +119,18 @@ def app_from_environment() -> FastAPI:
     passes the policy's path and the name of the key's variable in the environment.
     """
     key_env = os.environ.get(SERVE_KEY_ENV_ENV, "UPLOAD_SENTINEL_API_KEY")
-    return create_app(os.environ[SERVE_POLICY_ENV], api_key=os.environ.get(key_env) or None)
+    return create_app(
+        os.environ[SERVE_POLICY_ENV],
+        api_key=os.environ.get(key_env) or None,
+        cache_size=int(os.environ.get(SERVE_CACHE_ENV, "0")),
+    )
 
 
 def create_app(
     policy_path: str | Path,
     api_key: str | None = None,
     max_upload_bytes: int | None = None,
+    cache_size: int = 0,
 ) -> FastAPI:
     """Build the ASGI app.
 
@@ -132,7 +138,7 @@ def create_app(
     server never buffers more than the policy would allow anyway.
     """
     policy = Policy.load(policy_path)
-    sentinel = UploadSentinel.from_policy(policy)
+    sentinel = UploadSentinel.from_policy(policy, cache_size=cache_size)
     if max_upload_bytes is None:
         max_upload_bytes = parse_size(policy.max_file_size)
 

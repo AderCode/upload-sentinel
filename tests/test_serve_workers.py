@@ -84,3 +84,34 @@ def test_each_worker_app_requires_the_key(monkeypatch, tmp_path):
     assert client.post("/v1/validate", files=files).status_code == 401
     ok = client.post("/v1/validate", files=files, headers={"X-API-Key": "s3cret"})
     assert ok.status_code == 200
+
+
+def test_the_cache_size_reaches_every_worker(started):
+    import os
+
+    from upload_sentinel import server
+
+    result, calls, _ = started("--workers", "2", "--cache-size", "500")
+    assert result.exit_code == 0 and calls
+    assert os.environ[server.SERVE_CACHE_ENV] == "500"
+
+
+def test_the_cache_size_reaches_a_single_process(started, monkeypatch):
+    from upload_sentinel import server
+
+    seen = {}
+    real = server.create_app
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(server, "create_app", spy)
+    result, calls, _ = started("--cache-size", "7")
+    assert result.exit_code == 0 and seen["cache_size"] == 7
+
+
+@pytest.mark.parametrize("n", ["-1", "lots"])
+def test_a_bad_cache_size_is_refused(started, n):
+    result, calls, _ = started("--cache-size", n)
+    assert result.exit_code != 0 and not calls
