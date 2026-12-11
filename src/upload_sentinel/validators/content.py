@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import functools
 import io
+import lzma
 import re
 import struct
 import zipfile
@@ -106,17 +107,98 @@ _LZMA_DICT_SIZES = frozenset(
 )
 
 
+_LZMA_TRIAL_INPUT = 1 << 16
+_LZMA_TRIAL_OUTPUT = 256
+
+
 def _is_lzma_alone(data: bytes) -> bool:
-    """A raw LZMA (.lzma) stream as xz recognises one: a properties byte below 225 with
-    lc + lp at most 4, one of those dictionary sizes from 4 KiB, an uncompressed size that is
-    unknown or at most 256 GiB, and a first data byte of 0 (the range coder starts with it)."""
+    """A raw LZMA (.lzma) stream: a properties byte below 225 with lc + lp at most 4, an
+    uncompressed size that is unknown or at most 256 GiB, and a first data byte of 0 (the
+    range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
+    from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
+    of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
+    if decoding its first 64 KiB gives 256 bytes, or a whole non-empty stream, without
+    error."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
     if lc + lp > 4:
         return False
     dict_size, usize = struct.unpack_from("<IQ", data, 1)
-    return dict_size in _LZMA_DICT_SIZES and (usize == 2**64 - 1 or usize <= 1 << 38)
+    if not (usize == 2**64 - 1 or usize <= 1 << 38):
+        return False
+    if dict_size in _LZMA_DICT_SIZES:
+        return True
+    if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
+        return False  # a zero start code decodes zeros without error, so it proves nothing
+    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE)
+    try:
+        out = decoder.decompress(data[:_LZMA_TRIAL_INPUT], _LZMA_TRIAL_OUTPUT)
+    except lzma.LZMAError:
+        return False
+    return len(out) >= _LZMA_TRIAL_OUTPUT or (decoder.eof and len(out) > 0)
+
+
+def _octal_field(field: bytes) -> int | None:
+    """A tar number: octal digits padded with spaces or NULs, or None if it is not one."""
+    digits = field.strip(b" \0")
+    if not digits or any(c not in b"01234567" for c in digits):
+        return None
+    return int(digits, 8)
+
+
+def _is_tar_header(data: bytes) -> bool:
+    """Any tar, old V7 format included: a 512-byte header with a name, an octal mode, a size
+    in octal or base-256, and a checksum equal to the sum of the header's bytes with the
+    checksum field counted as spaces (as unsigned or as signed bytes)."""
+    if len(data) < 512 or data[0] == 0:
+        return False
+    if _octal_field(data[100:108]) is None:
+        return False
+    if not data[124] & 0x80 and _octal_field(data[124:136]) is None:
+        return False
+    stored = _octal_field(data[148:156])
+    if stored is None:
+        return False
+    header = data[:148] + b" " * 8 + data[156:512]
+    signed = sum(b - 256 if b > 127 else b for b in header)
+    return stored in (sum(header), signed)
+
+
+_CPIO_TYPES = frozenset(t << 12 for t in (0o01, 0o02, 0o04, 0o06, 0o10, 0o12, 0o14))
+
+
+_HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
+_OCTAL_DIGITS = frozenset(b"01234567")
+
+
+def _is_ascii_cpio(data: bytes) -> bool:
+    """A cpio archive in an ASCII format: 070701 or 070702 then 104 hex digits (new format),
+    or 070707 then 70 octal digits (old format). Text that only starts with the magic is not."""
+    if data[:6] in (b"070701", b"070702"):
+        return len(data) >= 110 and all(c in _HEX_DIGITS for c in data[6:110])
+    if data[:6] == b"070707":
+        return len(data) >= 76 and all(c in _OCTAL_DIGITS for c in data[6:76])
+    return False
+
+
+def _is_binary_cpio(data: bytes) -> bool:
+    """An old binary cpio archive in either byte order: magic 070707, a file type in the mode,
+    and a NUL-terminated name of the declared length right after the 26-byte header."""
+    for order in "<>":
+        if len(data) < 28 or struct.unpack_from(order + "H", data)[0] != 0o070707:
+            continue
+        mode = struct.unpack_from(order + "H", data, 6)[0]
+        namesize = struct.unpack_from(order + "H", data, 20)[0]
+        name = data[26 : 26 + namesize]
+        if (
+            mode & 0o170000 in _CPIO_TYPES
+            and 2 <= namesize <= 1024
+            and len(name) == namesize
+            and name.index(b"\0") == namesize - 1
+        ):
+            return True
+    return False
 
 
 def uninspected_archive_format(data: bytes) -> str | None:
@@ -128,6 +210,12 @@ def uninspected_archive_format(data: bytes) -> str | None:
         return "ARJ"
     if _is_lzma_alone(data):
         return "LZMA"
+    if _is_tar_header(data):
+        return "tar"
+    if _is_ascii_cpio(data):
+        return "cpio"
+    if _is_binary_cpio(data):
+        return "cpio, old binary format"
     return None
 
 
