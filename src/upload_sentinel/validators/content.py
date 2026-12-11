@@ -29,6 +29,7 @@ from upload_sentinel.validators.extension import (
     dangerous_inner_extensions,
     is_dangerous_name,
 )
+from upload_sentinel.validators.image_header import image_size
 
 OWASP_REF = "File Content Validation"
 
@@ -38,6 +39,7 @@ _LIMITS = _RULES["limits"]
 # Maximum safe decompressed size for archives (100MB default)
 MAX_DECOMPRESS_SIZE: int = _LIMITS["max_decompress_size"]
 MAX_DECOMPRESS_RATIO: int = _LIMITS["max_decompress_ratio"]  # above this is suspicious (zip bomb)
+MAX_IMAGE_PIXELS: int = _LIMITS["default_max_image_pixels"]  # width x height (ASVS 5.2.6)
 MAX_ARCHIVE_ENTRIES: int = _LIMITS["max_archive_entries"]  # Max files in an archive
 
 _ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
@@ -310,6 +312,13 @@ def _is_symlink_entry(info: zipfile.ZipInfo) -> bool:
     return (info.external_attr >> 16) & _S_IFMT == _S_IFLNK
 
 
+def check_pixel_limit(value: object) -> int:
+    """A pixel limit: a whole number from 1 to 2**63 - 1 (``True`` is not a number here)."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2**63 - 1:
+        raise ValueError("max_image_pixels must be a whole number of pixels, at least 1")
+    return value
+
+
 def _is_unsafe_entry(name: str) -> bool:
     """True if an archive entry name could extract outside the target directory.
 
@@ -350,7 +359,9 @@ class ContentValidator:
         rewrite_images: bool = False,
         max_decompress_size: int = MAX_DECOMPRESS_SIZE,
         max_decompress_ratio: int = MAX_DECOMPRESS_RATIO,
+        max_image_pixels: int = MAX_IMAGE_PIXELS,
     ) -> None:
+        self.max_image_pixels = check_pixel_limit(max_image_pixels)
         if rewrite_images:
             # A requested check that cannot run is a configuration error, reported at start-up,
             # never a per-upload finding that lets the upload pass.
@@ -394,7 +405,7 @@ class ContentValidator:
         if ext in _ARCHIVE_EXTS:
             findings.extend(self._check_archive(data))
         if ext in _IMAGE_EXTS:
-            findings.extend(self._check_image(data))
+            findings.extend(self._check_image(data, ext))
         if ext in _SVG_EXTS:
             findings.extend(self._check_svg(data))
         if ext in _HTML_EXTS:
@@ -563,8 +574,9 @@ class ContentValidator:
 
         return findings
 
-    def _check_image(self, data: bytes) -> list[ValidationFinding]:
-        """Check images for embedded content and optionally check they re-encode."""
+    def _check_image(self, data: bytes, ext: str) -> list[ValidationFinding]:
+        """Check images for embedded content and their pixel count (from the header, never by
+        decoding), and optionally check they re-encode."""
         findings: list[ValidationFinding] = []
         lowered = data.lower()  # bytes.lower() is ASCII-only
 
@@ -579,8 +591,39 @@ class ContentValidator:
                     )
                 )
 
-        if self.rewrite_images:
-            findings.append(self._rewrite_image(data))
+        size = image_size(ext, data)
+        if size is None:
+            findings.append(
+                _fail(
+                    "image_dimensions",
+                    ValidationSeverity.HIGH,
+                    "Image dimensions could not be read from the header",
+                    "An image whose size cannot be confirmed is refused rather than decoded.",
+                )
+            )
+        elif size[0] * size[1] > self.max_image_pixels:
+            findings.append(
+                _fail(
+                    "image_dimensions",
+                    ValidationSeverity.HIGH,
+                    f"Image is {size[0]} x {size[1]} pixels, over the limit of "
+                    f"{self.max_image_pixels:,} pixels",
+                    "Decoding it could exhaust memory (a pixel flood).",
+                )
+            )
+        else:
+            findings.append(
+                ValidationFinding(
+                    check="image_dimensions",
+                    severity=ValidationSeverity.INFO,
+                    message=f"Image is {size[0]} x {size[1]} pixels, within the limit",
+                    owasp_reference=OWASP_REF,
+                    passed=True,
+                )
+            )
+            # Rewriting decodes the image, so it only runs once the size is known to be safe.
+            if self.rewrite_images:
+                findings.append(self._rewrite_image(data))
 
         return findings
 
@@ -589,7 +632,7 @@ class ContentValidator:
         try:
             from upload_sentinel.sanitizers.image import rewrite_image
 
-            clean = rewrite_image(data)
+            clean = rewrite_image(data, max_pixels=self.max_image_pixels)
             return ValidationFinding(
                 check="image_rewrite",
                 severity=ValidationSeverity.INFO,

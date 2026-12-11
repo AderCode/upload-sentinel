@@ -207,6 +207,11 @@
       "check": "magic_bytes",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -315,6 +320,11 @@
      },
      {
       "check": "image_embedded_content",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
       "passed": false,
       "severity": "high"
      }
@@ -430,6 +440,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -533,6 +548,11 @@
      },
      {
       "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      }
@@ -810,6 +830,11 @@
      },
      {
       "check": "magic_bytes",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      }

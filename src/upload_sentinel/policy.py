@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from upload_sentinel.textutil import ENV_NAME
+from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, check_pixel_limit
 from upload_sentinel.validators.file_size import parse_size
 
 _SECTION_KEYS: dict[str, set[str]] = {
@@ -18,7 +19,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "file_size": {"max"},
     "filename": {"sanitize", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled"},
-    "content": {"check", "rewrite_images"},
+    "content": {"check", "rewrite_images", "max_image_pixels"},
     "malware": {
         "engine",
         "address",
@@ -320,6 +321,7 @@ class Policy:
     # Content
     check_content: bool = True
     rewrite_images: bool = False
+    max_image_pixels: int = MAX_IMAGE_PIXELS
 
     # Malware scanning (opt-in: no engine means no scan)
     malware_engine: str | None = None  # "clamd", "yara", "icap" or an installed plugin's name
@@ -445,6 +447,11 @@ class Policy:
         # Content
         policy.check_content = _bool(sections["content"], "check", True)
         policy.rewrite_images = _bool(sections["content"], "rewrite_images", False)
+        if "max_image_pixels" in sections["content"]:
+            try:
+                policy.max_image_pixels = check_pixel_limit(sections["content"]["max_image_pixels"])
+            except ValueError as exc:
+                raise ValueError(f"Invalid policy: rules.content.{exc}") from exc
 
         # Malware (a null section means off; a mapping must name an engine)
         mal = sections["malware"]
@@ -493,6 +500,7 @@ class Policy:
         rules["content"] = {
             "check": self.check_content,
             "rewrite_images": self.rewrite_images,
+            "max_image_pixels": self.max_image_pixels,
         }
 
         # Malware

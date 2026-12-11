@@ -1,9 +1,9 @@
 # Design: image pixel limits (ASVS 5.2.6)
 
-**Status:** proposed, not implemented. Target: v0.3.0 (already a breaking release).
+**Status:** implemented for v0.3.0. The normative text now lives in `spec/SPEC.md` §4.6; this file records the decisions and reasoning.
 **Decided by the maintainer:** on by default, limit **50,000,000 pixels** (50 MP).
 
-When this is built, the normative text below moves into `spec/SPEC.md` in the same pull request as the code, and this file is deleted or marked "implemented".
+Section 10's open point on byte offsets was settled while building: the reader matched 132 files written by Pillow across every format.
 
 ## 1. Problem
 

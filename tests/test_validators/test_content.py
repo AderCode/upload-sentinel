@@ -754,7 +754,22 @@ class TestImageRewrite:
         import pytest
 
         pytest.importorskip("PIL")
+        import struct
+        import zlib
+
+        # A readable header (so the pixel check passes) with no decodable image data after it
+        body = struct.pack(">IIBBBBB", 10, 10, 8, 2, 0, 0, 0)
+        ihdr = (
+            struct.pack(">I", 13) + b"IHDR" + body + struct.pack(">I", zlib.crc32(b"IHDR" + body))
+        )
+        path = tmp_path / "bad.png"
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + ihdr + b"not really a png")
+        findings = ContentValidator(rewrite_images=True).validate(UploadInput.from_path(path))
+        assert any(f.check == "image_rewrite" and not f.passed for f in findings)
+
+    def test_an_unreadable_header_is_never_rewritten(self, tmp_path):
         path = tmp_path / "bad.png"
         path.write_bytes(b"\x89PNG\r\n\x1a\nnot really a png")
         findings = ContentValidator(rewrite_images=True).validate(UploadInput.from_path(path))
-        assert any(f.check == "image_rewrite" and not f.passed for f in findings)
+        assert any(f.check == "image_dimensions" and not f.passed for f in findings)
+        assert not any(f.check == "image_rewrite" for f in findings)

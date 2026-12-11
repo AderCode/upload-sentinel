@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel.models import UploadInput, ValidationResult
 from upload_sentinel.policy import Policy
-from upload_sentinel.validators.content import ContentValidator
+from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, ContentValidator
 from upload_sentinel.validators.content_type import ContentTypeValidator
 from upload_sentinel.validators.extension import ExtensionValidator
 from upload_sentinel.validators.file_size import FileSizeValidator, parse_size
@@ -134,6 +134,7 @@ class UploadSentinel:
         check_null_bytes: bool = True,
         check_content: bool = True,
         rewrite_images: bool = False,
+        max_image_pixels: int = MAX_IMAGE_PIXELS,
         scan_malware: Scanner | None = None,
     ) -> None:
         self._validators: list[
@@ -182,7 +183,9 @@ class UploadSentinel:
 
         # Content validation (OWASP: File Content Validation)
         if check_content or rewrite_images:
-            self._validators.append(ContentValidator(rewrite_images=rewrite_images))
+            self._validators.append(
+                ContentValidator(rewrite_images=rewrite_images, max_image_pixels=max_image_pixels)
+            )
 
         # Malware scanning (opt-in: only when an engine is supplied; always last)
         if scan_malware is not None:
@@ -206,6 +209,7 @@ class UploadSentinel:
             check_null_bytes=policy.check_null_bytes,
             check_content=policy.check_content,
             rewrite_images=policy.rewrite_images,
+            max_image_pixels=policy.max_image_pixels,
         )
 
     def validate(
