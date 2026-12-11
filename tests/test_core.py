@@ -15,7 +15,7 @@ class TestUploadSentinel:
             allowed_extensions=[".pdf"],
             max_file_size="10MB",
             check_magic_bytes=True,
-            sanitize_filename=True,
+            check_filename=True,
         )
         result = sentinel.validate(pdf_file)
         assert result.passed

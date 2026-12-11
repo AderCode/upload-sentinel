@@ -36,7 +36,7 @@ class ClamdScanner:
     its own ``StreamMaxLength``; that arrives as an ``ERROR`` reply and is a scan failure.
     """
 
-    def __init__(self, address: str = "127.0.0.1:3310", timeout: float = 10.0) -> None:
+    def __init__(self, address: str = "127.0.0.1:3310", *, timeout: float = 10.0) -> None:
         self.timeout = check_timeout(timeout)
         self._unix: str | None = None
         self._host = ""

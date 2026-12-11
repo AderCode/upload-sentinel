@@ -115,20 +115,21 @@ class UploadSentinel:
             allowed_extensions=[".pdf", ".docx", ".png", ".jpg"],
             max_file_size="10MB",
             check_magic_bytes=True,
-            sanitize_filename=True,
+            check_filename=True,
         )
         result = sentinel.validate("uploaded_file.pdf")
     """
 
     def __init__(
         self,
+        *,
         allowed_extensions: Sequence[str] | None = None,
         blocked_extensions: Sequence[str] | None = None,
         allowed_content_types: Sequence[str] | None = None,
         max_file_size: int | str = MAX_FILE_SIZE,
         check_magic_bytes: bool = True,
         require_signature: bool = False,
-        sanitize_filename: bool = True,
+        check_filename: bool = True,
         max_filename_length: int = 255,
         allowed_filename_chars: str | None = None,
         check_double_extensions: bool = True,
@@ -136,7 +137,7 @@ class UploadSentinel:
         check_content: bool = True,
         rewrite_images: bool = False,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
-        scan_malware: Scanner | None = None,
+        scanner: Scanner | None = None,
     ) -> None:
         self._validators: list[
             ExtensionValidator
@@ -173,7 +174,7 @@ class UploadSentinel:
         self._validators.append(FileSizeValidator(max_size=max_file_size))
 
         # Filename validation (OWASP: Filename Safety)
-        if sanitize_filename:
+        if check_filename:
             self._validators.append(
                 FilenameValidator(
                     max_length=max_filename_length,
@@ -194,22 +195,22 @@ class UploadSentinel:
             )
 
         # Malware scanning (opt-in: only when an engine is supplied; always last)
-        if scan_malware is not None:
-            self._validators.append(MalwareValidator(scan_malware))
+        if scanner is not None:
+            self._validators.append(MalwareValidator(scanner))
 
     @classmethod
     def from_policy(cls, policy_path: str | Path | Policy) -> UploadSentinel:
         """Create an UploadSentinel from a YAML policy file (or an already-parsed Policy)."""
         policy = policy_path if isinstance(policy_path, Policy) else Policy.load(policy_path)
         return cls(
-            scan_malware=_scanner_from_policy(policy),
+            scanner=_scanner_from_policy(policy),
             allowed_extensions=policy.allowed_extensions,
             blocked_extensions=policy.blocked_extensions,
             allowed_content_types=policy.allowed_content_types,
             max_file_size=policy.max_file_size,
             check_magic_bytes=policy.check_magic_bytes,
             require_signature=policy.require_signature,
-            sanitize_filename=policy.sanitize_filename,
+            check_filename=policy.check_filename,
             max_filename_length=policy.max_filename_length,
             allowed_filename_chars=policy.allowed_filename_chars,
             check_double_extensions=policy.check_double_extensions,

@@ -244,7 +244,7 @@ class TestFailClosed:
 class TestThroughTheValidator:
     def test_detection_fails_the_upload(self, fake):
         s = fake(b"stream: Eicar-Test-Signature FOUND\0")
-        sentinel = UploadSentinel(scan_malware=ClamdScanner(s.address))
+        sentinel = UploadSentinel(scanner=ClamdScanner(s.address))
         result = sentinel.validate_bytes(b"%PDF-1.4", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_detected" for f in result.findings)
@@ -253,14 +253,14 @@ class TestThroughTheValidator:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        sentinel = UploadSentinel(scan_malware=ClamdScanner(f"127.0.0.1:{port}", timeout=1))
+        sentinel = UploadSentinel(scanner=ClamdScanner(f"127.0.0.1:{port}", timeout=1))
         result = sentinel.validate_bytes(b"%PDF-1.4", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_scan_failed" for f in result.findings)
 
     def test_a_clean_reply_passes(self, fake):
         s = fake(b"stream: OK\0")
-        sentinel = UploadSentinel(scan_malware=ClamdScanner(s.address))
+        sentinel = UploadSentinel(scanner=ClamdScanner(s.address))
         assert sentinel.validate_bytes(b"%PDF-1.4", "a.pdf").passed
 
 

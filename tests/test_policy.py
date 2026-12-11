@@ -12,7 +12,7 @@ class TestPolicyParsing:
         policy = Policy.load(policy_file)
         assert policy.allowed_extensions == [".pdf", ".png", ".jpg", ".jpeg"]
         assert policy.max_file_size == "5MB"
-        assert policy.sanitize_filename is True
+        assert policy.check_filename is True
         assert policy.check_magic_bytes is True
 
     def test_from_yaml_string(self):

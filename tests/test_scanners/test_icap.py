@@ -274,13 +274,13 @@ class TestTls:
 class TestEndToEnd:
     def test_a_detection_fails_the_upload(self, fake):
         s = fake(threat(b"X-Virus-ID: EICAR"))
-        sentinel = UploadSentinel(scan_malware=IcapScanner(s.url))
+        sentinel = UploadSentinel(scanner=IcapScanner(s.url))
         result = sentinel.validate_bytes(b"%PDF-1.4 x", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_detected" for f in result.findings)
 
     def test_an_unreachable_server_fails_the_upload(self):
-        sentinel = UploadSentinel(scan_malware=IcapScanner("icap://127.0.0.1:1/av", timeout=2))
+        sentinel = UploadSentinel(scanner=IcapScanner("icap://127.0.0.1:1/av", timeout=2))
         result = sentinel.validate_bytes(b"%PDF-1.4 x", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_scan_failed" for f in result.findings)

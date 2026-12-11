@@ -175,18 +175,18 @@ class TestFailClosed:
 
 class TestThroughTheValidator:
     def test_detection_fails_the_upload(self):
-        sentinel = UploadSentinel(scan_malware=YaraScanner(source=EVIL))
+        sentinel = UploadSentinel(scanner=YaraScanner(source=EVIL))
         result = sentinel.validate_bytes(b"%PDF-1.4 EVIL_MARKER_123", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_detected" for f in result.findings)
 
     def test_clean_file_passes(self):
-        sentinel = UploadSentinel(scan_malware=YaraScanner(source=EVIL))
+        sentinel = UploadSentinel(scanner=YaraScanner(source=EVIL))
         assert sentinel.validate_bytes(b"%PDF-1.4 fine", "a.pdf").passed
 
     def test_an_engine_error_fails_the_upload(self):
         scanner = YaraScanner(source=EVIL)
         scanner._rules = BrokenRules()
-        result = UploadSentinel(scan_malware=scanner).validate_bytes(b"%PDF-1.4", "a.pdf")
+        result = UploadSentinel(scanner=scanner).validate_bytes(b"%PDF-1.4", "a.pdf")
         assert not result.passed
         assert any(f.check == "malware_scan_failed" for f in result.findings)

@@ -136,7 +136,7 @@ def test_dangerous_extension_never_passes_an_allowlist_or_blocklist(stem, ext, f
     only_extensions = {
         "check_content": False,
         "check_magic_bytes": False,
-        "sanitize_filename": False,
+        "check_filename": False,
     }
     allow = UploadSentinel(allowed_extensions=[".pdf", ".png"], **only_extensions)
     assert "extension_allowlist" in failed_checks(allow.validate_bytes(b"x", name)), name

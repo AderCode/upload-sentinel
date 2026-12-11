@@ -11,7 +11,7 @@ import pytest
 from upload_sentinel import UploadSentinel
 
 S = UploadSentinel(
-    allowed_extensions=[".txt", ".csv", ".png", ".bin", ".epub"], sanitize_filename=False
+    allowed_extensions=[".txt", ".csv", ".png", ".bin", ".epub"], check_filename=False
 )
 
 
