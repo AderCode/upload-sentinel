@@ -675,6 +675,11 @@ def build_cases() -> None:
     )
     case(s, "reserved_not", "console is not reserved", "console.txt", [t("x")], F)
     case(s, "reserved_lpt9", "LPT9", "LPT9.pdf", PDF, F)
+    case(
+        s, "reserved_superscript", "COM with superscript one is a port too", "com\u00b9.pdf", PDF, F
+    )
+    case(s, "reserved_lpt_superscript", "LPT with superscript three", "LPT\u00b3.txt", [t("x")], F)
+    case(s, "reserved_com10", "COM10 is not a device", "COM10.pdf", PDF, F)
     case(s, "empty_name", "empty filename", "", [t("x")], F)
     case(
         s,

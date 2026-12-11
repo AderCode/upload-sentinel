@@ -131,10 +131,10 @@ In order:
 | `filename_empty` | only emitted if the filename is `""` (failed) | high |
 | `path_traversal` | failed if the ASCII-lowercased name contains any of `path_traversal_patterns`, **or** contains `/` or `\` | critical |
 | `dangerous_characters` | failed if any character is in `dangerous_filename_chars`, is `\x00`, or has a code point in `dangerous_filename_control_ranges` (C0 controls and DEL) | high |
-| `filename_length` | failed iff UTF-8 byte length `> max_length` | medium |
+| `filename_length` | failed iff UTF-8 byte length `> max_length` | high |
 | `filename_format` | failed if, for `name = basename`, `stem = split_ext(name).stem`: stem starts with `.`, ` ` or `-`; stem ends with ` `; stem contains `..`; or `name` ends with `.` or ` ` | medium |
 | `allowed_characters` | failed if any character is outside the safe set (default: `A-Z a-z 0-9 - _ . space`; or exactly the characters of `allowed_chars`). `allowed_chars` is a literal set, not a regex. | medium |
-| `reserved_name` | `stem = asciiupper(basename.split(".")[0])` with trailing spaces removed; failed if in `reserved_names` | medium |
+| `reserved_name` | `stem = asciiupper(basename.split(".")[0])` with trailing spaces removed; failed if in `reserved_names` | high |
 
 ### 4.5 Magic bytes
 `ext = split_ext(basename(filename)).ext`. Emits exactly one `magic_bytes` finding:
