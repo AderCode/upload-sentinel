@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import hmac
+import os
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
@@ -104,6 +105,20 @@ class BodyLimitMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
+
+
+SERVE_POLICY_ENV = "UPLOAD_SENTINEL_SERVE_POLICY"
+SERVE_KEY_ENV_ENV = "UPLOAD_SENTINEL_SERVE_KEY_ENV"
+
+
+def app_from_environment() -> FastAPI:
+    """The app for one worker process of ``upload-sentinel serve --workers N``.
+
+    ``serve`` has already checked the policy and the key rules before starting the workers, and
+    passes the policy's path and the name of the key's variable in the environment.
+    """
+    key_env = os.environ.get(SERVE_KEY_ENV_ENV, "UPLOAD_SENTINEL_API_KEY")
+    return create_app(os.environ[SERVE_POLICY_ENV], api_key=os.environ.get(key_env) or None)
 
 
 def create_app(

@@ -405,12 +405,23 @@ def audit(policy: str | None) -> None:
     "/v1/validate request must send it as 'Authorization: Bearer <key>' or 'X-API-Key'.",
 )
 @click.option(
+    "--workers",
+    envvar="UPLOAD_SENTINEL_WORKERS",
+    default=1,
+    show_default=True,
+    type=click.IntRange(1, 64),
+    help="Worker processes (or set UPLOAD_SENTINEL_WORKERS). Checks run one at a time per "
+    "process, so use about one per CPU core for many uploads at once.",
+)
+@click.option(
     "--allow-unauthenticated",
     is_flag=True,
     help="Listen on a non-loopback address without an API key (only when something in front "
     "of the service already controls who can reach it).",
 )
-def serve(policy: str, host: str, port: int, api_key_env: str, allow_unauthenticated: bool) -> None:
+def serve(
+    policy: str, host: str, port: int, api_key_env: str, workers: int, allow_unauthenticated: bool
+) -> None:
     """Run an HTTP validation service (requires: pip install upload-sentinel[serve])."""
     import os
 
@@ -425,7 +436,7 @@ def serve(policy: str, host: str, port: int, api_key_env: str, allow_unauthentic
     try:
         import uvicorn
 
-        from upload_sentinel.server import create_app
+        from upload_sentinel.server import SERVE_KEY_ENV_ENV, SERVE_POLICY_ENV, create_app
     except ImportError as e:
         raise click.ClickException(
             "The server needs extra dependencies. Install with: "
@@ -442,7 +453,22 @@ def serve(policy: str, host: str, port: int, api_key_env: str, allow_unauthentic
             "by --allow-unauthenticated.",
             err=True,
         )
-    uvicorn.run(app, host=host, port=port, log_level="info")
+    if workers == 1:
+        uvicorn.run(app, host=host, port=port, log_level="info")
+        return
+    # Worker processes build their own app: hand them the policy and key by environment.
+    from pathlib import Path
+
+    os.environ[SERVE_POLICY_ENV] = str(Path(policy).resolve())
+    os.environ[SERVE_KEY_ENV_ENV] = api_key_env
+    uvicorn.run(
+        "upload_sentinel.server:app_from_environment",
+        factory=True,
+        host=host,
+        port=port,
+        workers=workers,
+        log_level="info",
+    )
 
 
 if __name__ == "__main__":
