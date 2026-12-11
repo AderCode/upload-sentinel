@@ -1066,6 +1066,46 @@ def build_cases() -> None:
         pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JavaScript/JS(x)>>")),
         AC,
     )
+    case(
+        s,
+        "pdf_objstm_unreadable",
+        "an object stream in an encoding the check cannot read",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JS>>", b"/LZWDecode")),
+        AC,
+    )
+    case(
+        s,
+        "pdf_encrypted",
+        "an encrypted PDF fails closed",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog>>", trailer=b"<</Root 1 0 R/Encrypt 2 0 R>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_lookalike_names",
+        "/JSON and /Launcher are not active names",
+        "a.pdf",
+        pdf_doc(b"<</Type/Catalog/JSON 1/Launcher 2>>"),
+        AC,
+    )
+    case(
+        s,
+        "pdf_named_txt",
+        "a PDF named .txt is found by its header",
+        "a.txt",
+        pdf_doc(b"<</S/JavaScript>>"),
+        AC,
+    )
+    case(
+        s,
+        "off_by_default",
+        "without the option nothing is reported",
+        "a.pdf",
+        pdf_doc(b"<</S/JavaScript>>"),
+        pol(allowed=[".pdf"], magic=False, filename=False),
+    )
 
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
