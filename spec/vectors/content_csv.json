@@ -1,0 +1,325 @@
+{
+ "suite": "content_csv",
+ "cases": [
+  {
+   "id": "content_csv/dde_payload",
+   "description": "=cmd DDE payload",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".csv",
+       ".tsv",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_csv_formulas": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.csv",
+    "content_type": null,
+    "data": [
+     {
+      "text": "name,total\n=cmd|' /C calc'!A0,1\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "csv_formula",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_csv/minus_formula",
+   "description": "a sign followed by a formula",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".csv",
+       ".tsv",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_csv_formulas": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.csv",
+    "content_type": null,
+    "data": [
+     {
+      "text": "a,-2+3+cmd|' /C calc'!A0\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "csv_formula",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_csv/quoted_hyperlink",
+   "description": "a quoted =HYPERLINK cell",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".csv",
+       ".tsv",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_csv_formulas": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.csv",
+    "content_type": null,
+    "data": [
+     {
+      "text": "a,\"=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\"\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "csv_formula",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_csv/semicolon_cell",
+   "description": "a cell after ';'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".csv",
+       ".tsv",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_csv_formulas": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.csv",
+    "content_type": null,
+    "data": [
+     {
+      "text": "a;=1+1\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "csv_formula",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_csv/bare_cr_row",
+   "description": "a bare CR starts a row",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".csv",
+       ".tsv",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_csv_formulas": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.csv",
+    "content_type": null,
+    "data": [
+     {
+      "text": "a,b\r=1+1\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "csv_formula",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1218,6 +1218,36 @@ def build_cases() -> None:
         AO,
     )
 
+    # ---------------- content: CSV formulas (opt-in) ----------------
+    s = "content_csv"
+    CF = pol(
+        allowed=[".csv", ".tsv", ".txt"],
+        magic=False,
+        filename=False,
+        content_opts={"block_csv_formulas": True},
+    )
+    case(
+        s, "dde_payload", "=cmd DDE payload", "a.csv", [t("name,total\n=cmd|' /C calc'!A0,1\n")], CF
+    )
+    case(
+        s,
+        "minus_formula",
+        "a sign followed by a formula",
+        "a.csv",
+        [t("a,-2+3+cmd|' /C calc'!A0\n")],
+        CF,
+    )
+    case(
+        s,
+        "quoted_hyperlink",
+        "a quoted =HYPERLINK cell",
+        "a.csv",
+        [t('a,"=HYPERLINK(""http://x"",""y"")"\n')],
+        CF,
+    )
+    case(s, "semicolon_cell", "a cell after ';'", "a.csv", [t("a;=1+1\n")], CF)
+    case(s, "bare_cr_row", "a bare CR starts a row", "a.csv", [t("a,b\r=1+1\n")], CF)
+
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
     s = "content_archive"
