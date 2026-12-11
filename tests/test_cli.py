@@ -65,7 +65,6 @@ def test_json_output_matches_to_dict(tmp_path):
         "filename",
         "file_size",
         "passed",
-        "score",
         "findings",
     }
 

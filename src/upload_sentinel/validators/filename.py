@@ -236,15 +236,3 @@ class FilenameValidator:
             owasp_reference=OWASP_REF,
             passed=True,
         )
-
-    @staticmethod
-    def generate_safe_name(original: str) -> str:
-        """Generate a safe random filename, keeping the original extension only when it is plain
-        (the same rule as :func:`upload_sentinel.sanitizers.filename.generate_filename`).
-
-        This is the OWASP-recommended approach: replace user-provided filenames
-        with application-generated ones.
-        """
-        from upload_sentinel.sanitizers.filename import generate_filename
-
-        return generate_filename(original)

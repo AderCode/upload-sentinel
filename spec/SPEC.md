@@ -29,7 +29,6 @@ Status: draft. The Python reference is published on PyPI, but the project is pre
 
 The upload **passes** iff no finding with `passed = false` has severity `critical` or `high`.
 Medium and low failures are advisory (strict mode, a CLI concern, fails on any failed finding).
-`score` is `"<passed findings>/<all findings>"`.
 
 Findings are produced by validators run in a fixed order (section 4). Order inside a validator is
 fixed too. Conformance compares the exact ordered list of `(check, passed, severity)`.
