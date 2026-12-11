@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VECTORS = "spec/vectors"
 
 Key = tuple[str, bool, str]  # (check, passed, severity)
+RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 
 def _key(finding: dict[str, Any]) -> Key:
@@ -34,6 +35,7 @@ def compare(old: dict[str, dict[str, Any]], new: dict[str, dict[str, Any]]) -> d
     """Compare two {case id: case} maps. Pure, so it can be tested without git."""
     toward_pass, toward_fail = [], []
     lost: list[tuple[str, Key]] = []
+    raised: list[tuple[str, Key, str]] = []
     gained: Counter[Key] = Counter()
     for cid, case in new.items():
         before = old.get(cid)
@@ -44,13 +46,30 @@ def compare(old: dict[str, dict[str, Any]], new: dict[str, dict[str, Any]]) -> d
             (toward_pass if now else toward_fail).append(cid)
         old_f = Counter(map(_key, before["expect"]["findings"]))
         new_f = Counter(map(_key, case["expect"]["findings"]))
-        lost.extend((cid, k) for k in (old_f - new_f).elements())
-        gained.update(new_f - old_f)
+        gone, came = old_f - new_f, new_f - old_f
+        # The same check still failing at a higher severity is stricter, not lost.
+        for k in list(gone.elements()):
+            check, passed, sev = k
+            up = next(
+                (
+                    n
+                    for n in came.elements()
+                    if n[0] == check and not n[1] and not passed and RANK[n[2]] > RANK[sev]
+                ),
+                None,
+            )
+            if up is not None:
+                gone[k] -= 1
+                came[up] -= 1
+                raised.append((cid, k, up[2]))
+        lost.extend((cid, k) for k in (+gone).elements())
+        gained.update(+came)
     return {
         "toward_pass": sorted(toward_pass),
         "toward_fail": sorted(toward_fail),
         "lost_failing": sorted((c, k) for c, k in lost if not k[1]),
         "lost_other": sorted((c, k) for c, k in lost if k[1]),
+        "raised": sorted(raised),
         "gained": gained,
         "added": sorted(set(new) - set(old)),
         "removed": sorted(set(old) - set(new)),
@@ -75,6 +94,8 @@ def render(r: dict[str, Any]) -> str:
     out += ["", "**Other changes:**"]
     for cid in r["toward_fail"]:
         out.append(f"- verdict pass → fail: `{cid}`")
+    for cid, k, new_sev in r["raised"]:
+        out.append(f"- severity raised: `{cid}` `{k[0]}` {k[2]} → {new_sev}")
     for cid, k in r["lost_other"]:
         out.append(f"- passing finding gone: `{cid}` {fmt(k)}")
     for k, n in sorted(r["gained"].items()):

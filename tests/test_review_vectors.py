@@ -57,3 +57,20 @@ def test_render_puts_risky_changes_first():
 def test_render_says_when_nothing_moved_toward_passing():
     text = rv.render(rv.compare(OLD, OLD))
     assert "Nothing moved toward passing" in text and "- none" in text
+
+
+def test_a_failing_finding_raised_in_severity_is_not_reported_as_lost():
+    old = {"a/x": case(True, ("name", False, "medium"))}
+    new = {"a/x": case(False, ("name", False, "high"))}
+    r = rv.compare(old, new)
+    assert r["lost_failing"] == [] and r["raised"] == [("a/x", ("name", False, "medium"), "high")]
+    text = rv.render(r)
+    assert "Nothing moved toward passing" in text and "severity raised" in text
+
+
+def test_a_failing_finding_lowered_in_severity_still_needs_a_reason():
+    old = {"a/x": case(False, ("name", False, "high"))}
+    new = {"a/x": case(True, ("name", False, "medium"))}
+    r = rv.compare(old, new)
+    assert r["lost_failing"] == [("a/x", ("name", False, "high"))]
+    assert r["toward_pass"] == ["a/x"]

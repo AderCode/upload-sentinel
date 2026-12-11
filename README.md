@@ -22,6 +22,35 @@ $ upload-sentinel scan -v -e .pdf,.png,.jpg resume.pdf
 
 Without `-v`, passed checks are hidden and only problems are listed.
 
+## Contents
+
+- [Why This Exists](#why-this-exists)
+- [OWASP Control Coverage](#owasp-control-coverage)
+- [Installation](#installation)
+  - [Try it in a minute](#try-it-in-a-minute)
+- [Quick Start](#quick-start)
+  - [CLI](#cli)
+  - [Python Library](#python-library)
+  - [From a Policy File](#from-a-policy-file)
+  - [Validate Bytes (In-Memory)](#validate-bytes-in-memory)
+  - [Rewrite Images](#rewrite-images)
+  - [Generate Safe Filenames](#generate-safe-filenames)
+- [HTTP Service (any language)](#http-service-any-language)
+  - [Java example](#java-example)
+- [Policy File](#policy-file)
+- [Malware Scanning (optional)](#malware-scanning-optional)
+  - [Bring your own scanner](#bring-your-own-scanner)
+  - [Registering a scanner for policy files](#registering-a-scanner-for-policy-files)
+- [Framework Integration](#framework-integration)
+  - [Flask (Quick Example)](#flask-quick-example)
+- [JSON Output](#json-output)
+- [What Gets Caught](#what-gets-caught)
+- [Limitations](#limitations)
+- [Specification and conformance](#specification-and-conformance)
+- [Development](#development)
+- [License](#license)
+- [Acknowledgments](#acknowledgments)
+
 ## Why This Exists
 
 Most file upload implementations check one or two things — maybe the extension, maybe the size — and call it done. The OWASP File Upload Cheat Sheet documents **9 protections** that should work together as defense-in-depth, and its introduction also recommends an antivirus or sandbox. Upload Sentinel automates the checks that can be made on an uploaded file and its name, and labels every finding with the cheat sheet control it belongs to. Storage, permissions and serving stay with your application.
