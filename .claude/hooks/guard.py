@@ -11,7 +11,7 @@ Wired up in ``.claude/settings.json``:
   ``spec/data`` files and reminds about the spec when behaviour files change.
 
 Blocking is done with exit code 2 and a message on stderr, which Claude Code feeds
-back to the model. Standard library only, so it runs anywhere Python 3.10+ does.
+back to the model. Standard library only, so it runs anywhere Python 3.11+ does.
 A hook that cannot run its tool (for example ruff is not installed) says so and
 lets the action continue rather than blocking all work.
 """

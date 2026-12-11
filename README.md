@@ -80,7 +80,7 @@ Most file upload implementations check one or two things — maybe the extension
 
 ## Installation
 
-Upload Sentinel is on [PyPI](https://pypi.org/project/upload-sentinel/) and needs Python 3.10 or newer.
+Upload Sentinel is on [PyPI](https://pypi.org/project/upload-sentinel/) and needs Python 3.11 or newer.
 
 ```bash
 pip install upload-sentinel
