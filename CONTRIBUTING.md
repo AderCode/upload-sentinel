@@ -70,7 +70,7 @@ mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py --check
 ```
 
-CI runs the tests on every Python version from 3.11 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.11.
+CI runs the tests on every Python version from 3.11 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.11. CI also fails on any warning (`pytest -W error`), so fix a deprecation when it appears instead of letting it pile up.
 
 **When a new Python version is released,** add it to that matrix and to the `Programming Language :: Python` classifiers in `pyproject.toml` in one pull request. If the tests pass on it, merge it; if they do not, fix the cause first. `tests/test_supported_pythons.py` fails when the two lists disagree.
 

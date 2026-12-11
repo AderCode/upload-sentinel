@@ -37,7 +37,8 @@ jobs:
         run: python scripts/sync_spec_data.py --check
 
       - name: Run tests
-        run: pytest -v
+        # Any warning fails CI, so deprecations are fixed when they appear.
+        run: pytest -v -W error
 
       - name: Run type checking
         if: matrix.python-version == '3.12'
@@ -72,7 +73,8 @@ jobs:
         run: python scripts/sync_spec_data.py --check
 
       - name: Run tests
-        run: pytest -v
+        # Any warning fails CI, so deprecations are fixed when they appear.
+        run: pytest -v -W error
 
   lint:
     runs-on: ubuntu-latest
