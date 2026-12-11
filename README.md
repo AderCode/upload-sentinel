@@ -380,6 +380,7 @@ Any engine works from Python, not just the built-in ones: a vendor SDK, an inter
 - Raise on any problem (unreachable, timed out, unexpected reply). The upload then fails with `malware_scan_failed`.
 - Anything else, such as `None`, `"CLEAN"`, a tuple or a vendor's own verdict object, also fails the upload. Translate the vendor's answer into a list yourself.
 - Enforce your own timeout, and send the bytes as they are: never write the upload to disk.
+- It runs after the other checks, on the calling thread. The built-in scanners instead start first, on their own thread, so their wait overlaps the other checks; the findings come out in the same order either way.
 
 <!-- example: custom-scanner -->
 ```python
