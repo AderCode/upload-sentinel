@@ -126,7 +126,7 @@ sentinel = UploadSentinel(
 result = sentinel.validate("uploaded_file.pdf")
 
 if result.passed:
-    print(f"Passed every check — score: {result.score}")  # passed is not proof of safety
+    print("Passed")  # no critical or high finding failed; not proof the file is safe
 else:
     for finding in result.failed_checks:
         print(f"[{finding.severity.value}] {finding.message}")
@@ -444,7 +444,6 @@ upload-sentinel scan -p policy.yaml upload.pdf --json
     "filename": "upload.pdf",
     "file_size": 245891,
     "passed": true,
-    "score": "11/11",
     "findings": [
       {
         "check": "null_byte_injection",

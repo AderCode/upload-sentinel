@@ -108,3 +108,25 @@ def test_every_dangerous_character_in_the_spec_data_is_replaced():
     for c in sorted(chars):
         out = sanitize_filename(f"a{c}b.txt")
         assert c not in out, repr(c)
+
+
+class TestGenerateFilename:
+    def test_preserves_extension(self):
+        safe = generate_filename("dangerous<>.pdf")
+        assert safe.endswith(".pdf")
+        assert len(safe) == 36  # 32 hex chars + .pdf
+
+    def test_unique_names(self):
+        name1 = generate_filename("test.pdf")
+        name2 = generate_filename("test.pdf")
+        assert name1 != name2
+
+
+class TestGenerateFilenameDropsUnsafeExtensions:
+    @pytest.mark.parametrize("original", ["a.p<hp", 'a.p"x', "a.\x1b[2J", "x." + "b" * 300])
+    def test_an_unsafe_extension_is_dropped(self, original):
+        name = generate_filename(original)
+        assert "." not in name and len(name) == 32
+
+    def test_a_plain_extension_is_kept_lowercased(self):
+        assert generate_filename("Report.PDF").endswith(".pdf")

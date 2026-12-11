@@ -58,8 +58,8 @@ def _render_result_plain(result: ValidationResult, verbose: bool = False) -> Non
     click.echo(f"{'=' * 70}")
     click.echo("  Upload Sentinel — OWASP File Upload Cheat Sheet Compliance")
     click.echo(
-        f"  {_term(result.filename)}  •  {result.file_size:,} bytes  •  {status_text}  •  Score: "
-        f"{result.score}"
+        f"  {_term(result.filename)}  •  {result.file_size:,} bytes  •  {status_text}  •  "
+        f"{len(result.failed_checks)} failed"
     )
     click.echo(f"{'=' * 70}")
 
@@ -101,7 +101,7 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
         Panel(
             f"[bold]{escape(_term(result.filename))}[/bold]  •  {result.file_size:,} bytes  •  "
             f"[{status_color} bold]{status_text}[/{status_color} bold]  •  "
-            f"Score: {result.score}",
+            f"{len(result.failed_checks)} failed",
             title="[bold]Upload Sentinel[/bold]",
             subtitle="OWASP File Upload Cheat Sheet Compliance",
         )
@@ -206,7 +206,7 @@ def main() -> None:
 @click.option(
     "--strict",
     is_flag=True,
-    help="Fail on any finding (including LOW and MEDIUM severity).",
+    help="Fail on any failed check, including LOW and MEDIUM ones.",
 )
 def scan(
     files: tuple[str, ...],

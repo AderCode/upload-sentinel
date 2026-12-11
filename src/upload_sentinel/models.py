@@ -99,13 +99,6 @@ class ValidationResult:
     def passed_checks(self) -> list[ValidationFinding]:
         return [f for f in self.findings if f.passed]
 
-    @property
-    def score(self) -> str:
-        """Compliance score as a fraction."""
-        total = len(self.findings)
-        passed = len(self.passed_checks)
-        return f"{passed}/{total}"
-
     def to_dict(self, strict: bool = False) -> dict:  # type: ignore[type-arg]
         """JSON-serialisable form (shared by the CLI's --json output and the HTTP server).
 
@@ -115,7 +108,6 @@ class ValidationResult:
             "filename": self.filename,
             "file_size": self.file_size,
             "passed": not self.failed_checks if strict else self.passed,
-            "score": self.score,
             "findings": [
                 {
                     "check": f.check,

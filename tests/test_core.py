@@ -54,13 +54,13 @@ class TestUploadSentinel:
         assert result.passed
         assert result.filename == "document.pdf"
 
-    def test_score_format(self, pdf_file):
+    def test_findings_are_recorded(self, pdf_file):
         sentinel = UploadSentinel(
             allowed_extensions=[".pdf"],
             max_file_size="10MB",
         )
         result = sentinel.validate(pdf_file)
-        assert "/" in result.score
+        assert result.findings and result.passed_checks
 
     def test_file_not_found(self):
         sentinel = UploadSentinel(allowed_extensions=[".pdf"])

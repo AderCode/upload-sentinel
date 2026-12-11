@@ -43,7 +43,6 @@ async def upload_file(file: UploadFile = File(...)):  # noqa: B008 - FastAPI sty
             status_code=422,
             content={
                 "error": "File validation failed",
-                "score": result.score,
                 "findings": [
                     {
                         "check": f.check,
@@ -64,5 +63,4 @@ async def upload_file(file: UploadFile = File(...)):  # noqa: B008 - FastAPI sty
         "message": "File uploaded successfully",
         "filename": safe_name,
         "original_filename": file.filename,
-        "score": result.score,
     }

@@ -77,7 +77,6 @@ def upload_file():
             "message": "File uploaded successfully",
             "filename": safe_name,
             "original_filename": file.filename,
-            "score": result.score,
         }
     ), 201
 
