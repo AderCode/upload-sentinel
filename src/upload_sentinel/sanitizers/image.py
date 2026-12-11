@@ -7,12 +7,18 @@ from __future__ import annotations
 
 import io
 
+from upload_sentinel import _spec
 
-def rewrite_image(data: bytes) -> bytes:
+MAX_IMAGE_PIXELS: int = _spec.rules()["limits"]["default_max_image_pixels"]
+
+
+def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
     """Decode and re-encode an image, dropping metadata and any trailing/embedded data.
 
     Returns the clean bytes in the image's original format. Raises ``ImportError``
-    if Pillow is missing and ``ValueError`` if the data isn't a decodable image.
+    if Pillow is missing and ``ValueError`` if the data isn't a decodable image or has more
+    than ``max_pixels`` pixels. The size is checked from the header, before decoding, without
+    touching Pillow's process-wide ``Image.MAX_IMAGE_PIXELS``.
     """
     from PIL import Image
 
@@ -21,6 +27,11 @@ def rewrite_image(data: bytes) -> bytes:
             fmt = img.format
             if fmt is None:
                 raise ValueError("Unrecognised image format")
+            width, height = img.size  # from the header; nothing is decoded yet
+            if width * height > max_pixels:
+                raise ValueError(
+                    f"Image is {width} x {height} pixels, over the limit of {max_pixels:,} pixels"
+                )
             img.load()
             out = io.BytesIO()
             img.save(out, format=fmt)

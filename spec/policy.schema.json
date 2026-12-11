@@ -72,7 +72,8 @@
           "additionalProperties": false,
           "properties": {
             "check": {"type": "boolean", "default": true},
-            "rewrite_images": {"type": "boolean", "default": false}
+            "rewrite_images": {"type": "boolean", "default": false},
+            "max_image_pixels": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807, "default": 50000000, "description": "Largest width x height accepted for an image, read from its header (ASVS 5.2.6)."}
           }
         },
         "malware": {

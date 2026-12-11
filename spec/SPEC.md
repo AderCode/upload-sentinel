@@ -69,6 +69,7 @@ dangerous list. Defaults:
 | `magic_bytes.enabled` | `true` |
 | `content.check` | `true` |
 | `content.rewrite_images` | `false` (optional capability, outside conformance) |
+| `content.max_image_pixels` | `50000000` (`limits.default_max_image_pixels`) |
 | `malware` | absent or `null`: no scanning |
 
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
@@ -157,7 +158,31 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
 | `archive_symlink` | only if some entry's Unix mode is a symbolic link: `(external_attr >> 16) & 0o170000 == 0o120000`, whatever the "created by" system byte says | high |
 
-**Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). (Rewrite check, if enabled, afterwards; outside conformance.)
+**Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). Then exactly one `image_dimensions` finding, as below. (The rewrite check, if enabled, comes last and is outside conformance.)
+
+**Image dimensions** (after the embedded-pattern findings). Read the width `w` and height `h` from the header as described below, never by decoding pixel data. All integers are unsigned unless stated; "u16le" is a 16-bit little-endian integer at the given byte offset, and so on. Any read past the end of `data`, any value that does not match, or a width or height of 0 makes the header **unreadable**.
+
+- **Unreadable:** one `image_dimensions` failed (high), "image dimensions could not be read".
+- **`w × h > max_image_pixels`** (computed without overflow; both fit in 32 bits, so the product fits in 64): one `image_dimensions` failed (high), naming `w`, `h` and the limit.
+- **Otherwise:** one `image_dimensions` passed (info).
+
+When `image_dimensions` failed, `image_rewrite` is not attempted (no finding for it), so an over-limit image is never decoded.
+
+**PNG** (`.png`). Bytes 0–7 are `89 50 4E 47 0D 0A 1A 0A`; the chunk at 8 has length u32be(8) = 13 and type bytes 12–15 = `IHDR`; `w` = u32be(16), `h` = u32be(20).
+
+**GIF** (`.gif`). Bytes 0–5 are `GIF87a` or `GIF89a`. Screen width u16le(6), height u16le(8), flags byte 10; if `flags & 0x80`, a global colour table of `3 × 2^((flags & 7) + 1)` bytes follows the 7-byte screen descriptor (which starts at 6). Then walk the blocks: `0x21` (extension): a label byte, then sub-blocks (a size byte `n`, then `n` bytes) until a size of 0; `0x2C` (image): left u16le, top u16le, frame width u16le, frame height u16le, flags byte; if `flags & 0x80`, a local colour table as above; then one byte (LZW minimum code size), then sub-blocks until a size of 0; `0x3B`: end. Any other byte, or the data ending before `0x3B`, is unreadable. `w` = the larger of the screen width and every frame's `left + width`; `h` likewise with `top + height` (a frame outside the screen still makes some decoders grow the canvas). At most 100,000 blocks are read; more is unreadable.
+
+**JPEG** (`.jpg`, `.jpeg`). Bytes 0–1 are `FF D8`; position `p` = 2. Repeat: byte `p` must be `FF`; skip further `FF` fill bytes; the next byte is the marker `M`. `D0`–`D7` and `01` have no length: continue after `M`. `D9` (end of image) or `DA` (start of scan) before a frame header is unreadable. Otherwise a length `L` = u16be right after `M` (counting itself, `L ≥ 2`). If `M` is a frame header (`C0`–`C3`, `C5`–`C7`, `C9`–`CB`, `CD`–`CF`): the byte after `L` is the precision, then `h` = u16be and `w` = u16be; stop. Else skip the segment (`L` bytes after `M`) and repeat. `h = 0` (height defined later by a DNL marker) is unreadable. At most 10,000 segments are read.
+
+**BMP** (`.bmp`). Bytes 0–1 are `BM`; the DIB header size `s` = u32le(14). If `s` = 12: `w` = u16le(18), `h` = u16le(20). If `s` ≥ 40: `w` = s32le(18), which must be > 0, and `h` = the absolute value of s32le(22) (negative means top-down). Any other `s` is unreadable.
+
+**WebP** (`.webp`). Bytes 0–3 `RIFF`, 8–11 `WEBP`; the first chunk type is bytes 12–15, its data starts at 20.
+- `VP8X`: `w` = u24le(24) + 1, `h` = u24le(27) + 1.
+- `VP8 ` (lossy): bytes 23–25 are `9D 01 2A`; `w` = u16le(26) & 0x3FFF, `h` = u16le(28) & 0x3FFF.
+- `VP8L` (lossless): byte 20 is `2F`; with `b` = u32le(21), `w` = (b & 0x3FFF) + 1, `h` = ((b >> 14) & 0x3FFF) + 1.
+- Any other first chunk is unreadable.
+
+**TIFF** (`.tif`, `.tiff`). Bytes 0–3 are `49 49 2A 00` (little-endian, "II") or `4D 4D 00 2A` (big-endian, "MM"); BigTIFF (`2B`) is unreadable. The first IFD offset is u32(4). For each IFD: an entry count `n` = u16, then `n` 12-byte entries (tag u16, type u16, count u32, value u32 or offset), then the next IFD offset u32 (0 ends the chain). In each IFD, tag 256 (ImageWidth) and tag 257 (ImageLength) must be present with count 1 and type 3 (SHORT, the value in the first 2 bytes of the value field) or 4 (LONG). `w` and `h` are taken from the IFD with the **largest** `width × height` (any page may be decoded). An offset already visited, an IFD past the end, or more than 1,000 IFDs is unreadable.
 
 **SVG** (`ext` in `svg_extensions`):
 Let `low` be the ASCII-lowercased data. A file the scan cannot read in full fails (`svg_encoding`), and every way of carrying script is a separate `svg_script` failure.

@@ -20,13 +20,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      }
     ]
    },
@@ -45,6 +39,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      }
@@ -70,13 +69,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      },
      {
       "text": "<?php system($_GET['c']); ?>"
@@ -105,6 +98,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -128,13 +126,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      },
      {
       "text": "<script>alert(1)</script>"
@@ -163,6 +155,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -186,13 +183,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      },
      {
       "text": "<SCRIPT>"
@@ -221,6 +212,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -244,13 +240,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "ffd8ffe000104a46494600"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 16
-      }
+      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080001000101011100"
      },
      {
       "text": "javascript:alert(1)"
@@ -279,6 +269,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -302,13 +297,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      },
      {
       "text": "<% eval %>"
@@ -337,6 +326,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -360,13 +354,7 @@
     "content_type": null,
     "data": [
      {
-      "text": "GIF89a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 16
-      }
+      "hex": "474946383961010001000000003b"
      },
      {
       "text": "<html><body>"
@@ -395,6 +383,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -418,13 +411,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "89504e470d0a1a0a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 32
-      }
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
      },
      {
       "text": "<script>"
@@ -469,6 +456,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -492,12 +484,12 @@
     "content_type": null,
     "data": [
      {
-      "text": "BM"
+      "hex": "424d3a000000000000003600000028000000010000000100000001001800000000000400000000000000000000000000000000000000"
      },
      {
       "repeat": {
        "hex": "00",
-       "count": 20
+       "count": 4
       }
      }
     ]
@@ -517,6 +509,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      }
@@ -542,7 +539,7 @@
     "content_type": null,
     "data": [
      {
-      "text": "II*\u0000"
+      "hex": "49492a0008000000020000010400010000000100000001010400010000000100000000000000"
      },
      {
       "text": "<?php"
@@ -571,6 +568,11 @@
       "check": "image_embedded_content",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -594,13 +596,7 @@
     "content_type": null,
     "data": [
      {
-      "text": "GIF89a"
-     },
-     {
-      "repeat": {
-       "hex": "00",
-       "count": 10
-      }
+      "hex": "474946383961010001000000003b"
      },
      {
       "text": "PK\u0003\u0004"
@@ -628,6 +624,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      },
@@ -658,7 +659,7 @@
     "content_type": null,
     "data": [
      {
-      "text": "GIF89a"
+      "hex": "474946383961010001000000003b"
      },
      {
       "repeat": {
@@ -686,6 +687,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
       "passed": true,
       "severity": "info"
      }
