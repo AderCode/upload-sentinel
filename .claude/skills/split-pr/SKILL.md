@@ -7,7 +7,7 @@ description: Split a large branch into small, independently reviewable pull requ
 
 Small pull requests get reviewed; large ones sit (`CONTRIBUTING.md`, Keep pull requests small). Do this on the maintainer's go-ahead after proposing the plan.
 
-1. **Measure and map.** `git diff --stat origin/main...HEAD` (ignore `src/upload_sentinel/_data/`, it is generated). Group the files by purpose.
+1. **Measure and map.** `git diff --stat origin/main...HEAD` (ignore `src/upload_sentinel/_data/` and `spec/vectors/`: they do not count toward the limit, see CONTRIBUTING.md). Group the files by purpose.
 2. **Find the seams.** Good boundaries, roughly in this order:
    - mechanical changes (renames, moves, formatting, dependency bumps) separate from behaviour changes,
    - shared data and spec first (`spec/data`, `spec/SPEC.md`, the schema), then the check that uses it, then the CLI or service option, then docs,

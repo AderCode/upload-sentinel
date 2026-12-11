@@ -41,7 +41,11 @@ def _is_release_branch(name: str) -> bool:
     return bool(RELEASE_RE.match(name))
 
 
-GENERATED_PREFIXES = ("src/upload_sentinel/_data/",)
+# Not counted toward the pull request size limit (CONTRIBUTING.md > What counts): files a
+# script writes. Vector JSON is reviewed through scripts/review_vectors.py's summary instead,
+# and the cases themselves, in scripts/gen_vectors.py, do count.
+GENERATED_PREFIXES = ("src/upload_sentinel/_data/", "spec/vectors/")
+VECTORS_PREFIX = "spec/vectors/"
 PR_WARN_LINES = 300
 PR_BLOCK_LINES = 500
 REGEN_HINT_PATHS = ("src/upload_sentinel/validators/", "src/upload_sentinel/policy.py")
@@ -54,6 +58,7 @@ class Context:
     branch: str
     branch_pushed: Callable[[], bool] = lambda: False
     diff_lines: Callable[[], int] = lambda: 0
+    vectors_changed: Callable[[], bool] = lambda: False
 
 
 @dataclass
@@ -173,18 +178,25 @@ def _check_pr_create(ctx: Context) -> tuple[str | None, list[str]]:
     lines = ctx.diff_lines()
     if lines > PR_BLOCK_LINES:
         return (
-            f"This branch changes {lines} lines against main (limit {PR_BLOCK_LINES}, "
-            "generated _data excluded). Pull requests must be small enough for a human to "
-            "review. Split it into stacked pull requests (see the /split-pr skill and "
-            "CONTRIBUTING.md > Keep pull requests small), or ask the maintainer to open it.",
+            f"This branch changes {lines} lines against main (limit {PR_BLOCK_LINES}; "
+            "generated _data and spec/vectors are not counted). Pull requests must be small "
+            "enough for a human to review. Split it into stacked pull requests (see the "
+            "/split-pr skill and CONTRIBUTING.md > Keep pull requests small), or ask the "
+            "maintainer to open it.",
             [],
         )
+    notes = []
     if lines > PR_WARN_LINES:
-        return None, [
+        notes.append(
             f"This branch changes {lines} lines against main; the target is about "
             f"{PR_WARN_LINES} or fewer. Consider splitting it before opening the pull request."
-        ]
-    return None, []
+        )
+    if ctx.vectors_changed():
+        notes.append(
+            "spec/vectors/ changed: paste the output of `python scripts/review_vectors.py` into "
+            "the description, and explain every case that moved toward passing."
+        )
+    return None, notes
 
 
 def decide_bash(command: str, ctx: Context) -> Decision:
@@ -307,21 +319,43 @@ def real_context(root: str) -> Context:
     def pushed() -> bool:
         return bool(_git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}"))
 
-    def diff_lines() -> int:
+    def numstat() -> str:
         base = (
             "origin/main"
             if _git(root, "rev-parse", "--verify", "--quiet", "origin/main")
             else "main"
         )
-        total = 0
-        for row in _git(root, "diff", "--numstat", f"{base}...HEAD").splitlines():
-            added, deleted, path = (row.split("\t") + ["", "", ""])[:3]
-            if path.startswith(GENERATED_PREFIXES) or not (added.isdigit() and deleted.isdigit()):
-                continue
-            total += int(added) + int(deleted)
-        return total
+        return _git(root, "diff", "--numstat", f"{base}...HEAD")
 
-    return Context(branch=branch, branch_pushed=pushed, diff_lines=diff_lines)
+    return Context(
+        branch=branch,
+        branch_pushed=pushed,
+        diff_lines=lambda: review_lines(numstat()),
+        vectors_changed=lambda: vectors_changed(numstat()),
+    )
+
+
+def _numstat_rows(numstat: str) -> list[tuple[str, str, str]]:
+    rows = []
+    for row in numstat.splitlines():
+        added, deleted, path = (row.split("\t", 2) + ["", "", ""])[:3]
+        rows.append((added, deleted, path))
+    return rows
+
+
+def review_lines(numstat: str) -> int:
+    """Changed lines a reviewer reads, from ``git diff --numstat``: generated files and vector
+    JSON are left out, as are binary files."""
+    total = 0
+    for added, deleted, path in _numstat_rows(numstat):
+        if path.startswith(GENERATED_PREFIXES) or not (added.isdigit() and deleted.isdigit()):
+            continue
+        total += int(added) + int(deleted)
+    return total
+
+
+def vectors_changed(numstat: str) -> bool:
+    return any(path.startswith(VECTORS_PREFIX) for _, _, path in _numstat_rows(numstat))
 
 
 def run_precommit_checks(root: str) -> str | None:
