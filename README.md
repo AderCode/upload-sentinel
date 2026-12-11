@@ -164,7 +164,7 @@ clean_bytes = rewrite_image(uploaded_bytes)  # requires upload-sentinel[image]
 ### Generate Safe Filenames
 
 ```python
-from upload_sentinel.sanitizers.filename import generate_filename, sanitize_filename
+from upload_sentinel.sanitizers import content_disposition, generate_filename, sanitize_filename
 
 # OWASP-recommended: replace with a generated name
 safe_name = generate_filename("user_upload.pdf")
@@ -173,6 +173,10 @@ safe_name = generate_filename("user_upload.pdf")
 # Alternative: sanitize the original name
 clean_name = sanitize_filename("../../etc/passwd.pdf")
 # → "passwd.pdf" (directory components are stripped)
+
+# When serving the file back: a safe Content-Disposition header value (RFC 6266)
+response.headers["Content-Disposition"] = content_disposition("résumé.pdf")
+# → 'attachment; filename="r_sum_.pdf"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9.pdf'
 ```
 
 ## HTTP Service (any language)
