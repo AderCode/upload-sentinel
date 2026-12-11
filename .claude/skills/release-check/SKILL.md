@@ -26,7 +26,7 @@ List open draft advisories (ask the maintainer if you cannot read them), open is
 
 ## 3. The docs are true
 
-- Re-run every row of the README's example table and coverage claims against the code; check every count (signature extensions, vectors, dangerous list).
+- Re-run every row of the README's example table and coverage claims against the code. Replace any written-out count that grows with the project (signature extensions, vectors, dangerous list) with a pointer to the file that holds the list.
 - Parse every YAML policy in the README and `examples/` with `Policy.from_yaml`/`Policy.load`.
 - `spec/SPEC.md` section 6 states scope only; `docs/asvs-mapping.md` statuses match the tests that the rows name.
 - `CHANGELOG.md` covers every pull request merged since `PREV` (`git log --merges --oneline PREV..origin/main`), marks breaking changes, and has an *Upgrading* note when there are any.
