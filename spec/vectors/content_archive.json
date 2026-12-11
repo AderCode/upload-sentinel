@@ -3297,6 +3297,168 @@
    }
   },
   {
+   "id": "content_archive/zip64_ok",
+   "description": "a ZIP64 end record that agrees",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215086a61036070000000500000005000000612e747874cb48cdc9c90700504b0304140000000800000021504311773a070000000500000005000000622e7478742bcf2fca490100504b010214031400000008000000215086a610360700000005000000050000000000000000000000800100000000612e747874504b01021403140000000800000021504311773a070000000500000005000000000000000000000080012a000000622e747874504b06062c000000000000002d002d0000000000000000000200000000000000020000000000000066000000000000005400000000000000504b060700000000ba0000000000000001000000504b0506ffffffffffffffffffffffffffffffff0000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/zip64_count_mismatch",
+   "description": "ZIP64 record counts one entry of two",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215086a61036070000000500000005000000612e747874cb48cdc9c90700504b0304140000000800000021504311773a070000000500000005000000622e7478742bcf2fca490100504b010214031400000008000000215086a610360700000005000000050000000000000000000000800100000000612e747874504b01021403140000000800000021504311773a070000000500000005000000000000000000000080012a000000622e747874504b06062c000000000000002d002d0000000000000000000100000000000000010000000000000066000000000000005400000000000000504b060700000000ba0000000000000001000000504b0506ffffffffffffffffffffffffffffffff0000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/zip64_second_disk",
+   "description": "ZIP64 record names disk 1",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215086a61036070000000500000005000000612e747874cb48cdc9c90700504b0304140000000800000021504311773a070000000500000005000000622e7478742bcf2fca490100504b010214031400000008000000215086a610360700000005000000050000000000000000000000800100000000612e747874504b01021403140000000800000021504311773a070000000500000005000000000000000000000080012a000000622e747874504b06062c000000000000002d002d0001000000010000000200000000000000020000000000000066000000000000005400000000000000504b060700000000ba0000000000000001000000504b0506ffffffffffffffffffffffffffffffff0000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/symlink_asi_extra",
    "description": "link mode in an ASi Unix extra field",
    "policy": {

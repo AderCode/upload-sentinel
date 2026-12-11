@@ -324,6 +324,18 @@ def make_zip_extra(extra: bytes, attr: int = 0o100644 << 16, create_system: int 
     return buf.getvalue()
 
 
+def to_zip64(data: bytes, count: int | None = None, disk: int = 0) -> bytes:
+    """Rewrite a zip's end record as ZIP64: record, locator, then an end record of markers."""
+    eocd = data.rfind(b"PK\x05\x06")
+    _, _, n, _, size_cd, off_cd, _ = struct.unpack("<4H2LH", data[eocd + 4 : eocd + 22])
+    body = data[:eocd]
+    c = n if count is None else count
+    rec = b"PK\x06\x06" + struct.pack("<QHHIIQQQQ", 44, 45, 45, disk, disk, c, c, size_cd, off_cd)
+    loc = b"PK\x06\x07" + struct.pack("<IQI", 0, len(body), 1)
+    end = b"PK\x05\x06" + struct.pack("<4H2LH", *[0xFFFF] * 4, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+    return body + rec + loc + end
+
+
 def make_size_lie() -> bytes:
     """A deflated entry whose local header and directory both declare 100 bytes, while its data
     inflates to 50,000: only decompressing the entry shows the real size."""
@@ -1678,6 +1690,24 @@ def build_cases() -> None:
         C,
     )
     case(s, "symlink", "symbolic link entry", "a.zip", [fl("zip_symlink.zip")], C)
+    two = make_zip([("a.txt", b"hello"), ("b.txt", b"world")])
+    case(s, "zip64_ok", "a ZIP64 end record that agrees", "a.zip", [h(to_zip64(two).hex())], C)
+    case(
+        s,
+        "zip64_count_mismatch",
+        "ZIP64 record counts one entry of two",
+        "a.zip",
+        [h(to_zip64(two, count=1).hex())],
+        C,
+    )
+    case(
+        s,
+        "zip64_second_disk",
+        "ZIP64 record names disk 1",
+        "a.zip",
+        [h(to_zip64(two, disk=1).hex())],
+        C,
+    )
     asi_body = struct.pack("<IHIHH", 0, 0o120777, 0, 0, 0)
     asi_link = struct.pack("<HH", 0x756E, len(asi_body)) + asi_body
     pk_body = struct.pack("<IIHH", 0, 0, 0, 0) + b"../../etc/passwd"

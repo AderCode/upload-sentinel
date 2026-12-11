@@ -148,8 +148,10 @@ def _is_canonical_zip(data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.Zi
     Python corrects for data before the archive (its "concat"), so the directory offset the end
     record *declares* must equal where the directory was really found, the declared entry
     counts must equal the parsed entries, and there must be one disk; otherwise a reader that
-    trusts the declared values reads a different directory. Archives that use ZIP64 markers in
-    these fields skip the declared-value comparisons. The first entry (after the reader's
+    trusts the declared values reads a different directory. When a field holds its ZIP64
+    marker, the ZIP64 end record (found through its locator, right before the end record) must
+    pass the same comparisons, and every end record field must be its marker or equal the
+    ZIP64 value. The first entry (after the reader's
     correction) must sit at offset 0; an archive with no entries must be just its end record
     plus comment.
     """
@@ -166,9 +168,52 @@ def _is_canonical_zip(data: bytes, zf: zipfile.ZipFile, entries: list[zipfile.Zi
             return False
         if offset_cd != zf.start_dir:
             return False
+    else:
+        z64 = _zip64_end_record(data, eocd)
+        if z64 is None:
+            return False
+        disk64, cd_disk64, on_disk64, total64, size_cd64, offset_cd64 = z64
+        if (disk64, cd_disk64) != (0, 0) or on_disk64 != total64 or total64 != len(entries):
+            return False
+        if offset_cd64 != zf.start_dir:
+            return False
+        pairs = [
+            (disk, disk64, 0xFFFF),
+            (cd_disk, cd_disk64, 0xFFFF),
+            (on_disk, on_disk64, 0xFFFF),
+            (total, total64, 0xFFFF),
+            (_size_cd, size_cd64, _ZIP64_MARKER),
+            (offset_cd, offset_cd64, _ZIP64_MARKER),
+        ]
+        if any(value not in (marker, value64) for value, value64, marker in pairs):
+            return False
     if entries:
         return min(e.header_offset for e in entries) == 0
     return eocd == 0
+
+
+_ZIP64_LOCATOR = b"PK\x06\x07"
+_ZIP64_RECORD = b"PK\x06\x06"
+_ZIP64_RECORD_SIZE = 56  # with no extensible data: what a reader finds right before the locator
+
+
+def _zip64_end_record(data: bytes, eocd: int) -> tuple[int, int, int, int, int, int] | None:
+    """(disk, directory disk, entries on disk, entries, directory size, directory offset) from
+    the ZIP64 end record, or None unless its locator sits right before the end record, names
+    one disk, and points at a record right before itself with no extensible data."""
+    loc = eocd - 20
+    if loc < _ZIP64_RECORD_SIZE or data[loc : loc + 4] != _ZIP64_LOCATOR:
+        return None
+    loc_disk, rec_offset, disks = struct.unpack_from("<IQI", data, loc + 4)
+    rec = loc - _ZIP64_RECORD_SIZE
+    if (loc_disk, disks, rec_offset) != (0, 1, rec) or data[rec : rec + 4] != _ZIP64_RECORD:
+        return None
+    size, _made, _need, disk, cd_disk, on_disk, total, size_cd, offset_cd = struct.unpack_from(
+        "<QHHIIQQQQ", data, rec + 4
+    )
+    if size != _ZIP64_RECORD_SIZE - 12:
+        return None
+    return disk, cd_disk, on_disk, total, size_cd, offset_cd
 
 
 _LOCAL_SIGNATURE = b"PK\x03\x04"
