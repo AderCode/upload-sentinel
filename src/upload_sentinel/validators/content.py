@@ -90,7 +90,8 @@ def _is_arj(data: bytes) -> bool:
     (size,) = struct.unpack_from("<H", data, 2)
     if not 1 <= size <= 2600 or len(data) < 8 + size:
         return False
-    return zlib.crc32(data[4 : 4 + size]) == struct.unpack_from("<I", data, 4 + size)[0]
+    (stored_crc,) = struct.unpack_from("<I", data, 4 + size)
+    return zlib.crc32(data[4 : 4 + size]) == int(stored_crc)
 
 
 # Dictionary sizes xz accepts when it decides by itself whether a file is .lzma: 2^n or
