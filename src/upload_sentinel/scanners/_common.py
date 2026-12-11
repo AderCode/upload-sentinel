@@ -54,9 +54,17 @@ def connect_tcp(
             if wrap is None:
                 return sock
             wrapped = wrap(sock)
-            wrapped.settimeout(remaining())
-            return wrapped
         except OSError as exc:  # includes ssl.SSLError: a refused certificate
             sock.close()
             last = exc
+            continue
+        except BaseException:  # the budget ran out (ScanError): close before giving up
+            sock.close()
+            raise
+        try:
+            wrapped.settimeout(remaining())
+        except BaseException:
+            wrapped.close()
+            raise
+        return wrapped
     raise last
