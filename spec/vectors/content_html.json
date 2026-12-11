@@ -16,7 +16,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -78,7 +78,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -140,7 +140,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false
@@ -202,7 +202,7 @@
       ]
      },
      "filename": {
-      "sanitize": false
+      "check": false
      },
      "magic_bytes": {
       "enabled": false

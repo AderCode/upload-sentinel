@@ -89,7 +89,7 @@ rules:
   file_size:
     max: "5MB"
   filename:
-    sanitize: true
+    check: true
     max_length: 100
   magic_bytes:
     enabled: true

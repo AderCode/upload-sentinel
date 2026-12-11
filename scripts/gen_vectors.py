@@ -156,7 +156,7 @@ def pol(
         rules["file_size"] = {"max": size}
     fn: dict[str, Any] = {}
     if not filename:
-        fn["sanitize"] = False
+        fn["check"] = False
     if max_length is not None:
         fn["max_length"] = max_length
     if allowed_chars is not None:
@@ -583,7 +583,7 @@ def build_cases() -> None:
                 "extensions": {"allowed": ["pdf"]},
                 "magic_bytes": {"enabled": False},
                 "content": {"check": False},
-                "filename": {"sanitize": False},
+                "filename": {"check": False},
             },
         },
     )
@@ -710,7 +710,7 @@ def build_cases() -> None:
     )
     case(
         s,
-        "sanitize_off",
+        "check_off",
         "filename checks can be switched off",
         "../a b*.pdf",
         PDF,

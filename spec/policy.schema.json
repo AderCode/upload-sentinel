@@ -58,7 +58,7 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "sanitize": {"type": "boolean", "default": true},
+            "check": {"type": "boolean", "default": true},
             "max_length": {"type": "integer", "minimum": 1, "default": 255, "description": "Maximum length in UTF-8 bytes."},
             "allowed_chars": {"type": ["string", "null"], "minLength": 1, "description": "Every character of the filename must be one of these."}
           }
