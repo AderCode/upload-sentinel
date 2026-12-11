@@ -41,6 +41,7 @@ from upload_sentinel.validators.extension import (
 )
 from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
+from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
 
 OWASP_REF = "File Content Validation"
 
@@ -56,6 +57,7 @@ MAX_ARCHIVE_DEPTH: int = _LIMITS["max_archive_depth"]  # Levels of archives open
 
 _ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
 _UNINSPECTED_EXTS = frozenset(_RULES["uninspected_archive_extensions"])
+_ENTRY_SIGNATURE_EXEMPT = frozenset(_RULES["archive_entry_signature_exempt"]["extensions"])
 _UNINSPECTED_SIGNATURES = [
     (sig["description"], [(p["offset"], bytes.fromhex(p["hex"])) for p in sig["parts"]])
     for sig in _RULES["uninspected_archive_signatures"]
@@ -605,6 +607,7 @@ class ContentValidator:
         # (name shown in findings, entry) for every level; the name is "outer!inner".
         entries: list[tuple[str, zipfile.ZipInfo]] = []
         nesting: list[str] = []
+        mistyped: list[str] = []
         inner_bombs: list[str] = []
         queue: list[tuple[str, bytes, int]] = [("", data, 1)]
         while queue:
@@ -646,6 +649,15 @@ class ContentValidator:
                             f"Archive entry {ascii(shown)} could not be read",
                         )
                     ]
+                # The entry must be what its name says, like an upload (signatures only cover
+                # the start of a file, and the head read here is longer than any of them).
+                _, entry_ext = split_ext(basename(e.filename))
+                if (
+                    entry_ext in SIGNATURES
+                    and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
+                    and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
+                ):
+                    mistyped.append(shown)
                 # By bytes: what an extractor will meet, whatever the entry is called.
                 if uninspected_archive_format(head):
                     nesting.append(f"{shown} (an archive format that cannot be inspected)")
@@ -782,6 +794,18 @@ class ContentValidator:
                     "An extractor that recreates links can be made to write outside the target "
                     "directory. Legitimate uploads (documents, images, archives of files) do not "
                     "need them.",
+                )
+            )
+
+        if mistyped:
+            findings.append(
+                _fail(
+                    "archive_type_mismatch",
+                    ValidationSeverity.HIGH,
+                    f"Archive contains files that are not the type their name says: "
+                    f"{[ascii(n) for n in mistyped[:5]]}",
+                    "Their content does not start with the signature of their extension, as "
+                    "an uploaded file would have to.",
                 )
             )
 

@@ -16,7 +16,7 @@ def _zip(*names: str) -> bytes:
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         for n in names:
-            z.writestr(n, b"x")
+            z.writestr(n, b"%PDF-1.4\n%%EOF\n" if n.endswith(".pdf") else b"x")
     return b.getvalue()
 
 
