@@ -2158,7 +2158,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -2193,7 +2193,7 @@
      {
       "check": "filename_length",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      },
      {
       "check": "filename_format",
@@ -2237,7 +2237,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -2272,7 +2272,7 @@
      {
       "check": "filename_length",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      },
      {
       "check": "filename_format",
@@ -2398,7 +2398,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -2433,7 +2433,7 @@
      {
       "check": "filename_length",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      },
      {
       "check": "filename_format",
@@ -2951,7 +2951,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -3001,7 +3001,7 @@
      {
       "check": "reserved_name",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      }
     ]
    }
@@ -3030,7 +3030,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -3080,7 +3080,7 @@
      {
       "check": "reserved_name",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      }
     ]
    }
@@ -3109,7 +3109,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -3159,7 +3159,7 @@
      {
       "check": "reserved_name",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      }
     ]
    }
@@ -3188,7 +3188,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -3238,7 +3238,7 @@
      {
       "check": "reserved_name",
       "passed": false,
-      "severity": "medium"
+      "severity": "high"
      }
     ]
    }
@@ -3346,7 +3346,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -3396,7 +3396,244 @@
      {
       "check": "reserved_name",
       "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_superscript",
+   "description": "COM with superscript one is a port too",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "com¹.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
       "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_lpt_superscript",
+   "description": "LPT with superscript three",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "LPT³.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_com10",
+   "description": "COM10 is not a device",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "COM10.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }

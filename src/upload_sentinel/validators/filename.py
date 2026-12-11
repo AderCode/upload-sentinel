@@ -139,7 +139,7 @@ class FilenameValidator:
         if length > self.max_length:
             return ValidationFinding(
                 check="filename_length",
-                severity=ValidationSeverity.MEDIUM,
+                severity=ValidationSeverity.HIGH,
                 message=f"Filename exceeds maximum length: {length} > {self.max_length} bytes",
                 owasp_reference=OWASP_REF,
                 passed=False,
@@ -220,11 +220,14 @@ class FilenameValidator:
         if stem in RESERVED_NAMES:
             return ValidationFinding(
                 check="reserved_name",
-                severity=ValidationSeverity.MEDIUM,
+                severity=ValidationSeverity.HIGH,
                 message=f"Filename uses a reserved device name: {stem}",
                 owasp_reference=OWASP_REF,
                 passed=False,
-                details="This name is reserved on Windows and could cause issues.",
+                details=(
+                    "Windows treats this name as a device, with or without an extension, "
+                    "so the file cannot be stored or opened there."
+                ),
             )
         return ValidationFinding(
             check="reserved_name",

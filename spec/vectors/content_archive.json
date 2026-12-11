@@ -164,6 +164,354 @@
    }
   },
   {
+   "id": "content_archive/renamed_zip_txt",
+   "description": "zip named .txt (starts with a local header)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150fd5b41a419000000170000000e0000002e2e2f2e2e2f6576696c2e706870b3b12fc8285028ae2c2e49cdd5508977770d89368cd5b40600504b0102140314000000080000002150fd5b41a419000000170000000e00000000000000000000008001000000002e2e2f2e2e2f6576696c2e706870504b050600000000010001003c000000450000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "archive_path_traversal",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/renamed_zip_csv",
+   "description": "zip named .csv with a dangerous entry",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "data.csv",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000800000021508316dc8c0300000001000000090000007368656c6c2e706870ab0000504b01021403140000000800000021508316dc8c03000000010000000900000000000000000000008001000000007368656c6c2e706870504b05060000000001000100370000002a0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/zip_after_png",
+   "description": "zip appended to an image (found by its end record)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+     },
+     {
+      "hex": "504b030414000000080000002150fd5b41a419000000170000000e0000002e2e2f2e2e2f6576696c2e706870b3b12fc8285028ae2c2e49cdd5508977770d89368cd5b40600504b0102140314000000080000002150fd5b41a419000000170000000e00000000000000000000008001000000002e2e2f2e2e2f6576696c2e706870504b050600000000010001003c000000450000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/zip_trailing_junk",
+   "description": "zip with bytes after its end record",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150fd5b41a419000000170000000e0000002e2e2f2e2e2f6576696c2e706870b3b12fc8285028ae2c2e49cdd5508977770d89368cd5b40600504b0102140314000000080000002150fd5b41a419000000170000000e00000000000000000000008001000000002e2e2f2e2e2f6576696c2e706870504b050600000000010001003c000000450000000000"
+     },
+     {
+      "text": "junk"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/truncated_local_header",
+   "description": "starts like a zip but is cut short",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150fd5b41a419000000170000000e0000002e2e2f2e2e2f6576696c"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/end_record_other_disk",
+   "description": "end-record bytes with disk number 1 are not a zip here",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "sanitize": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "text "
+     },
+     {
+      "hex": "504b0506010001000000000000000000000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/nul_in_entry_name",
    "description": "an entry name containing NUL is ambiguous across parsers, so it fails closed",
    "policy": {
