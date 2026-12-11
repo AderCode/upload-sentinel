@@ -1103,6 +1103,63 @@ def build_cases() -> None:
         [h(make_zip([("docs/console.txt", b"x"), ("COM10/r\u00e9sum\u00e9.txt", b"x")]).hex())],
         C,
     )
+
+    # Nested archives: found by their bytes, opened to max_archive_depth, one shared budget.
+    def nest(levels: int, leaf: tuple[str, bytes]) -> bytes:
+        data = make_zip([leaf])
+        for i in range(levels - 1):
+            data = make_zip([(f"{i}.zip", data)])
+        return data
+
+    case(
+        s,
+        "nested_traversal",
+        "../ inside a zip inside the zip",
+        "a.zip",
+        [h(nest(2, ("../../evil.php", b"x")).hex())],
+        C,
+    )
+    case(
+        s,
+        "nested_by_bytes",
+        "a zip named photo.jpg holding shell.php",
+        "a.zip",
+        [h(make_zip([("photo.jpg", make_zip([("shell.php", b"x")]))]).hex())],
+        C,
+    )
+    case(
+        s,
+        "nested_gzip",
+        "gzip data inside, under a .txt name",
+        "a.zip",
+        [h(make_zip([("notes.txt", bytes.fromhex("1f8b0800000000000003") + b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "nested_three_levels_ok",
+        "three levels of clean archives",
+        "a.zip",
+        [h(nest(3, ("readme.txt", b"hello")).hex())],
+        C,
+    )
+    case(
+        s,
+        "nested_too_deep",
+        "a zip at level four is not opened",
+        "a.zip",
+        [h(nest(4, ("readme.txt", b"hello")).hex())],
+        C,
+    )
+    broken = make_zip([("a.txt", b"hello")])[:-10]
+    case(
+        s,
+        "nested_broken",
+        "a cut-off zip inside fails integrity",
+        "a.zip",
+        [h(make_zip([("inner.zip", broken)], compress=False).hex())],
+        C,
+    )
     # Archive formats nothing here parses fail under any name, recognised by their bytes.
     case(s, "renamed_gzip", "gzip data named .txt", "notes.txt", [h("1f8b0800000000000003")], C)
     case(
