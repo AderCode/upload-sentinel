@@ -14,6 +14,7 @@ nothing listed here was found, not that the document is safe.
 from __future__ import annotations
 
 import bisect
+import copy
 import re
 import zlib
 from typing import TYPE_CHECKING
@@ -114,6 +115,20 @@ _REMOTE_TYPE = re.compile(
 _INSTR_TEXT = re.compile(rb"<w:instrText\b[^>]*>(.*?)</w:instrText>", re.DOTALL)
 _INSTR_ATTR = re.compile(rb"""\bw:instr\s*=\s*["']([^"']*)["']""")
 _DDE = re.compile(rb"(?:^|[\s{])DDE(?:AUTO)?\b", re.IGNORECASE)
+
+
+def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
+    """The entries, plus a copy under its stored name for each entry whose name zipfile took
+    from a Unicode Path extra field (0x7075). Many extractors ignore that field and write the
+    stored name, so every name check runs on both."""
+    views = []
+    for e in entries:
+        views.append(e)
+        if e.orig_filename != e.filename:
+            stored = copy.copy(e)
+            stored.filename = e.orig_filename
+            views.append(stored)
+    return views
 
 
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
