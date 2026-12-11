@@ -18,7 +18,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "content_types": {"allowed"},
     "file_size": {"max"},
     "filename": {"sanitize", "max_length", "allowed_chars"},
-    "magic_bytes": {"enabled"},
+    "magic_bytes": {"enabled", "require_signature"},
     "content": {"check", "rewrite_images", "max_image_pixels"},
     "malware": {
         "engine",
@@ -317,6 +317,7 @@ class Policy:
 
     # Magic bytes
     check_magic_bytes: bool = True
+    require_signature: bool = False
 
     # Content
     check_content: bool = True
@@ -443,6 +444,12 @@ class Policy:
 
         # Magic bytes
         policy.check_magic_bytes = _bool(sections["magic_bytes"], "enabled", True)
+        policy.require_signature = _bool(sections["magic_bytes"], "require_signature", False)
+        if policy.require_signature and not policy.check_magic_bytes:
+            raise ValueError(
+                "Invalid policy: rules.magic_bytes.require_signature needs "
+                "rules.magic_bytes.enabled"
+            )
 
         # Content
         policy.check_content = _bool(sections["content"], "check", True)
@@ -493,7 +500,10 @@ class Policy:
             rules["filename"]["allowed_chars"] = self.allowed_filename_chars
 
         # Magic bytes
-        rules["magic_bytes"] = {"enabled": self.check_magic_bytes}
+        rules["magic_bytes"] = {
+            "enabled": self.check_magic_bytes,
+            "require_signature": self.require_signature,
+        }
 
         # Content
         rules["content"] = {

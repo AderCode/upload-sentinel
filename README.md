@@ -253,6 +253,7 @@ rules:
 
   magic_bytes:
     enabled: true
+    require_signature: false  # true: fail types with no known signature, such as .txt
 
   content:
     check: true
@@ -484,7 +485,7 @@ Upload Sentinel is one layer of defence, not a complete one. Know what it does n
 
 - **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`), your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`), an ICAP server (`engine: icap`), a scanning API (`engine: http`) or a command-line scanner (`engine: command`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
 - **SVG and image scans are pattern matching, not parsing.** The SVG scan fails any event handler attribute, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read. It errs towards failing, but it is still not a parser: a clean result is not proof of a safe file. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
-- **Signature checks only cover known types.** Magic bytes are verified for the 35+ extensions that have a signature. For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, or inspect the content yourself.
+- **Signature checks only cover known types.** Magic bytes are verified for the 35+ extensions that have a signature. For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, inspect the content yourself, or set `require_signature` (`rules.magic_bytes.require_signature: true`) to fail them.
 - **Content scans are chosen by the file's extension.** Archives (`.zip`, `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`, `.jar`, `.war`), images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
 - **Archive checks are one level deep and ZIP only.** For ZIP-based archives every entry is decompressed (with a cap) to confirm it really holds the size and CRC it declares, and entry names, sizes and count are checked. What is inside an entry is not: a renamed executable, nested archives, Office macros and embedded objects, and PDF JavaScript are not detected. Encrypted entries and compression other than stored or deflate fail. Other formats (`.7z`, `.rar`, `.tar`, `.gz` and similar) are not parsed, so they fail with `content_not_inspected` unless content checks are off. Use a document sanitiser or antivirus for what is inside.
 - **`validate_bytes` cannot cap what you already read.** Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit. `validate_bytes` is given the whole buffer, so cap the request size yourself before you read an upload into memory.

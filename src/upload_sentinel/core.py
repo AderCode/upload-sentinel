@@ -127,6 +127,7 @@ class UploadSentinel:
         allowed_content_types: Sequence[str] | None = None,
         max_file_size: int | str = MAX_FILE_SIZE,
         check_magic_bytes: bool = True,
+        require_signature: bool = False,
         sanitize_filename: bool = True,
         max_filename_length: int = 255,
         allowed_filename_chars: str | None = None,
@@ -181,8 +182,10 @@ class UploadSentinel:
             )
 
         # Magic bytes validation (OWASP: File Signature Validation)
+        if require_signature and not check_magic_bytes:
+            raise ValueError("require_signature needs check_magic_bytes on")
         if check_magic_bytes:
-            self._validators.append(MagicBytesValidator())
+            self._validators.append(MagicBytesValidator(require_signature=require_signature))
 
         # Content validation (OWASP: File Content Validation)
         if check_content or rewrite_images:
@@ -205,6 +208,7 @@ class UploadSentinel:
             allowed_content_types=policy.allowed_content_types,
             max_file_size=policy.max_file_size,
             check_magic_bytes=policy.check_magic_bytes,
+            require_signature=policy.require_signature,
             sanitize_filename=policy.sanitize_filename,
             max_filename_length=policy.max_filename_length,
             allowed_filename_chars=policy.allowed_filename_chars,
