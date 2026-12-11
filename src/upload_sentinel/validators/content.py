@@ -344,6 +344,32 @@ def _fail(
     )
 
 
+# A ZIP reader finds the end record by searching back from the end of the file, at most
+# 22 bytes of record plus a 65,535-byte comment.
+_EOCD = b"PK\x05\x06"
+_EOCD_SEARCH = 22 + 0xFFFF
+
+
+def looks_like_zip(data: bytes) -> bool:
+    """True if a ZIP reader could open ``data``, whatever the file is named.
+
+    Either it starts with a local file header, or an end-of-central-directory record sits
+    where readers look for one (the last 65,557 bytes) with both disk numbers 0 or 0xFFFF.
+    The disk-number test keeps random binary data from matching by chance.
+    """
+    if data[:4] == b"PK\x03\x04":
+        return True
+    start = max(0, len(data) - _EOCD_SEARCH)
+    p = data.rfind(_EOCD, start)
+    while p != -1:
+        if p + 22 <= len(data):
+            disk, cd_disk = struct.unpack_from("<HH", data, p + 4)
+            if disk in (0, 0xFFFF) and cd_disk in (0, 0xFFFF):
+                return True
+        p = data.rfind(_EOCD, start, p + 3)
+    return False
+
+
 class ContentValidator:
     """Validates file content for embedded threats.
 
@@ -402,7 +428,7 @@ class ContentValidator:
                     "checks off for it, and scan it with another tool.",
                 )
             ]
-        if ext in _ARCHIVE_EXTS:
+        if ext in _ARCHIVE_EXTS or looks_like_zip(data):
             findings.extend(self._check_archive(data))
         if ext in _IMAGE_EXTS:
             findings.extend(self._check_image(data, ext))
