@@ -1062,6 +1062,47 @@ def build_cases() -> None:
         [h(slip[:40].hex())],
         C,
     )
+    # Entry names follow the rules for uploaded names, folder by folder.
+    case(
+        s,
+        "entry_reserved_name",
+        "entry named CON.txt",
+        "a.zip",
+        [h(make_zip([("CON.txt", b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_reserved_folder",
+        "entry under a folder named aux",
+        "a.zip",
+        [h(make_zip([("aux/readme.txt", b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_rtl_override",
+        "entry name with U+202E",
+        "a.zip",
+        [h(make_zip([("a\u202efdp.txt", b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_ads_colon",
+        "entry name with an NTFS stream colon",
+        "a.zip",
+        [h(make_zip([("notes.txt:hidden", b"x")]).hex())],
+        C,
+    )
+    case(
+        s,
+        "entry_names_ok",
+        "ordinary folders and names",
+        "a.zip",
+        [h(make_zip([("docs/console.txt", b"x"), ("COM10/r\u00e9sum\u00e9.txt", b"x")]).hex())],
+        C,
+    )
     # Archive formats nothing here parses fail under any name, recognised by their bytes.
     case(s, "renamed_gzip", "gzip data named .txt", "notes.txt", [h("1f8b0800000000000003")], C)
     case(

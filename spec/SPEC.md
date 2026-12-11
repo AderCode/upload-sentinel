@@ -157,6 +157,7 @@ If the input is truncated: exactly one finding `content_not_inspected`, failed (
 | `archive_size` | only if the sum `> max_decompress_size` | high |
 | `archive_dangerous_contents` | only if, for some entry, with `base` = its base name with every `\x00` and `%00` removed: `cut(split_ext(base).ext)` is in the dangerous list, `base` is a dangerous name, or `base` has a dangerous extension before its last one (the `double_extension` rule of §4.1) | high |
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component equal to `..` | critical |
+| `archive_unsafe_names` | only if, for some entry, some component of its name (split on `/` and `\`, empty parts skipped) has a character in `dangerous_filename_chars` or in `dangerous_filename_control_ranges`, or is a reserved name (`asciiupper` of the text before its first `.`, trailing spaces removed, is in `reserved_names`) | high |
 | `archive_symlink` | only if some entry's Unix mode is a symbolic link: `(external_attr >> 16) & 0o170000 == 0o120000`, whatever the "created by" system byte says | high |
 
 **Image** (`ext` in `image_extensions`): for each `image_embedded_patterns` entry in order, if the ASCII-lowercased data contains the pattern: one `image_embedded_content` failed (high). Then exactly one `image_dimensions` finding, as below. (The rewrite check, if enabled, comes last and is outside conformance.)

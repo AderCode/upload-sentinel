@@ -29,6 +29,7 @@ from upload_sentinel.validators.extension import (
     dangerous_inner_extensions,
     is_dangerous_name,
 )
+from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 
 OWASP_REF = "File Content Validation"
@@ -606,6 +607,25 @@ class ContentValidator:
                     f"Archive contains path traversal entries: {traversal_entries[:5]}",
                     "Zip Slip vulnerability — archive entries attempt to write outside "
                     "the target directory.",
+                )
+            )
+
+        # Names an extractor cannot write safely, or that disguise what they are: the same
+        # rules as an uploaded file name, for every folder and file name in the entry's path.
+        unsafe_names = [
+            e.filename
+            for e in entries
+            if any(unsafe_path_component(p) for p in re.split(r"[/\\]", e.filename) if p)
+        ]
+        if unsafe_names:
+            findings.append(
+                _fail(
+                    "archive_unsafe_names",
+                    ValidationSeverity.HIGH,
+                    f"Archive contains unsafe entry names: {[ascii(n) for n in unsafe_names[:5]]}",
+                    "An entry uses a Windows device name (CON, NUL, COM1...), a character "
+                    "Windows forbids, or a control or invisible character that can hide its "
+                    "real name.",
                 )
             )
 
