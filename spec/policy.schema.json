@@ -87,8 +87,15 @@
           "properties": {
             "check": {"type": "boolean", "default": true},
             "rewrite_images": {"type": "boolean", "default": false},
-            "max_image_pixels": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807, "default": 50000000, "description": "Largest width x height accepted for an image, read from its header (ASVS 5.2.6)."}
-          }
+            "max_image_pixels": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807, "default": 50000000, "description": "Largest width x height accepted for an image, read from its header (ASVS 5.2.6)."},
+            "block_active_content": {"type": "boolean", "default": false, "description": "Fail documents that can run code or carry files (PDF JavaScript, launch actions, embedded files). Needs check."}
+          },
+          "if": {
+            "type": "object",
+            "properties": {"check": {"const": false}, "block_active_content": {"const": true}},
+            "required": ["check", "block_active_content"]
+          },
+          "then": false
         },
         "malware": {
           "type": ["object", "null"],

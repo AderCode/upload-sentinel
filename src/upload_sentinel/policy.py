@@ -19,7 +19,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "file_size": {"max"},
     "filename": {"check", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled", "require_signature"},
-    "content": {"check", "rewrite_images", "max_image_pixels"},
+    "content": {"check", "rewrite_images", "max_image_pixels", "block_active_content"},
     "malware": {
         "engine",
         "address",
@@ -331,6 +331,7 @@ class Policy:
     check_content: bool = True
     rewrite_images: bool = False
     max_image_pixels: int = MAX_IMAGE_PIXELS
+    block_active_content: bool = False
 
     # Malware scanning (opt-in: no engine means no scan)
     malware_engine: str | None = None  # "clamd", "yara", "icap" or an installed plugin's name
@@ -462,6 +463,11 @@ class Policy:
         # Content
         policy.check_content = _bool(sections["content"], "check", True)
         policy.rewrite_images = _bool(sections["content"], "rewrite_images", False)
+        policy.block_active_content = _bool(sections["content"], "block_active_content", False)
+        if policy.block_active_content and not policy.check_content:
+            raise ValueError(
+                "Invalid policy: rules.content.block_active_content needs rules.content.check"
+            )
         if "max_image_pixels" in sections["content"]:
             try:
                 policy.max_image_pixels = check_pixel_limit(sections["content"]["max_image_pixels"])
@@ -518,6 +524,7 @@ class Policy:
             "check": self.check_content,
             "rewrite_images": self.rewrite_images,
             "max_image_pixels": self.max_image_pixels,
+            "block_active_content": self.block_active_content,
         }
 
         # Malware

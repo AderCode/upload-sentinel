@@ -137,6 +137,7 @@ class UploadSentinel:
         check_content: bool = True,
         rewrite_images: bool = False,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
+        block_active_content: bool = False,
         scanner: Scanner | None = None,
     ) -> None:
         self._validators: list[
@@ -189,9 +190,15 @@ class UploadSentinel:
             self._validators.append(MagicBytesValidator(require_signature=require_signature))
 
         # Content validation (OWASP: File Content Validation)
+        if block_active_content and not check_content:
+            raise ValueError("block_active_content needs check_content on")
         if check_content or rewrite_images:
             self._validators.append(
-                ContentValidator(rewrite_images=rewrite_images, max_image_pixels=max_image_pixels)
+                ContentValidator(
+                    rewrite_images=rewrite_images,
+                    max_image_pixels=max_image_pixels,
+                    block_active_content=block_active_content,
+                )
             )
 
         # Malware scanning (opt-in: only when an engine is supplied; always last)
@@ -218,6 +225,7 @@ class UploadSentinel:
             check_content=policy.check_content,
             rewrite_images=policy.rewrite_images,
             max_image_pixels=policy.max_image_pixels,
+            block_active_content=policy.block_active_content,
         )
 
     def validate(

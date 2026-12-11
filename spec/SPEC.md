@@ -71,6 +71,7 @@ dangerous list. Defaults:
 | `content.check` | `true` |
 | `content.rewrite_images` | `false` (optional capability, outside conformance) |
 | `content.max_image_pixels` | `50000000` (`limits.default_max_image_pixels`) |
+| `content.block_active_content` | `false` (optional capability; `true` with `check: false` is an invalid policy) |
 | `malware` | absent or `null`: no scanning |
 
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
@@ -203,6 +204,8 @@ Let `low` be the ASCII-lowercased data. A file the scan cannot read in full fail
 These are byte patterns, not a parser: they err towards failing (text such as ` onset=` in a `<text>` element fails too), and a clean result is still not proof of a safe file.
 
 **HTML** (`ext` in `html_extensions`): one `html_upload` failed (high).
+
+**Active content** (only with `content.block_active_content`, an optional capability outside the default pipeline; for a document it recognises, exactly one `active_content`). A **PDF** is `ext == ".pdf"`, or `%PDF-` in the first 1024 bytes. Its *names* are every `/` followed by regular characters (anything but NUL, tab, LF, FF, CR, space and `()<>[]{}/%`), each `#xx` decoded to the byte `xx`, taken from the whole file and from every object stream: a `stream` keyword (not part of `endstream`) followed by CR LF or LF whose dictionary (the bytes from the last standalone `obj` keyword before it) has the name `ObjStm`; its data runs to the next `endstream`. An object stream whose dictionary names a filter other than `FlateDecode`/`Fl`, or `DecodeParms`/`DP`, cannot be read; with `FlateDecode` it is inflated (zlib), all of them together to at most `min(max_decompress_size, max_decompress_ratio × len(data))` bytes, and one that is corrupt or exceeds that cannot be read. Failed (high) if the names include `Encrypt`, if any object stream cannot be read, or if the names include any of `active_content.pdf_names`; otherwise passed (info). Matching is on whole names: `/JSON` is not `/JS`.
 
 **Polyglot** (always, last): if the first `header_read_bytes` bytes start with `GIF` and contain `PK\x03\x04`: `polyglot_detection` failed (critical).
 

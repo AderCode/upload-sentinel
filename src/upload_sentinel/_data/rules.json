@@ -238,6 +238,20 @@
     ".htm",
     ".xhtml"
   ],
+  "active_content": {
+    "description": "Opt-in (content.block_active_content). PDF names, with #xx escapes decoded, that make a document run code, open other programs or carry files. Exact matches only.",
+    "pdf_names": [
+      "JavaScript",
+      "JS",
+      "Launch",
+      "EmbeddedFile",
+      "EmbeddedFiles",
+      "GoToE",
+      "RichMedia",
+      "XFA",
+      "AA"
+    ]
+  },
   "image_embedded_patterns": [
     {
       "pattern": "<script",
