@@ -1819,8 +1819,8 @@
    }
   },
   {
-   "id": "filename/c1_control_not_flagged_as_control",
-   "description": "U+0085 is outside the C0/DEL ranges (still not in the safe set)",
+   "id": "filename/c1_control",
+   "description": "U+0085 (NEL) is a C1 control character",
    "policy": {
     "version": "1",
     "rules": {
@@ -1842,7 +1842,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -1871,8 +1871,324 @@
      },
      {
       "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/rtl_override",
+   "description": "U+202E reverses how the rest of the name displays",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "invoice‮fdp.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/zero_width_space",
+   "description": "U+200B is invisible",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "inv​oice.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/bidi_isolate",
+   "description": "U+2066 starts a direction isolate",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a⁦b.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/byte_order_mark",
+   "description": "U+FEFF inside a name is invisible",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "﻿a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "text": "%PDF-1.4\n%%EOF\n"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": false,
+      "severity": "high"
      },
      {
       "check": "filename_length",
