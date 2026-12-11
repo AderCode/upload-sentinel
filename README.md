@@ -476,7 +476,7 @@ Examples of what fails (with the default severities):
 | Archive with path traversal entries | Zip Slip detection | CRITICAL |
 | `.exe` in a ZIP archive | Dangerous archive contents | HIGH |
 | 500MB file on a 10MB limit | File size enforcement | HIGH |
-| `CON.txt` (Windows reserved name) | Reserved name check | MEDIUM |
+| `CON.txt` (Windows reserved name) | Reserved name check | HIGH |
 
 ## Limitations
 
