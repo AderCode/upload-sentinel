@@ -60,6 +60,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Added
 
+- `serve --workers N` (or `UPLOAD_SENTINEL_WORKERS`) runs several worker processes, for many uploads at once.
 - Python 3.14 and 3.15 are tested in CI and listed as supported.
 - `block_csv_formulas` (`rules.content.block_csv_formulas`, off by default): a `.csv` or `.tsv` with a cell that starts with a formula character (`=`, `+`, `-`, `@`, tab, CR, LF, NUL, or the full-width forms, per OWASP CSV Injection and ASVS 1.2.10) fails the new `csv_formula` finding (high), unless the cell is a plain number. Cells are split on `,`, `;` and tab and rows on CR LF, LF and CR, after leading spaces and an opening quote; UTF-8 and UTF-16 byte order marks are honoured. The finding names the line and cell, never the cell's text.
 - `upload_sentinel.sanitizers.content_disposition(filename, inline=False)` (ASVS 5.4.1, 5.4.2): a safe `Content-Disposition` header value for serving a file. The name is sanitised and given both as an ASCII `filename="..."` and, when needed, as an RFC 5987 `filename*=UTF-8''...`; the value is printable ASCII only, so a name cannot inject a header.
