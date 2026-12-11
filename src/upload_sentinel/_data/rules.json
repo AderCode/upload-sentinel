@@ -44,7 +44,16 @@
     ".z",
     ".cab",
     ".arj",
-    ".iso"
+    ".iso",
+    ".ar",
+    ".a",
+    ".deb",
+    ".cpio",
+    ".lz4",
+    ".lzh",
+    ".lha",
+    ".tbz",
+    ".tlz"
   ],
   "uninspected_archive_signatures": [
     {
@@ -223,6 +232,59 @@
         {
           "offset": 32769,
           "hex": "4344303031"
+        }
+      ]
+    },
+    {
+      "description": "ar (including Debian packages)",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "213c617263683e0a"
+        }
+      ]
+    },
+    {
+      "description": "LZ4 frame",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "04224d18"
+        }
+      ]
+    },
+    {
+      "description": "LZ4 legacy frame",
+      "parts": [
+        {
+          "offset": 0,
+          "hex": "02214c18"
+        }
+      ]
+    },
+    {
+      "description": "LHA / LZH",
+      "parts": [
+        {
+          "offset": 2,
+          "hex": "2d6c68"
+        },
+        {
+          "offset": 6,
+          "hex": "2d"
+        }
+      ]
+    },
+    {
+      "description": "LHA / LZH (LArc methods)",
+      "parts": [
+        {
+          "offset": 2,
+          "hex": "2d6c7a"
+        },
+        {
+          "offset": 6,
+          "hex": "2d"
         }
       ]
     }

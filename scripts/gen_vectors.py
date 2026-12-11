@@ -1630,6 +1630,28 @@ def build_cases() -> None:
         [rep("00", 257), t("ustar"), rep("00", 250)],
         C,
     )
+    v7 = bytearray(512)
+    v7[0:15] = b"../../shell.php"
+    v7[100:108] = b"0000644\0"
+    v7[124:136] = b"%011o\0" % 4
+    v7[148:156] = b" " * 8
+    v7[156] = ord("0")
+    v7[148:156] = b"%06o\0 " % sum(v7)
+    # "hello " * 400 compressed by liblzma, then given a 70,000-byte dictionary size.
+    odd_lzma = bytes.fromhex(
+        "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
+    )
+    newc = b"070701" + b"".join(b"%08X" % v for v in (1, 0o100644, 0, 0, 1, 0, 4, 0, 0, 0, 0, 2, 0))
+    for cid, desc, data in (
+        ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
+        ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
+        ("renamed_cpio_newc", "a new-format cpio archive named .txt", newc + b"x\0"),
+        ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
+        ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
+        ("renamed_lzma_odd_dictionary", "raw LZMA with a 70,000-byte dictionary named .txt", bytes(odd_lzma)),
+        ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+    ):  # fmt: skip
+        case(s, cid, desc, "notes.txt", [h(data.hex())], C)
     case(
         s,
         "renamed_lzma",
