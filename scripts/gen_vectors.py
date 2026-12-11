@@ -1189,6 +1189,14 @@ def build_cases() -> None:
     case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
     case(
         s,
+        "zip_not_a_document",
+        "an ordinary zip with a Scripts folder gets no active_content",
+        "a.zip",
+        [h(make_zip([("Scripts/run.txt", b"x")]).hex())],
+        AO,
+    )
+    case(
+        s,
         "rtf_object",
         "RTF embedding an object",
         "a.rtf",
@@ -1196,6 +1204,14 @@ def build_cases() -> None:
         AO,
     )
     case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
+    case(
+        s,
+        "legacy_doc",
+        "OLE compound file cannot be checked",
+        "a.doc",
+        [h("d0cf11e0a1b11ae1" + "00" * 504)],
+        AO,
+    )
 
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
