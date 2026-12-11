@@ -28,6 +28,7 @@ from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
     is_pdf,
     is_rtf,
+    name_views,
     package_kind,
     pdf_active_content,
     rtf_active_content,
@@ -495,6 +496,15 @@ def check_pixel_limit(value: object) -> int:
     return value
 
 
+def _entry_label(e: zipfile.ZipInfo) -> str:
+    """How findings name an entry: its stored name, then any other name it goes by."""
+    stored = e.orig_filename.replace("\\", "/")
+    others = [v.filename for v in name_views([e]) if v.filename.replace("\\", "/") != stored]
+    if not others:
+        return e.orig_filename
+    return f"{e.orig_filename} (Unicode Path name: {', '.join(others)})"
+
+
 def _is_unsafe_entry(name: str) -> bool:
     """True if an archive entry name could extract outside the target directory.
 
@@ -743,7 +753,7 @@ class ContentValidator:
         zf, entries = opened
         kind = package_kind(entries)
         if kind is not None:
-            reason = zip_active_content(zf, entries, kind)
+            reason = zip_active_content(zf, name_views(entries), kind)
             if reason is not None:
                 return True, reason
         if depth >= self.max_archive_depth:
@@ -751,16 +761,17 @@ class ContentValidator:
         for e in entries:
             if e.is_dir():
                 continue
-            _, inner_ext = split_ext(basename(e.filename))
             head, tail = _peek_entry(zf, e)
+            inner_exts = [split_ext(basename(v.filename))[1] for v in name_views([e])]
+            scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
-                is_pdf(head, inner_ext)
+                scannable
                 or head[:8] == CFB_SIGNATURE
-                or is_rtf(head, inner_ext)
                 or head[:4] == b"PK\x03\x04"
                 or _has_zip_end_record(tail)
             ):
                 continue
+            inner_ext = scannable[0] if scannable else inner_exts[0]
             if e.file_size > budget[0]:
                 return kind is not None, None  # archive_size or archive_bomb fails it
             budget[0] -= e.file_size
@@ -823,8 +834,8 @@ class ContentValidator:
                     _fail("archive_integrity", ValidationSeverity.HIGH, message, opened.details)
                 ]
             zf, level = opened
-            entries.extend((prefix + e.filename, e) for e in level)
-            links.extend(prefix + e.filename for e in level if _is_symlink_entry(e, blob))
+            entries.extend((prefix + _entry_label(e), e) for e in level)
+            links.extend(prefix + _entry_label(e) for e in level if _is_symlink_entry(e, blob))
             declared = sum(e.file_size for e in level)
             if prefix and declared > self.max_decompress_ratio * len(blob):
                 inner_bombs.append(prefix[:-1])
@@ -839,7 +850,7 @@ class ContentValidator:
             for e in level:
                 if e.is_dir():
                     continue
-                shown = prefix + e.filename
+                shown = prefix + _entry_label(e)
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(tail)
@@ -854,13 +865,15 @@ class ContentValidator:
                     ]
                 # The entry must be what its name says, like an upload (signatures only cover
                 # the start of a file, and the head read here is longer than any of them).
-                _, entry_ext = split_ext(basename(e.filename))
-                if (
-                    entry_ext in SIGNATURES
-                    and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
-                    and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
-                ):
-                    mistyped.append(shown)
+                for view in name_views([e]):
+                    _, entry_ext = split_ext(basename(view.filename))
+                    if (
+                        entry_ext in SIGNATURES
+                        and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
+                        and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
+                    ):
+                        mistyped.append(shown)
+                        break
                 # By bytes: what an extractor will meet, whatever the entry is called.
                 if uninspected_archive_format(head):
                     nesting.append(f"{shown} (an archive format that cannot be inspected)")
@@ -941,7 +954,9 @@ class ContentValidator:
                 or bool(dangerous_inner_extensions(base))
             )
 
-        dangerous_entries = [n for n, e in entries if dangerous_entry(e.filename)]
+        dangerous_entries = [
+            n for n, e in entries if any(dangerous_entry(v.filename) for v in name_views([e]))
+        ]
         if dangerous_entries:
             more = f" (and {len(dangerous_entries) - 5} more)" if len(dangerous_entries) > 5 else ""
             findings.append(
@@ -954,7 +969,9 @@ class ContentValidator:
             )
 
         # Check for path traversal in archive entries
-        traversal_entries = [n for n, e in entries if _is_unsafe_entry(e.filename)]
+        traversal_entries = [
+            n for n, e in entries if any(_is_unsafe_entry(v.filename) for v in name_views([e]))
+        ]
         if traversal_entries:
             findings.append(
                 _fail(
@@ -971,7 +988,12 @@ class ContentValidator:
         unsafe_names = [
             n
             for n, e in entries
-            if any(unsafe_path_component(p) for p in re.split(r"[/\\]", e.filename) if p)
+            if any(
+                unsafe_path_component(p)
+                for view in name_views([e])
+                for p in re.split(r"[/\\]", view.filename)
+                if p
+            )
         ]
         if unsafe_names:
             findings.append(

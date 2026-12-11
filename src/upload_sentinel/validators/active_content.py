@@ -14,7 +14,9 @@ nothing listed here was found, not that the document is safe.
 from __future__ import annotations
 
 import bisect
+import copy
 import re
+import struct
 import zlib
 from typing import TYPE_CHECKING
 
@@ -114,6 +116,39 @@ _REMOTE_TYPE = re.compile(
 _INSTR_TEXT = re.compile(rb"<w:instrText\b[^>]*>(.*?)</w:instrText>", re.DOTALL)
 _INSTR_ATTR = re.compile(rb"""\bw:instr\s*=\s*["']([^"']*)["']""")
 _DDE = re.compile(rb"(?:^|[\s{])DDE(?:AUTO)?\b", re.IGNORECASE)
+
+
+def _unicode_path_names(extra: bytes) -> list[str]:
+    """Names in Info-ZIP Unicode Path extra fields (0x7075: version, CRC-32, UTF-8 name).
+
+    Read here rather than taken from zipfile, which applies the field on some Python versions
+    and not others. The CRC is not checked: an extractor that ignores it would use the name.
+    """
+    names, i = [], 0
+    while i + 4 <= len(extra):
+        kind, size = struct.unpack_from("<HH", extra, i)
+        body = extra[i + 4 : i + 4 + size]
+        if kind == 0x7075 and len(body) > 5:
+            names.append(body[5:].decode("utf-8", "replace"))
+        i += 4 + size
+    return names
+
+
+def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
+    """Each entry, plus a copy of it under every other name an extractor could give it: the
+    name stored in the archive and any Info-ZIP Unicode Path name. Extractors differ on which
+    one they write, so every name check runs on all of them."""
+    views = []
+    for e in entries:
+        views.append(e)
+        seen = {e.filename}
+        for name in [e.orig_filename, *_unicode_path_names(e.extra)]:
+            if name not in seen:
+                seen.add(name)
+                other = copy.copy(e)
+                other.filename = name
+                views.append(other)
+    return views
 
 
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:

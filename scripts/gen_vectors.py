@@ -324,6 +324,18 @@ def make_zip_extra(extra: bytes, attr: int = 0o100644 << 16, create_system: int 
     return buf.getvalue()
 
 
+def make_zip_unicode_path(stored: str, shown: str) -> bytes:
+    """A one-entry zip whose entry is stored as ``stored`` and carries an Info-ZIP Unicode Path
+    extra field (0x7075) naming it ``shown``."""
+    body = b"\x01" + struct.pack("<I", zlib.crc32(stored.encode())) + shown.encode()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zi = zipfile.ZipInfo(stored, date_time=(2020, 1, 1, 0, 0, 0))
+        zi.extra = struct.pack("<HH", 0x7075, len(body)) + body
+        zf.writestr(zi, b"hello")
+    return buf.getvalue()
+
+
 def to_zip64(data: bytes, count: int | None = None, disk: int = 0) -> bytes:
     """Rewrite a zip's end record as ZIP64: record, locator, then an end record of markers."""
     eocd = data.rfind(b"PK\x05\x06")
@@ -1813,6 +1825,20 @@ def build_cases() -> None:
         [h(make_zip_extra(b"", attr=0x420, create_system=0).hex())],
         C,
     )
+    for name, stored, shown, what in (
+        ("unicode_path_stored_dangerous", "evil.php", "invoice.txt", "a dangerous stored name"),
+        ("unicode_path_stored_traversal", "../../x", "invoice.txt", "a traversal stored name"),
+        ("unicode_path_shown_dangerous", "invoice.txt", "evil.php", "a dangerous Unicode Path"),
+        ("unicode_path_same_name_ok", "caf\u00e9.txt", "caf\u00e9.txt", "matching names"),
+    ):
+        case(
+            s,
+            name,
+            f"Unicode Path extra field: {what}",
+            "a.zip",
+            [h(make_zip_unicode_path(stored, shown).hex())],
+            C,
+        )
     ut = struct.pack("<HHBI", 0x5455, 5, 1, 0)
     case(
         s,
