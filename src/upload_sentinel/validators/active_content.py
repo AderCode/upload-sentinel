@@ -1,7 +1,9 @@
 """Opt-in detection of active content in documents (``block_active_content``).
 
 Documents can carry code or files that a viewer runs or extracts: PDF JavaScript, launch
-actions and embedded files. This reads the document's structure, not its text, and fails
+actions and embedded files; Office macros, ActiveX, embedded objects, remote templates and DDE;
+OpenDocument scripts; RTF objects. Legacy binary Office files (OLE compound files) cannot be
+checked here and fail. This reads the document's structure, not its text, and fails
 closed: anything it cannot read (an encrypted PDF, an object stream it cannot decode) counts as
 active, because what it hides is unknown.
 
@@ -14,8 +16,13 @@ from __future__ import annotations
 import bisect
 import re
 import zlib
+from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
+from upload_sentinel.textutil import ascii_lower, split_ext
+
+if TYPE_CHECKING:
+    import zipfile
 
 _RULES = _spec.rules()["active_content"]
 PDF_ACTIVE_NAMES = frozenset(n.encode("latin-1") for n in _RULES["pdf_names"])
@@ -88,3 +95,99 @@ def pdf_active_content(data: bytes, max_bytes: int, max_ratio: int) -> str | Non
     if hits:
         return "the PDF uses " + ", ".join(f"/{h}" for h in hits)
     return None
+
+
+# ---- Office Open XML and OpenDocument (ZIP packages) ----------------------------------
+
+_MACRO_FILES = frozenset(_RULES["zip_macro_files"])
+_ACTIVE_FOLDERS = frozenset(_RULES["zip_active_folders"])
+_OLE_PREFIX = _RULES["zip_ole_object_prefix"]
+_MACRO_PACKAGES = frozenset(_RULES["macro_package_extensions"])
+_ODF_SCRIPT_FOLDERS = frozenset(_RULES["odf_script_folders"])
+_RELATIONSHIP = re.compile(rb"<(?:\w+:)?Relationship\b[^>]*>", re.IGNORECASE)
+_EXTERNAL = re.compile(rb"""\bTargetMode\s*=\s*["']External["']""")
+_REMOTE_TYPE = re.compile(
+    rb"""\bType\s*=\s*["'][^"']*/("""
+    + b"|".join(re.escape(t.encode()) for t in _RULES["external_relationship_types"])
+    + rb""")["']"""
+)
+_INSTR_TEXT = re.compile(rb"<w:instrText\b[^>]*>(.*?)</w:instrText>", re.DOTALL)
+_INSTR_ATTR = re.compile(rb"""\bw:instr\s*=\s*["']([^"']*)["']""")
+_DDE = re.compile(rb"(?:^|[\s{])DDE(?:AUTO)?\b", re.IGNORECASE)
+
+
+def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
+    """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
+    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, else None."""
+    names = {ascii_lower(e.filename) for e in entries}
+    if "[content_types].xml" in names:
+        return "ooxml"
+    if "mimetype" in names or "meta-inf/manifest.xml" in names:
+        return "odf"
+    return None
+
+
+def zip_active_content(
+    zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo], kind: str
+) -> str | None:
+    """Why this Office (``kind`` "ooxml") or OpenDocument ("odf") package counts as active.
+
+    Its own parts only. Office: macro projects, ActiveX controls, embedded OLE objects or
+    macro-enabled packages, a macro-enabled content type, relationships that fetch a template
+    or object from elsewhere, DDE fields and links. OpenDocument: Basic or script folders.
+    """
+    if kind == "odf":
+        for e in entries:
+            parts = [p for p in re.split(r"[/\\]", e.filename) if p]
+            if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
+                return f"it has OpenDocument macros or scripts ({e.filename!r})"
+        return None
+    for e in entries:
+        parts = [p for p in re.split(r"[/\\]", e.filename) if p]
+        if not parts:
+            continue
+        base = ascii_lower(parts[-1])
+        folders = {ascii_lower(p) for p in parts[:-1]}
+        if base in _MACRO_FILES:
+            return f"it has a macro project ({e.filename!r})"
+        if folders & _ACTIVE_FOLDERS:
+            return f"it has ActiveX controls ({e.filename!r})"
+        if base.startswith(_OLE_PREFIX) and base.endswith(".bin"):
+            return f"it embeds an OLE object ({e.filename!r})"
+        if split_ext(base)[1] in _MACRO_PACKAGES:
+            return f"it embeds a macro-enabled document ({e.filename!r})"
+    for e in entries:
+        name = ascii_lower(e.filename)
+        if name == "[content_types].xml":
+            if b"macroenabled" in zf.read(e).lower():
+                return "its content type is macro-enabled"
+        elif name.endswith(".rels"):
+            for rel in _RELATIONSHIP.finditer(zf.read(e)):
+                if _EXTERNAL.search(rel[0]) and _REMOTE_TYPE.search(rel[0]):
+                    return f"it loads a template or object from elsewhere ({e.filename!r})"
+        elif name.startswith("xl/externallinks/") and b"<ddelink" in zf.read(e).lower():
+            return "it has a DDE link"
+        elif name.startswith("word/") and name.endswith(".xml"):
+            body = zf.read(e)
+            # Word splits a field's code across runs, so join the pieces before matching.
+            code = b"".join(_INSTR_TEXT.findall(body))
+            if _DDE.search(code) or any(_DDE.search(a) for a in _INSTR_ATTR.findall(body)):
+                return f"it has a DDE field ({e.filename!r})"
+    return None
+
+
+# ---- RTF and legacy binary Office ------------------------------------------------------
+
+_RTF_OBJECT = re.compile(rb"\\obj[a-z]*", re.IGNORECASE)
+CFB_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
+
+
+def is_rtf(data: bytes, ext: str) -> bool:
+    return ext == ".rtf" or data[:5] == b"{\\rtf"
+
+
+def rtf_active_content(data: bytes) -> str | None:
+    """RTF objects (\\object, \\objdata, \\objupdate...) embed OLE objects, the usual carrier
+    of RTF exploits; any control word starting \\obj counts, in any case."""
+    m = _RTF_OBJECT.search(data)
+    return f"it embeds an object ({m[0].decode('latin-1')})" if m else None
