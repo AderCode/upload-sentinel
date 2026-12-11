@@ -290,6 +290,32 @@
       "Scripts"
     ]
   },
+  "csv_formulas": {
+    "description": "Opt-in (content.block_csv_formulas). Following OWASP CSV Injection and ASVS 5.0 1.2.10: a cell must not start with a character a spreadsheet reads as a formula. Separators include ';' and tab because spreadsheets in many locales split on them.",
+    "extensions": [
+      ".csv",
+      ".tsv"
+    ],
+    "separators": [
+      ",",
+      ";",
+      "\t"
+    ],
+    "formula_prefixes": [
+      "=",
+      "+",
+      "-",
+      "@",
+      "\t",
+      "\r",
+      "\n",
+      "\u0000",
+      "＝",
+      "＋",
+      "－",
+      "＠"
+    ]
+  },
   "image_embedded_patterns": [
     {
       "pattern": "<script",

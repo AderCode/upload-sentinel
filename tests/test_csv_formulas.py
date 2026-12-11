@@ -1,0 +1,91 @@
+"""Opt-in: CSV cells that a spreadsheet would run as formulas fail (OWASP CSV Injection)."""
+
+from __future__ import annotations
+
+import pytest
+
+from upload_sentinel import UploadSentinel
+from upload_sentinel.policy import Policy
+
+ON = UploadSentinel(allowed_extensions=[".csv", ".tsv", ".txt"], block_csv_formulas=True)
+OFF = UploadSentinel(allowed_extensions=[".csv", ".tsv", ".txt"])
+
+
+def _csv(result):
+    return [f for f in result.findings if f.check == "csv_formula"]
+
+
+def _fails(data: bytes, name: str = "a.csv") -> bool:
+    result = ON.validate_bytes(data, name)
+    f = _csv(result)
+    return not result.passed and len(f) == 1 and not f[0].passed and f[0].severity.value == "high"
+
+
+def test_off_by_default():
+    assert OFF.validate_bytes(b"=cmd|' /C calc'!A0\n", "a.csv").passed
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"name,total\n=cmd|' /C calc'!A0,1\n",
+        b"a,+cmd|' /C calc'!A0\n",
+        b"a,-2+3+cmd|' /C calc'!A0\n",
+        b"a,@SUM(1+1)*cmd|' /C calc'!A0\n",
+        b'a,"=HYPERLINK(""http://evil.example"",""click"")"\n',  # quoted cell
+        b"a,  =1+1\n",  # leading spaces
+        b"a;=cmd|' /C calc'!A0\n",  # semicolon, as Excel splits in many locales
+        b"a,b\r=1+1,c\r\n",  # a bare CR starts a cell
+        "a,＝1+1\n".encode(),  # full-width equals
+        "a,＠SUM(A1)\n".encode(),
+        b"\xef\xbb\xbfa,=1+1\n",  # UTF-8 byte order mark
+        "a,=1+1\n".encode("utf-16"),  # UTF-16 with byte order mark
+        b"=1+1",  # first cell, no newline
+        b"a,\x00=1+1\n",  # NUL, listed by ASVS 1.2.10
+    ],
+)
+def test_formula_cells_fail(data):
+    assert _fails(data)
+
+
+def test_tsv_is_checked():
+    assert _fails(b"a\t=1+1\n", "a.tsv")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"name,amount\nrent,-1200\nrefund,+35.50\nrate,-1.5e3\n",
+        b"name,note\nbob,-\nann,+\n",  # a lone sign is not a formula
+        b"name,email\nbob,bob@example.com\n",  # @ not at the start
+        b"a,b\r\nc,d\r\n",  # CRLF line endings
+        b"",
+    ],
+)
+def test_ordinary_data_passes(data):
+    result = ON.validate_bytes(data or b"x", "a.csv")
+    assert result.passed and [f.passed for f in _csv(result)] == [True]
+
+
+def test_only_csv_and_tsv_are_checked():
+    assert ON.validate_bytes(b"=1+1\n", "a.txt").passed
+    assert not _csv(ON.validate_bytes(b"=1+1\n", "a.txt"))
+
+
+def test_message_names_the_cell_but_not_its_payload():
+    f = _csv(ON.validate_bytes(b"a,b\nc,=cmd|' /C calc'!A0\n", "a.csv"))[0]
+    assert "line 2" in f.message and "calc" not in f.message
+
+
+def test_policy_option(tmp_path):
+    p = tmp_path / "p.yaml"
+    p.write_text("version: '1'\nrules:\n  content:\n    block_csv_formulas: true\n")
+    policy = Policy.load(p)
+    assert policy.block_csv_formulas is True
+    assert policy.to_dict()["rules"]["content"]["block_csv_formulas"] is True
+    assert not UploadSentinel.from_policy(policy).validate_bytes(b"=1+1", "a.csv").passed
+
+
+def test_needs_content_checks():
+    with pytest.raises(ValueError, match="block_csv_formulas needs"):
+        UploadSentinel(check_content=False, block_csv_formulas=True)

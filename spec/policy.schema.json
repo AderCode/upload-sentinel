@@ -89,6 +89,7 @@
             "rewrite_images": {"type": "boolean", "default": false},
             "max_image_pixels": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807, "default": 50000000, "description": "Largest width x height accepted for an image, read from its header (ASVS 5.2.6)."},
             "block_active_content": {"type": "boolean", "default": false, "description": "Fail documents that can run code or carry files (PDF JavaScript, launch actions, embedded files). Needs check."},
+            "block_csv_formulas": {"type": "boolean", "default": false, "description": "Fail .csv and .tsv files with a cell a spreadsheet would run as a formula (OWASP CSV Injection). Needs check."},
             "max_unpacked_size": {
               "description": "Largest total unpacked size of an archive, nested archives included: a positive integer (bytes) or a size string as for file_size.max.",
               "oneOf": [
@@ -102,12 +103,14 @@
             "max_archive_entries": {"type": ["integer", "null"], "minimum": 1, "default": 10000, "description": "Most entries in an archive, nested archives included."},
             "max_archive_depth": {"type": ["integer", "null"], "minimum": 1, "default": 3, "description": "Levels of nested ZIPs opened; the uploaded archive is level 1."}
           },
-          "if": {
-            "type": "object",
-            "properties": {"check": {"const": false}, "block_active_content": {"const": true}},
-            "required": ["check", "block_active_content"]
-          },
-          "then": false
+          "not": {
+            "properties": {"check": {"const": false}},
+            "required": ["check"],
+            "anyOf": [
+              {"properties": {"block_active_content": {"const": true}}, "required": ["block_active_content"]},
+              {"properties": {"block_csv_formulas": {"const": true}}, "required": ["block_csv_formulas"]}
+            ]
+          }
         },
         "malware": {
           "type": ["object", "null"],

@@ -145,6 +145,7 @@ class UploadSentinel:
         rewrite_images: bool = False,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
         block_active_content: bool = False,
+        block_csv_formulas: bool = False,
         max_unpacked_size: int | str = MAX_DECOMPRESS_SIZE,
         max_compression_ratio: int = MAX_DECOMPRESS_RATIO,
         max_archive_entries: int = MAX_ARCHIVE_ENTRIES,
@@ -206,12 +207,15 @@ class UploadSentinel:
             raise ValueError("max_unpacked_size must be at least 1 byte")
         if block_active_content and not check_content:
             raise ValueError("block_active_content needs check_content on")
+        if block_csv_formulas and not check_content:
+            raise ValueError("block_csv_formulas needs check_content on")
         if check_content or rewrite_images:
             self._validators.append(
                 ContentValidator(
                     rewrite_images=rewrite_images,
                     max_image_pixels=max_image_pixels,
                     block_active_content=block_active_content,
+                    block_csv_formulas=block_csv_formulas,
                     max_decompress_size=unpacked,
                     max_decompress_ratio=max_compression_ratio,
                     max_archive_entries=max_archive_entries,
@@ -244,6 +248,7 @@ class UploadSentinel:
             rewrite_images=policy.rewrite_images,
             max_image_pixels=policy.max_image_pixels,
             block_active_content=policy.block_active_content,
+            block_csv_formulas=policy.block_csv_formulas,
             max_unpacked_size=policy.max_unpacked_size,
             max_compression_ratio=policy.max_compression_ratio,
             max_archive_entries=policy.max_archive_entries,
