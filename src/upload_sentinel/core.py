@@ -7,7 +7,14 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel.models import UploadInput, ValidationResult
 from upload_sentinel.policy import Policy
-from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, ContentValidator
+from upload_sentinel.validators.content import (
+    MAX_ARCHIVE_DEPTH,
+    MAX_ARCHIVE_ENTRIES,
+    MAX_DECOMPRESS_RATIO,
+    MAX_DECOMPRESS_SIZE,
+    MAX_IMAGE_PIXELS,
+    ContentValidator,
+)
 from upload_sentinel.validators.content_type import ContentTypeValidator
 from upload_sentinel.validators.extension import ExtensionValidator
 from upload_sentinel.validators.file_size import MAX_FILE_SIZE, FileSizeValidator, parse_size
@@ -138,6 +145,10 @@ class UploadSentinel:
         rewrite_images: bool = False,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
         block_active_content: bool = False,
+        max_unpacked_size: int | str = MAX_DECOMPRESS_SIZE,
+        max_compression_ratio: int = MAX_DECOMPRESS_RATIO,
+        max_archive_entries: int = MAX_ARCHIVE_ENTRIES,
+        max_archive_depth: int = MAX_ARCHIVE_DEPTH,
         scanner: Scanner | None = None,
     ) -> None:
         self._validators: list[
@@ -190,6 +201,9 @@ class UploadSentinel:
             self._validators.append(MagicBytesValidator(require_signature=require_signature))
 
         # Content validation (OWASP: File Content Validation)
+        unpacked = parse_size(max_unpacked_size)
+        if unpacked < 1:
+            raise ValueError("max_unpacked_size must be at least 1 byte")
         if block_active_content and not check_content:
             raise ValueError("block_active_content needs check_content on")
         if check_content or rewrite_images:
@@ -198,6 +212,10 @@ class UploadSentinel:
                     rewrite_images=rewrite_images,
                     max_image_pixels=max_image_pixels,
                     block_active_content=block_active_content,
+                    max_decompress_size=unpacked,
+                    max_decompress_ratio=max_compression_ratio,
+                    max_archive_entries=max_archive_entries,
+                    max_archive_depth=max_archive_depth,
                 )
             )
 
@@ -226,6 +244,10 @@ class UploadSentinel:
             rewrite_images=policy.rewrite_images,
             max_image_pixels=policy.max_image_pixels,
             block_active_content=policy.block_active_content,
+            max_unpacked_size=policy.max_unpacked_size,
+            max_compression_ratio=policy.max_compression_ratio,
+            max_archive_entries=policy.max_archive_entries,
+            max_archive_depth=policy.max_archive_depth,
         )
 
     def validate(

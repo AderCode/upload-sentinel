@@ -259,6 +259,10 @@ rules:
     check: true
     rewrite_images: false
     block_active_content: false  # true: fail documents with macros, scripts or embedded files
+    max_unpacked_size: 100MB     # archives, nested ones included
+    max_compression_ratio: 100
+    max_archive_entries: 10000
+    max_archive_depth: 3         # levels of ZIPs opened; the upload is level 1
 ```
 
 ## Malware Scanning (optional)

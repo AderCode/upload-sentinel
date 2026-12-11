@@ -396,6 +396,13 @@ _EOCD = b"PK\x05\x06"
 _EOCD_SEARCH = 22 + 0xFFFF
 
 
+def check_limit(name: str, value: object) -> int:
+    """A limit must be a whole number of at least 1 (not a bool); returns it."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} must be a whole number, at least 1")
+    return value
+
+
 def looks_like_zip(data: bytes) -> bool:
     """True if a ZIP reader could open ``data``, whatever the file is named.
 
@@ -442,6 +449,8 @@ class ContentValidator:
         rewrite_images: bool = False,
         max_decompress_size: int = MAX_DECOMPRESS_SIZE,
         max_decompress_ratio: int = MAX_DECOMPRESS_RATIO,
+        max_archive_entries: int = MAX_ARCHIVE_ENTRIES,
+        max_archive_depth: int = MAX_ARCHIVE_DEPTH,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
         block_active_content: bool = False,
     ) -> None:
@@ -457,8 +466,10 @@ class ContentValidator:
                     "rewrite_images needs Pillow: pip install 'upload-sentinel[image]'"
                 ) from exc
         self.rewrite_images = rewrite_images
-        self.max_decompress_size = max_decompress_size
-        self.max_decompress_ratio = max_decompress_ratio
+        self.max_decompress_size = check_limit("max_unpacked_size", max_decompress_size)
+        self.max_decompress_ratio = check_limit("max_compression_ratio", max_decompress_ratio)
+        self.max_archive_entries = check_limit("max_archive_entries", max_archive_entries)
+        self.max_archive_depth = check_limit("max_archive_depth", max_archive_depth)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.
@@ -599,7 +610,7 @@ class ContentValidator:
     def _check_archive(self, data: bytes) -> list[ValidationFinding]:
         """Check an archive, and the archives inside it, for bombs and dangerous contents.
 
-        Nested ZIPs (found by their bytes) are opened down to ``MAX_ARCHIVE_DEPTH`` levels. Entry
+        Nested ZIPs (found by their bytes) are opened down to ``max_archive_depth`` levels. Entry
         count, unpacked size and ratio are one budget for every level, and nothing more is
         read once it is spent, so nesting cannot multiply the work or hide a bomb.
         """
@@ -630,7 +641,7 @@ class ContentValidator:
             if (
                 total > self.max_decompress_size
                 or total > self.max_decompress_ratio * len(data)
-                or len(entries) > MAX_ARCHIVE_ENTRIES
+                or len(entries) > self.max_archive_entries
             ):
                 continue  # the size and count findings fail it; read nothing more
             for e in level:
@@ -640,7 +651,7 @@ class ContentValidator:
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(tail)
-                    inner = zf.read(e) if is_zip and depth < MAX_ARCHIVE_DEPTH else b""
+                    inner = zf.read(e) if is_zip and depth < self.max_archive_depth else b""
                 except Exception:  # verified above, so this is never expected; never a pass
                     return [
                         _fail(
@@ -662,18 +673,18 @@ class ContentValidator:
                 if uninspected_archive_format(head):
                     nesting.append(f"{shown} (an archive format that cannot be inspected)")
                 elif is_zip:
-                    if depth >= MAX_ARCHIVE_DEPTH:
-                        nesting.append(f"{shown} (more than {MAX_ARCHIVE_DEPTH} levels deep)")
+                    if depth >= self.max_archive_depth:
+                        nesting.append(f"{shown} (more than {self.max_archive_depth} levels deep)")
                     else:
                         queue.append((shown + "!", inner, depth + 1))
 
         # Check entry count
-        if len(entries) > MAX_ARCHIVE_ENTRIES:
+        if len(entries) > self.max_archive_entries:
             findings.append(
                 _fail(
                     "archive_entry_count",
                     ValidationSeverity.HIGH,
-                    f"Archive contains {len(entries)} entries (max: {MAX_ARCHIVE_ENTRIES})",
+                    f"Archive contains {len(entries)} entries (max: {self.max_archive_entries})",
                     "Excessive file count in archives can be a DoS vector.",
                 )
             )
