@@ -10,7 +10,7 @@ from upload_sentinel.policy import Policy
 from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, ContentValidator
 from upload_sentinel.validators.content_type import ContentTypeValidator
 from upload_sentinel.validators.extension import ExtensionValidator
-from upload_sentinel.validators.file_size import FileSizeValidator, parse_size
+from upload_sentinel.validators.file_size import MAX_FILE_SIZE, FileSizeValidator, parse_size
 from upload_sentinel.validators.filename import FilenameValidator
 from upload_sentinel.validators.magic_bytes import MagicBytesValidator
 from upload_sentinel.validators.malware import MalwareValidator, Scanner
@@ -125,7 +125,7 @@ class UploadSentinel:
         allowed_extensions: Sequence[str] | None = None,
         blocked_extensions: Sequence[str] | None = None,
         allowed_content_types: Sequence[str] | None = None,
-        max_file_size: int | str | None = None,
+        max_file_size: int | str = MAX_FILE_SIZE,
         check_magic_bytes: bool = True,
         sanitize_filename: bool = True,
         max_filename_length: int = 255,
@@ -162,11 +162,14 @@ class UploadSentinel:
         if allowed_content_types:
             self._validators.append(ContentTypeValidator(allowed=list(allowed_content_types)))
 
-        # File size validation (OWASP: Upload and Download Limits)
-        self._inspect_limit: int | None = None
-        if max_file_size is not None:
-            self._inspect_limit = parse_size(max_file_size)
-            self._validators.append(FileSizeValidator(max_size=max_file_size))
+        # File size validation (OWASP: Upload and Download Limits). Always on: 10 MB by default.
+        if max_file_size is None:
+            raise ValueError(
+                "max_file_size cannot be None: the size check is always on; "
+                "pass a larger limit to accept bigger files"
+            )
+        self._inspect_limit = parse_size(max_file_size)
+        self._validators.append(FileSizeValidator(max_size=max_file_size))
 
         # Filename validation (OWASP: Filename Safety)
         if sanitize_filename:
@@ -220,7 +223,7 @@ class UploadSentinel:
         """Validate a file on disk against all configured OWASP controls.
 
         The file's name is used as the filename. At most ``max_file_size`` bytes are
-        loaded (default cap: 100 MB); a larger file fails the size check and its content
+        loaded (10 MB by default); a larger file fails the size check and its content
         is reported as not inspected instead of being read into memory.
 
         Args:

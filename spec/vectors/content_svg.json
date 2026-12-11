@@ -51,6 +51,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -104,6 +109,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -165,6 +175,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -218,6 +233,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -279,6 +299,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -332,6 +357,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -393,6 +423,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -446,6 +481,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -507,6 +547,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -560,6 +605,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -621,6 +671,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -674,6 +729,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -735,6 +795,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -788,6 +853,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -849,6 +919,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -902,6 +977,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -963,6 +1043,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -1016,6 +1101,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1077,6 +1167,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_encoding",
       "passed": false,
       "severity": "high"
@@ -1130,6 +1225,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1191,6 +1291,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1244,6 +1349,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1305,6 +1415,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1358,6 +1473,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1419,6 +1539,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1472,6 +1597,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1538,6 +1668,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1600,6 +1735,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -1653,6 +1793,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1714,6 +1859,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1767,6 +1917,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1828,6 +1983,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1881,6 +2041,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -1942,6 +2107,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -1995,6 +2165,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2062,6 +2237,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_encoding",
       "passed": false,
       "severity": "high"
@@ -2118,6 +2298,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2185,6 +2370,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_encoding",
       "passed": false,
       "severity": "high"
@@ -2245,6 +2435,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": true,
       "severity": "info"
@@ -2298,6 +2493,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },
@@ -2374,6 +2574,11 @@
       "severity": "info"
      },
      {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "svg_script",
       "passed": false,
       "severity": "critical"
@@ -2427,6 +2632,11 @@
      },
      {
       "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      },

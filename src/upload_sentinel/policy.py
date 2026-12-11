@@ -11,7 +11,7 @@ import yaml
 
 from upload_sentinel.textutil import ENV_NAME
 from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, check_pixel_limit
-from upload_sentinel.validators.file_size import parse_size
+from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size
 
 _SECTION_KEYS: dict[str, set[str]] = {
     "extensions": {"mode", "allowed", "blocked", "check_double_extensions", "check_null_bytes"},
@@ -308,7 +308,7 @@ class Policy:
     allowed_content_types: list[str] | None = None
 
     # File size
-    max_file_size: int | str | None = None
+    max_file_size: int | str = MAX_FILE_SIZE
 
     # Filename
     sanitize_filename: bool = True
@@ -482,8 +482,7 @@ class Policy:
             rules["content_types"] = {"allowed": self.allowed_content_types}
 
         # File size
-        if self.max_file_size:
-            rules["file_size"] = {"max": self.max_file_size}
+        rules["file_size"] = {"max": self.max_file_size}
 
         # Filename
         rules["filename"] = {

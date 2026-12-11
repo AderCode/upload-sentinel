@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import re
 
+from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
+
+#: Default upload size limit in bytes (``limits.default_max_file_size``, 10 MB).
+MAX_FILE_SIZE = int(_spec.rules()["limits"]["default_max_file_size"])
 
 OWASP_REF = "Upload and Download Limits"
 
@@ -67,7 +71,7 @@ def format_size(size_bytes: int) -> str:
 class FileSizeValidator:
     """Validates file size against a configured maximum."""
 
-    def __init__(self, max_size: int | str = "10MB") -> None:
+    def __init__(self, max_size: int | str = MAX_FILE_SIZE) -> None:
         self.max_bytes = parse_size(max_size)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:

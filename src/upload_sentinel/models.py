@@ -49,10 +49,10 @@ class UploadInput:
         content_type: str | None = None,
         max_bytes: int | None = None,
     ) -> UploadInput:
-        """Read a file from disk, loading at most ``max_bytes`` of it."""
+        """Read a file from disk, loading at most ``max_bytes`` of it (default 10 MB)."""
         p = Path(path)
         if max_bytes is None:
-            max_bytes = int(_spec.rules()["limits"]["default_max_inspect_bytes"])
+            max_bytes = int(_spec.rules()["limits"]["default_max_file_size"])
         with open(p, "rb") as f:
             size = os.fstat(f.fileno()).st_size
             data = f.read(max_bytes)

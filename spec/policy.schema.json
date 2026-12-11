@@ -44,7 +44,8 @@
           "additionalProperties": false,
           "properties": {
             "max": {
-              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated).",
+              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated). Absent or null means the default, 10 MB; the size check always runs.",
+              "default": 10485760,
               "oneOf": [
                 {"type": "integer", "exclusiveMinimum": 0},
                 {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]+(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},

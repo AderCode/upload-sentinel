@@ -55,6 +55,11 @@
       "check": "content_type",
       "passed": true,
       "severity": "low"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -116,6 +121,11 @@
      },
      {
       "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }
@@ -181,6 +191,11 @@
       "check": "content_type_extension_mismatch",
       "passed": false,
       "severity": "medium"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -242,6 +257,11 @@
      },
      {
       "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }
@@ -307,6 +327,11 @@
       "check": "content_type_extension_match",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -368,6 +393,11 @@
      },
      {
       "check": "content_type_extension_match",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }
@@ -433,6 +463,11 @@
       "check": "content_type_extension_mismatch",
       "passed": false,
       "severity": "medium"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -491,6 +526,11 @@
       "check": "content_type_allowlist",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -536,6 +576,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }
@@ -585,6 +630,11 @@
       "check": "extension_blocklist",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -632,6 +682,11 @@
       "check": "extension_blocklist",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -677,6 +732,11 @@
      },
      {
       "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
       "passed": true,
       "severity": "info"
      }
