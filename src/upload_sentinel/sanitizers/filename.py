@@ -17,11 +17,12 @@ from upload_sentinel.textutil import ascii_upper, basename, split_ext, utf8_len
 
 _RULES = _spec.rules()
 # Characters that are never kept: the spec's dangerous filename characters (separators and
-# Windows-reserved punctuation) and its control-character ranges (C0 and DEL).
+# Windows-reserved punctuation) and its control ranges (C0, DEL, C1 and invisible format
+# characters such as direction overrides and zero-width spaces).
 _UNSAFE = re.compile(
     "["
     + re.escape(_RULES["dangerous_filename_chars"])
-    + "".join(f"\\x{lo:02x}-\\x{hi:02x}" for lo, hi in _RULES["dangerous_filename_control_ranges"])
+    + "".join(f"\\U{lo:08x}-\\U{hi:08x}" for lo, hi in _RULES["dangerous_filename_control_ranges"])
     + "]"
 )
 # An extension worth keeping: a dot and 1 to 16 ASCII letters or digits

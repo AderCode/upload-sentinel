@@ -130,7 +130,7 @@ In order:
 |---|---|---|
 | `filename_empty` | only emitted if the filename is `""` (failed) | high |
 | `path_traversal` | failed if the ASCII-lowercased name contains any of `path_traversal_patterns`, **or** contains `/` or `\` | critical |
-| `dangerous_characters` | failed if any character is in `dangerous_filename_chars`, is `\x00`, or has a code point in `dangerous_filename_control_ranges` (C0 controls and DEL) | high |
+| `dangerous_characters` | failed if any character is in `dangerous_filename_chars`, is `\x00`, or has a code point in `dangerous_filename_control_ranges` (C0 controls, DEL, C1 controls, and invisible format characters such as direction overrides, isolates and zero-width spaces) | high |
 | `filename_length` | failed iff UTF-8 byte length `> max_length` | high |
 | `filename_format` | failed if, for `name = basename`, `stem = split_ext(name).stem`: stem starts with `.`, ` ` or `-`; stem ends with ` `; stem contains `..`; or `name` ends with `.` or ` ` | medium |
 | `allowed_characters` | failed if any character is outside the safe set (default: `A-Z a-z 0-9 - _ . space`; or exactly the characters of `allowed_chars`). `allowed_chars` is a literal set, not a regex. | medium |

@@ -303,6 +303,7 @@
     "..%5c"
   ],
   "dangerous_filename_chars": "<>:\"/\\|?*",
+  "dangerous_filename_control_ranges_description": "Code point ranges a filename must not contain: C0 controls, DEL and C1 controls, and invisible format characters that hide or reorder what a name shows (soft hyphen, Arabic letter mark, Mongolian vowel separator, zero-width characters and joiners, directional marks, embeddings, overrides and isolates, invisible operators, byte order mark, interlinear annotation).",
   "dangerous_filename_control_ranges": [
     [
       0,
@@ -310,7 +311,43 @@
     ],
     [
       127,
-      127
+      159
+    ],
+    [
+      173,
+      173
+    ],
+    [
+      1564,
+      1564
+    ],
+    [
+      6158,
+      6158
+    ],
+    [
+      8203,
+      8207
+    ],
+    [
+      8234,
+      8238
+    ],
+    [
+      8288,
+      8292
+    ],
+    [
+      8294,
+      8303
+    ],
+    [
+      65279,
+      65279
+    ],
+    [
+      65529,
+      65531
     ]
   ],
   "default_safe_filename_chars": {

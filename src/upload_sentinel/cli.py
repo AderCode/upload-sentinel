@@ -8,6 +8,7 @@ from typing import Any
 
 import click
 
+from upload_sentinel import _spec
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationResult, ValidationSeverity
 from upload_sentinel.policy import Policy
@@ -34,11 +35,18 @@ SEVERITY_ICONS = {
 }
 
 
+_HIDDEN = [tuple(r) for r in _spec.rules()["dangerous_filename_control_ranges"]]
+
+
 def _term(text: str) -> str:
     """Make untrusted text (file names, archive entries) safe to print to a terminal: control
-    characters, including the escape that starts terminal sequences, are shown as \\xNN."""
+    characters, including the escape that starts terminal sequences, and invisible characters
+    that reorder or hide text are shown as \\xNN or \\uNNNN."""
     return "".join(
-        f"\\x{ord(c):02x}" if ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F else c for c in text
+        (f"\\x{ord(c):02x}" if ord(c) <= 0xFF else f"\\u{ord(c):04x}")
+        if any(lo <= ord(c) <= hi for lo, hi in _HIDDEN)
+        else c
+        for c in text
     )
 
 

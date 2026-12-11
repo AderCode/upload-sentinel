@@ -623,12 +623,23 @@ def build_cases() -> None:
     case(s, "del_char", "DEL (0x7f)", "a\u007f.pdf", PDF, F)
     case(
         s,
-        "c1_control_not_flagged_as_control",
-        "U+0085 is outside the C0/DEL ranges (still not in the safe set)",
+        "c1_control",
+        "U+0085 (NEL) is a C1 control character",
         "a\u0085.pdf",
         PDF,
         F,
     )
+    case(
+        s,
+        "rtl_override",
+        "U+202E reverses how the rest of the name displays",
+        "invoice\u202efdp.pdf",
+        PDF,
+        F,
+    )
+    case(s, "zero_width_space", "U+200B is invisible", "inv\u200boice.pdf", PDF, F)
+    case(s, "bidi_isolate", "U+2066 starts a direction isolate", "a\u2066b.pdf", PDF, F)
+    case(s, "byte_order_mark", "U+FEFF inside a name is invisible", "\ufeffa.pdf", PDF, F)
     case(
         s,
         "unicode_name",
