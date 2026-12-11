@@ -120,7 +120,37 @@ _REMOTE_TYPE = re.compile(
     + b"|".join(re.escape(t.encode()) for t in _RULES["external_relationship_types"])
     + rb""")["']"""
 )
-_INSTR_TEXT = re.compile(rb"<w:instrText\b[^>]*>(.*?)</w:instrText>", re.DOTALL)
+_INSTR_OPEN = b"<w:instrText"
+_INSTR_CLOSE = b"</w:instrText>"
+_WORD_CHARS = frozenset(b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def _instr_texts(xml: bytes) -> list[bytes]:
+    """The text of every ``w:instrText`` element, as the regular expression
+    ``<w:instrText\\b[^>]*>(.*?)</w:instrText>`` (DOTALL) finds it with ``findall``.
+
+    A scan with ``find`` rather than that expression, which backtracks quadratically on many
+    opening tags without a closing one. Once an opening tag has no ``>`` or no closing tag after
+    it, no later one can have one either, so the scan stops there.
+    """
+    texts: list[bytes] = []
+    pos = 0
+    while (start := xml.find(_INSTR_OPEN, pos)) != -1:
+        after = start + len(_INSTR_OPEN)
+        if after < len(xml) and xml[after] in _WORD_CHARS:
+            pos = start + 1  # a longer name such as w:instrTextX
+            continue
+        tag_end = xml.find(b">", after)
+        if tag_end == -1:
+            break
+        close = xml.find(_INSTR_CLOSE, tag_end + 1)
+        if close == -1:
+            break
+        texts.append(xml[tag_end + 1 : close])
+        pos = close + len(_INSTR_CLOSE)
+    return texts
+
+
 _INSTR_ATTR = re.compile(rb"""\bw:instr\s*=\s*["']([^"']*)["']""")
 _DDE = re.compile(rb"(?:^|[\s{])DDE(?:AUTO)?\b", re.IGNORECASE)
 
@@ -212,7 +242,7 @@ def zip_active_content(
         elif name.startswith("word/") and name.endswith(".xml"):
             body = zf.read(e)
             # Word splits a field's code across runs, so join the pieces before matching.
-            code = b"".join(_INSTR_TEXT.findall(body))
+            code = b"".join(_instr_texts(body))
             if _DDE.search(code) or any(_DDE.search(a) for a in _INSTR_ATTR.findall(body)):
                 return f"it has a DDE field ({e.filename!r})"
     return None
