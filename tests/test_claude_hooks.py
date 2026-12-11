@@ -258,3 +258,27 @@ def test_hook_blocks_with_exit_code_2_and_a_message(tmp_path):
     result = run_hook("pre-bash", payload, tmp_path)
     assert result.returncode == 2
     assert "main" in result.stderr
+
+
+def test_review_lines_leave_out_generated_files_and_vector_json():
+    numstat = "\n".join(
+        [
+            "120\t10\tsrc/upload_sentinel/validators/content.py",
+            "900\t0\tspec/vectors/content_csv.json",
+            "-\t-\tspec/vectors/files/zip_multi_dot_ok.zip",
+            "40\t2\tsrc/upload_sentinel/_data/rules.json",
+            "55\t0\tscripts/gen_vectors.py",  # the cases are written here, so they count
+            "12\t3\tspec/data/rules.json",
+        ]
+    )
+    assert guard.review_lines(numstat) == 120 + 10 + 55 + 12 + 3
+    assert guard.vectors_changed(numstat)
+    assert not guard.vectors_changed("5\t1\tREADME.md")
+
+
+def test_a_pr_that_changes_vectors_is_reminded_to_include_the_summary():
+    c = guard.Context(branch="fix/thing", diff_lines=lambda: 100, vectors_changed=lambda: True)
+    notes = guard.decide_bash("gh pr create --title x", c).notes
+    assert any("review_vectors.py" in n for n in notes)
+    plain = guard.Context(branch="fix/thing", diff_lines=lambda: 100)
+    assert not guard.decide_bash("gh pr create --title x", plain).notes

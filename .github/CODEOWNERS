@@ -1,0 +1,9 @@
+# Changes to what the project promises need a maintainer's approval (CONTRIBUTING.md >
+# Specification and conformance vectors). With "Require review from Code Owners" on in the
+# branch protection for main, GitHub enforces it.
+/spec/                    @AderCode
+/scripts/gen_vectors.py   @AderCode
+/scripts/review_vectors.py @AderCode
+/src/upload_sentinel/_data/ @AderCode
+/.github/                 @AderCode
+/.claude/hooks/           @AderCode

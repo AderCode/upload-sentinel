@@ -71,10 +71,20 @@ Keep each pull request to one logical change, and describe what changed and why.
 Small pull requests get merged; large ones sit. We would much rather work through 200 small pull requests than leave three huge ones that nobody has the time to review properly. This matters more, not less, now that AI tools make it easy to produce a lot of code quickly: the limit on this project is human review time, not typing.
 
 - **One logical change per pull request.** A bug fix, a new check, a refactor and a docs rewrite are four pull requests.
-- **Aim for roughly 300 changed lines or fewer** of hand-reviewed code (tests included), and expect a request to split anything past about 500. Files that are pure output of a script, such as `src/upload_sentinel/_data/`, do not count; regenerated `spec/vectors/` do, because we read them.
+- **Aim for roughly 300 changed lines or fewer** of hand-reviewed code (tests included), and expect a request to split anything past about 500. See *What counts toward the limit* below for the exceptions.
 - **Separate mechanical changes from behaviour changes.** Renames, moves and formatting go in their own pull request so the behaviour change is not buried.
 - **Split big features into steps that each stand on their own**: for example the data and spec first, then the check, then the CLI option. Each step should pass CI by itself. It is fine to open the next pull request on top of the previous branch while you wait, and to say so in the description.
 - **If you are unsure how to split something, open an issue first** and describe the plan. We will help you find the seams.
+
+### What counts toward the limit
+
+The limit measures what a person has to read. These do **not** count:
+
+- **`src/upload_sentinel/_data/`**: a copy of `spec/data/` made by `scripts/sync_spec_data.py` (CI checks they match). The `spec/data/` change itself counts.
+- **`spec/vectors/`** (the JSON and `spec/vectors/files/`): written by `scripts/gen_vectors.py` from what the code now does. Reviewers do not read it line by line; they read the case list in `scripts/gen_vectors.py`, which **does** count, and the summary from `python scripts/review_vectors.py`, which **must** be in the pull request description whenever `spec/vectors/` changes. A pull request that only regenerates vectors (no case list change) is fine at any size, with that summary.
+- **Binary files** (git cannot count their lines).
+
+Everything else counts: code, tests, docs, the spec, data tables and the vector case list. Mechanical changes (renames, moves, formatting) count too, but go in their own pull request so a reviewer can skim them.
 
 A pull request that is too large to review will be asked to split rather than reviewed as is. That is not a judgement on the work; it is how we keep the queue moving.
 
@@ -138,7 +148,15 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
    python scripts/gen_vectors.py --table  # also prints each case's result for review
    ```
 
-   The expectations are produced by the current implementation, so **read the diff of `spec/vectors/` line by line**. A regenerated vector that now says `pass` where it used to say `fail` is exactly the kind of regression the corpus exists to catch.
+   The expectations are produced by the current implementation, so they approve whatever the code now does. Review them through the summary:
+
+   ```bash
+   python scripts/review_vectors.py      # paste the output into the pull request description
+   ```
+
+   It lists, first, every case that moved from fail to pass, every failing finding that disappeared and every removed case: each needs a written reason in the description, because that is how a bypass shows up. Then it lists the rest (new failures, findings added, new cases). A regenerated vector that now says `pass` where it used to say `fail` is exactly the kind of regression the corpus exists to catch.
+
+   **A maintainer approves every change** to `spec/`, the vectors and their scripts (see `.github/CODEOWNERS`). You still regenerate the vectors in your pull request, since CI checks the code against them, but what the project promises changes only with a maintainer's sign-off.
 
 3. **Policy changes update the schema.** `tests/test_policy_schema.py` checks that the Python parser and `spec/policy.schema.json` accept and reject exactly the same documents.
 

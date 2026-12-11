@@ -16,13 +16,13 @@ Follow `CONTRIBUTING.md` (Branching and workflow, Keep pull requests small, Usin
    mypy src/upload_sentinel --ignore-missing-imports
    python scripts/sync_spec_data.py --check
    ```
-3. **Size.** Count changed lines against `origin/main`, excluding the generated `src/upload_sentinel/_data/`:
+3. **Size.** Count changed lines against `origin/main`, leaving out what CONTRIBUTING.md says does not count (generated `src/upload_sentinel/_data/`, `spec/vectors/`, binary files):
    ```bash
-   git diff --numstat origin/main...HEAD -- . ':!src/upload_sentinel/_data'
+   git diff --numstat origin/main...HEAD -- . ':!src/upload_sentinel/_data' ':!spec/vectors'
    ```
    Around 300 lines or fewer is the target; over about 500 must be split, so use the `/split-pr` skill instead of opening it.
 4. **Self-review the whole diff** (`git diff origin/main...HEAD`) as if you were the reviewer: unrelated edits, leftover debugging, speculative options, comments that restate the code, anything you cannot explain. Remove them.
 5. **Tests prove the change.** For every bug or bypass fixed, the new test must fail without the fix. Check by stashing the source change, or by reasoning about it explicitly, and say so.
-6. **Behaviour changed?** Then `spec/SPEC.md` and the cases in `scripts/gen_vectors.py` are updated, `spec/vectors/` is regenerated, and the vector diff has been reviewed (use `/review-vectors`).
+6. **Behaviour changed?** Then `spec/SPEC.md` and the cases in `scripts/gen_vectors.py` are updated, `spec/vectors/` is regenerated, and the vector diff has been reviewed (use `/review-vectors`); the output of `python scripts/review_vectors.py` goes in the description.
 7. **Description.** Use `.github/pull_request_template.md`: what and why (call out any behaviour change), where reviewers should look hardest, what you verified by hand and what you could not. End it with the attribution line from your instructions.
 8. Only then `git push -u origin <branch>` and `gh pr create --base main`.

@@ -14,6 +14,7 @@ mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py             # copy spec/data/*.json into src/upload_sentinel/_data/
 python scripts/sync_spec_data.py --check     # CI runs this
 python scripts/gen_vectors.py --table        # regenerate spec/vectors/ and print a review table
+python scripts/review_vectors.py             # summary of vector changes for the PR description
 ```
 
 CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything newer than 3.10.
@@ -31,7 +32,7 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 - **Filenames are untrusted.** Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, trailing dots and spaces ignored, byte length). Do not use `str.lower()`, `pathlib` or `os.path` on them.
 - **Never write uploaded content to disk;** validators work on bytes. The one exception is the command scanner's opt-in `input: file` mode (a private temporary file, deleted after every scan); do not add another without the maintainer's agreement.
 - **Test first with the hostile input**, and make sure the new test fails without your change. Do not write tests that merely restate the implementation.
-- **Behaviour change means spec change.** Update `spec/SPEC.md`, add cases in `scripts/gen_vectors.py`, regenerate, and review the vector diff by hand. The expected values come from the code itself, so a regenerated vector approves whatever the code now does. Treat any case that moves from failing to passing as a possible bypass.
+- **Behaviour change means spec change.** Update `spec/SPEC.md`, add cases in `scripts/gen_vectors.py`, regenerate, and put the output of `python scripts/review_vectors.py` in the PR description. The expected values come from the code itself, so a regenerated vector approves whatever the code now does. Treat any case that moves from failing to passing as a possible bypass.
 - Edit data tables in `spec/data/`, then run the sync script.
 - New dependencies need a reason; optional ones go in an extra.
 
@@ -39,7 +40,7 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 
 - Never commit or push to `main`, and never commit on a `release/X.Y.x` patch branch (changes reach it through pull requests, see CONTRIBUTING.md, Patching an older release; the branch rules on GitHub enforce this); never force-push; never use `--no-verify`; never rebase a pushed branch (merge `main` in instead).
 - Branch names: `feat/ fix/ docs/ test/ refactor/ chore/` plus lowercase kebab-case. Patch branches for old releases are `release/X.Y.x`, created by the maintainer only.
-- **Keep pull requests small:** one logical change, about 300 changed lines or fewer, split anything past 500 (generated `_data` excluded). Large changes become stacked PRs. Prefer many small PRs over one big one.
+- **Keep pull requests small:** one logical change, about 300 changed lines or fewer, split anything past 500. Not counted: generated `src/upload_sentinel/_data/`, `spec/vectors/` (JSON and files) and binary files; the vector case list in `scripts/gen_vectors.py` does count (CONTRIBUTING.md, What counts toward the limit). Large changes become stacked PRs. Prefer many small PRs over one big one.
 - Commit messages: imperative summary of 72 characters or fewer, a body explaining why. End with the attribution line your instructions give.
 - The PR description says what changed and why, calls out behaviour changes, says where reviewers should look hardest and what you could not verify.
 - Merging is the maintainer's decision unless they have told you otherwise.
@@ -49,7 +50,7 @@ CI runs the tests on Python 3.10, 3.11, 3.12 and 3.13, so do not use anything ne
 
 `.claude/settings.json` registers `.claude/hooks/guard.py`:
 
-- before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest before `git commit`, and blocks `gh pr create` past 500 changed lines;
+- before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest before `git commit`, blocks `gh pr create` past 500 counted lines, and reminds you to include the vector summary when `spec/vectors/` changed;
 - after an Edit or Write: lints edited Python, re-syncs edited `spec/data`, and reminds you to update the spec and vectors when behaviour files change.
 
 When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong.
