@@ -1247,6 +1247,32 @@ def build_cases() -> None:
     )
     case(s, "semicolon_cell", "a cell after ';'", "a.csv", [t("a;=1+1\n")], CF)
     case(s, "bare_cr_row", "a bare CR starts a row", "a.csv", [t("a,b\r=1+1\n")], CF)
+    case(
+        s,
+        "fullwidth_equals",
+        "full-width equals sign",
+        "a.csv",
+        [h("612c" + "\uff1d".encode().hex() + "312b31")],
+        CF,
+    )
+    case(s, "tsv", "a .tsv file is checked", "a.tsv", [t("a\t@SUM(A1)\n")], CF)
+    case(
+        s,
+        "numbers_and_signs_ok",
+        "signed numbers, lone signs and e-mail addresses pass",
+        "a.csv",
+        [t("rent,-1200\nrefund,+35.50\nnote,-\nmail,bob@example.com\n")],
+        CF,
+    )
+    case(s, "txt_not_checked", "only .csv and .tsv are checked", "a.txt", [t("=1+1\n")], CF)
+    case(
+        s,
+        "off_by_default",
+        "without the option nothing is reported",
+        "a.csv",
+        [t("=1+1\n")],
+        pol(allowed=[".csv"], magic=False, filename=False),
+    )
 
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
