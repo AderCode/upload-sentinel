@@ -255,14 +255,58 @@ _SVG_ACTIVE_RE = re.compile(
     + _WS
     + rb"/>]|$)"
 )
-# An event handler attribute: "on" plus a name, started where an attribute can start (after
-# whitespace, "/", a quote, or a namespace ":"), with optional whitespace before "=".
-_SVG_EVENT_RE = re.compile(rb"[" + _WS + rb"/\"':]on[a-z][a-z0-9_.:-]*[" + _WS + rb"]*=")
+# Runs of the characters an attribute name can hold, and what may come before one.
+_SVG_NAME_RUN_RE = re.compile(rb"[a-z0-9_.:-]+")
+_SVG_NAME_START = frozenset(ASCII_WHITESPACE.encode("ascii") + b"/\"'")
+_SVG_WS = frozenset(ASCII_WHITESPACE.encode("ascii"))
 # Numeric character references (";" optional, as HTML parsers accept), decoded before URL checks.
 _CHAR_REF_RE = re.compile(rb"&#(x[0-9a-f]+|[0-9]+);?")
 _XML_DECL_ENCODING_RE = re.compile(
     rb"<\?xml[^>]*?encoding[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']"
 )
+
+
+def _has_svg_event_handler(lowered: bytes) -> bool:
+    """True if an event handler attribute is present: "on" plus a name, started where an
+    attribute can start (after whitespace, "/", a quote, or a namespace ":"), with optional
+    whitespace before "=".
+
+    A scan over maximal runs of name characters, so it takes time in proportion to the input
+    (a regular expression for this backtracks quadratically on runs like ":ona:ona...").
+    """
+    for run in _SVG_NAME_RUN_RE.finditer(lowered):
+        after = run.end()
+        while after < len(lowered) and lowered[after] in _SVG_WS:
+            after += 1
+        if lowered[after : after + 1] != b"=":
+            continue
+        name = run.group()
+        starts = [i + 1 for i, c in enumerate(name) if c == 0x3A]  # after each ":"
+        if run.start() > 0 and lowered[run.start() - 1] in _SVG_NAME_START:
+            starts.append(0)
+        if any(name[i : i + 2] == b"on" and name[i + 2 : i + 3].isalpha() for i in starts):
+            return True
+    return False
+
+
+def _find_xml_decl_encoding(lowered: bytes) -> bytes | None:
+    """The encoding an XML declaration names, as ``_XML_DECL_ENCODING_RE.search`` finds it.
+
+    Tries each "<?xml" in turn, but skips to the next ">" when one fails: a later start before
+    that ">" reaches nothing the failed one did not, so the time stays linear.
+    """
+    i = lowered.find(b"<?xml")
+    while i != -1:
+        m = _XML_DECL_ENCODING_RE.match(lowered, i)
+        if m:
+            return m.group(1)
+        end = lowered.find(b">", i)
+        if end == -1:
+            return None
+        i = lowered.find(b"<?xml", end)
+    return None
+
+
 _SVG_ENCODINGS = frozenset(e.encode("ascii") for e in _RULES["svg_allowed_encodings"])
 
 
@@ -1272,8 +1316,8 @@ class ContentValidator:
         # while a browser still renders the file, so refuse to vouch for it.
         if data.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in data:
             unreadable("it uses a non-ASCII-compatible encoding (UTF-16/32)")
-        declared = _XML_DECL_ENCODING_RE.search(lowered)
-        if declared and declared.group(1).strip(ASCII_WHITESPACE.encode("ascii")) not in (
+        declared = _find_xml_decl_encoding(lowered)
+        if declared is not None and declared.strip(ASCII_WHITESPACE.encode("ascii")) not in (
             _SVG_ENCODINGS
         ):
             unreadable("it declares an encoding the scan cannot read")
@@ -1284,7 +1328,7 @@ class ContentValidator:
             f"<{name.decode('ascii')}> element"
             for name in dict.fromkeys(m.group(1) for m in _SVG_ACTIVE_RE.finditer(lowered))
         ]
-        if _SVG_EVENT_RE.search(lowered):
+        if _has_svg_event_handler(lowered):
             threats.append("event handler attribute")
         decoded = _decode_char_refs(lowered)
         threats.extend(desc for pattern, desc in _SVG_THREATS if pattern in decoded)
