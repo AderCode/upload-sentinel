@@ -47,8 +47,8 @@ MAX_ARCHIVE_DEPTH: int = _LIMITS["max_archive_depth"]  # Levels of archives open
 
 _ARCHIVE_EXTS = frozenset(_RULES["archive_extensions"])
 _UNINSPECTED_EXTS = frozenset(_RULES["uninspected_archive_extensions"])
-_UNINSPECTED_SIGNATURES = [
-    (sig["description"], [(p["offset"], bytes.fromhex(p["hex"])) for p in sig["parts"]])
+_UNINSPECTED_SIGNATURES: list[tuple[str, list[tuple[int, bytes]]]] = [
+    (str(sig["description"]), [(int(p["offset"]), bytes.fromhex(p["hex"])) for p in sig["parts"]])
     for sig in _RULES["uninspected_archive_signatures"]
 ]
 
