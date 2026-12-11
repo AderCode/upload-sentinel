@@ -1233,6 +1233,57 @@ def build_cases() -> None:
         AO,
     )
     case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
+    pdf_js = b"%PDF-1.7\n1 0 obj\n<</S/JavaScript/JS(x)>>\nendobj\n%%EOF\n"
+    case(
+        s,
+        "docx_embedded_pdf_js",
+        "a PDF with JavaScript embedded in an Office file",
+        "a.docx",
+        ooxml(("word/embeddings/r.pdf", pdf_js)),
+        AO,
+    )
+    case(
+        s,
+        "docx_embedded_macro_workbook",
+        "an embedded workbook with a macro project, under an image name",
+        "a.docx",
+        ooxml(
+            (
+                "word/media/image1.png.bin",
+                make_zip([("[Content_Types].xml", ctypes), ("xl/vbaProject.bin", b"x")]),
+            )
+        ),
+        AO,
+    )
+    case(
+        s,
+        "zip_holding_active_pdf",
+        "an ordinary zip holding a PDF with JavaScript",
+        "a.zip",
+        [h(make_zip([("r.pdf", pdf_js)]).hex())],
+        AO,
+    )
+    case(
+        s,
+        "zip_holding_clean_docx",
+        "an ordinary zip holding a clean Office file",
+        "a.zip",
+        [
+            h(
+                make_zip(
+                    [
+                        (
+                            "a.docx",
+                            make_zip(
+                                [("[Content_Types].xml", ctypes), ("word/document.xml", body)]
+                            ),
+                        )
+                    ]
+                ).hex()
+            )
+        ],
+        AO,
+    )
     case(
         s,
         "legacy_doc",
