@@ -32,6 +32,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
         "rewrite_images",
         "max_image_pixels",
         "block_active_content",
+        "block_csv_formulas",
         "max_unpacked_size",
         "max_compression_ratio",
         "max_archive_entries",
@@ -349,6 +350,7 @@ class Policy:
     rewrite_images: bool = False
     max_image_pixels: int = MAX_IMAGE_PIXELS
     block_active_content: bool = False
+    block_csv_formulas: bool = False
     max_unpacked_size: int | str = MAX_DECOMPRESS_SIZE
     max_compression_ratio: int = MAX_DECOMPRESS_RATIO
     max_archive_entries: int = MAX_ARCHIVE_ENTRIES
@@ -499,6 +501,11 @@ class Policy:
                     setattr(policy, key, check_limit(key, content[key]))
                 except ValueError as exc:
                     raise ValueError(f"Invalid policy: rules.content.{exc}") from None
+        policy.block_csv_formulas = _bool(sections["content"], "block_csv_formulas", False)
+        if policy.block_csv_formulas and not policy.check_content:
+            raise ValueError(
+                "Invalid policy: rules.content.block_csv_formulas needs rules.content.check"
+            )
         if policy.block_active_content and not policy.check_content:
             raise ValueError(
                 "Invalid policy: rules.content.block_active_content needs rules.content.check"
@@ -560,6 +567,7 @@ class Policy:
             "rewrite_images": self.rewrite_images,
             "max_image_pixels": self.max_image_pixels,
             "block_active_content": self.block_active_content,
+            "block_csv_formulas": self.block_csv_formulas,
             "max_unpacked_size": self.max_unpacked_size,
             "max_compression_ratio": self.max_compression_ratio,
             "max_archive_entries": self.max_archive_entries,

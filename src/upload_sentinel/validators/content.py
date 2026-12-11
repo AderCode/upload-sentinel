@@ -33,6 +33,7 @@ from upload_sentinel.validators.active_content import (
     rtf_active_content,
     zip_active_content,
 )
+from upload_sentinel.validators.csv_formula import CSV_EXTENSIONS, formula_cells
 from upload_sentinel.validators.extension import (
     DANGEROUS_EXTENSIONS,
     cut_at_separator,
@@ -453,8 +454,10 @@ class ContentValidator:
         max_archive_depth: int = MAX_ARCHIVE_DEPTH,
         max_image_pixels: int = MAX_IMAGE_PIXELS,
         block_active_content: bool = False,
+        block_csv_formulas: bool = False,
     ) -> None:
         self.block_active_content = block_active_content
+        self.block_csv_formulas = block_csv_formulas
         self.max_image_pixels = check_pixel_limit(max_image_pixels)
         if rewrite_images:
             # A requested check that cannot run is a configuration error, reported at start-up,
@@ -521,6 +524,8 @@ class ContentValidator:
 
         if self.block_active_content:
             findings.extend(self._check_active_content(data, ext))
+        if self.block_csv_formulas and ext in CSV_EXTENSIONS:
+            findings.append(self._check_csv_formulas(data))
 
         # General polyglot detection
         findings.extend(self._check_polyglot(data))
@@ -565,6 +570,27 @@ class ContentValidator:
                 "Parsers disagree on where such a name ends, so the real name is ambiguous.",
             )
         return zf, entries
+
+    def _check_csv_formulas(self, data: bytes) -> ValidationFinding:
+        """Opt-in: a CSV cell a spreadsheet would run as a formula fails (OWASP CSV Injection).
+        Positions are reported, never the cell's text, which is the attacker's payload."""
+        cells = formula_cells(data)
+        if cells:
+            where = ", ".join(f"line {line} cell {cell}" for line, cell in cells)
+            return _fail(
+                "csv_formula",
+                ValidationSeverity.HIGH,
+                f"Cells start with a formula character: {where}",
+                "A spreadsheet opening this file would run them as formulas. block_csv_formulas "
+                "is on; to accept such values, prefix them with a single quote when exporting.",
+            )
+        return ValidationFinding(
+            check="csv_formula",
+            severity=ValidationSeverity.INFO,
+            message="No cell starts with a formula character",
+            owasp_reference=OWASP_REF,
+            passed=True,
+        )
 
     def _check_active_content(self, data: bytes, ext: str) -> list[ValidationFinding]:
         """Opt-in: documents that can run code or carry files fail (PDF, Office, OpenDocument,
