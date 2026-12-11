@@ -88,7 +88,19 @@
             "check": {"type": "boolean", "default": true},
             "rewrite_images": {"type": "boolean", "default": false},
             "max_image_pixels": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807, "default": 50000000, "description": "Largest width x height accepted for an image, read from its header (ASVS 5.2.6)."},
-            "block_active_content": {"type": "boolean", "default": false, "description": "Fail documents that can run code or carry files (PDF JavaScript, launch actions, embedded files). Needs check."}
+            "block_active_content": {"type": "boolean", "default": false, "description": "Fail documents that can run code or carry files (PDF JavaScript, launch actions, embedded files). Needs check."},
+            "max_unpacked_size": {
+              "description": "Largest total unpacked size of an archive, nested archives included: a positive integer (bytes) or a size string as for file_size.max.",
+              "oneOf": [
+                {"type": "integer", "exclusiveMinimum": 0},
+                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]+(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
+                {"type": "null"}
+              ],
+              "default": 104857600
+            },
+            "max_compression_ratio": {"type": ["integer", "null"], "minimum": 1, "default": 100, "description": "Largest unpacked size, as a multiple of the file's size."},
+            "max_archive_entries": {"type": ["integer", "null"], "minimum": 1, "default": 10000, "description": "Most entries in an archive, nested archives included."},
+            "max_archive_depth": {"type": ["integer", "null"], "minimum": 1, "default": 3, "description": "Levels of nested ZIPs opened; the uploaded archive is level 1."}
           },
           "if": {
             "type": "object",

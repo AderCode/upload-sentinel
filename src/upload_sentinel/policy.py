@@ -10,7 +10,15 @@ from pathlib import Path
 import yaml
 
 from upload_sentinel.textutil import ENV_NAME
-from upload_sentinel.validators.content import MAX_IMAGE_PIXELS, check_pixel_limit
+from upload_sentinel.validators.content import (
+    MAX_ARCHIVE_DEPTH,
+    MAX_ARCHIVE_ENTRIES,
+    MAX_DECOMPRESS_RATIO,
+    MAX_DECOMPRESS_SIZE,
+    MAX_IMAGE_PIXELS,
+    check_limit,
+    check_pixel_limit,
+)
 from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size
 
 _SECTION_KEYS: dict[str, set[str]] = {
@@ -19,7 +27,16 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "file_size": {"max"},
     "filename": {"check", "max_length", "allowed_chars"},
     "magic_bytes": {"enabled", "require_signature"},
-    "content": {"check", "rewrite_images", "max_image_pixels", "block_active_content"},
+    "content": {
+        "check",
+        "rewrite_images",
+        "max_image_pixels",
+        "block_active_content",
+        "max_unpacked_size",
+        "max_compression_ratio",
+        "max_archive_entries",
+        "max_archive_depth",
+    },
     "malware": {
         "engine",
         "address",
@@ -332,6 +349,10 @@ class Policy:
     rewrite_images: bool = False
     max_image_pixels: int = MAX_IMAGE_PIXELS
     block_active_content: bool = False
+    max_unpacked_size: int | str = MAX_DECOMPRESS_SIZE
+    max_compression_ratio: int = MAX_DECOMPRESS_RATIO
+    max_archive_entries: int = MAX_ARCHIVE_ENTRIES
+    max_archive_depth: int = MAX_ARCHIVE_DEPTH
 
     # Malware scanning (opt-in: no engine means no scan)
     malware_engine: str | None = None  # "clamd", "yara", "icap" or an installed plugin's name
@@ -464,6 +485,20 @@ class Policy:
         policy.check_content = _bool(sections["content"], "check", True)
         policy.rewrite_images = _bool(sections["content"], "rewrite_images", False)
         policy.block_active_content = _bool(sections["content"], "block_active_content", False)
+        content = sections["content"]
+        if content.get("max_unpacked_size") is not None:
+            size = content["max_unpacked_size"]
+            if isinstance(size, bool) or not isinstance(size, (int, str)) or parse_size(size) < 1:
+                raise ValueError(
+                    "Invalid policy: rules.content.max_unpacked_size must be at least 1 byte"
+                )
+            policy.max_unpacked_size = size
+        for key in ("max_compression_ratio", "max_archive_entries", "max_archive_depth"):
+            if content.get(key) is not None:
+                try:
+                    setattr(policy, key, check_limit(key, content[key]))
+                except ValueError as exc:
+                    raise ValueError(f"Invalid policy: rules.content.{exc}") from None
         if policy.block_active_content and not policy.check_content:
             raise ValueError(
                 "Invalid policy: rules.content.block_active_content needs rules.content.check"
@@ -525,6 +560,10 @@ class Policy:
             "rewrite_images": self.rewrite_images,
             "max_image_pixels": self.max_image_pixels,
             "block_active_content": self.block_active_content,
+            "max_unpacked_size": self.max_unpacked_size,
+            "max_compression_ratio": self.max_compression_ratio,
+            "max_archive_entries": self.max_archive_entries,
+            "max_archive_depth": self.max_archive_depth,
         }
 
         # Malware

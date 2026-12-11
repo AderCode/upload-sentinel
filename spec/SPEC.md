@@ -71,6 +71,10 @@ dangerous list. Defaults:
 | `content.check` | `true` |
 | `content.rewrite_images` | `false` (optional capability, outside conformance) |
 | `content.max_image_pixels` | `50000000` (`limits.default_max_image_pixels`) |
+| `content.max_unpacked_size` | `limits.max_decompress_size` (100 MB); a size as for `file_size.max`. Used wherever this spec says `max_decompress_size` |
+| `content.max_compression_ratio` | `limits.max_decompress_ratio` (100). Used wherever this spec says `max_decompress_ratio` |
+| `content.max_archive_entries` | `limits.max_archive_entries` (10,000). Used wherever this spec says `max_archive_entries` |
+| `content.max_archive_depth` | `limits.max_archive_depth` (3). Used wherever this spec says `max_archive_depth` |
 | `content.block_active_content` | `false` (optional capability; `true` with `check: false` is an invalid policy) |
 | `malware` | absent or `null`: no scanning |
 
