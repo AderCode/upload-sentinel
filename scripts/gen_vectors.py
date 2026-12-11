@@ -1051,6 +1051,43 @@ def build_cases() -> None:
         [h(slip[:40].hex())],
         C,
     )
+    # Archive formats nothing here parses fail under any name, recognised by their bytes.
+    case(s, "renamed_gzip", "gzip data named .txt", "notes.txt", [h("1f8b0800000000000003")], C)
+    case(
+        s, "renamed_7z", "7-Zip data named .csv", "data.csv", [h("377abcaf271c0004" + "00" * 24)], C
+    )
+    case(
+        s,
+        "renamed_rar5",
+        "RAR 5 data named .txt",
+        "notes.txt",
+        [h("526172211a070100" + "00" * 24)],
+        C,
+    )
+    case(
+        s,
+        "renamed_tar",
+        "tar (ustar at 257) named .txt",
+        "notes.txt",
+        [rep("00", 257), t("ustar"), rep("00", 250)],
+        C,
+    )
+    case(
+        s,
+        "bzip2_needs_block_magic",
+        "text starting BZh9 is not bzip2",
+        "notes.txt",
+        [t("BZh91 is a part number")],
+        C,
+    )
+    case(
+        s,
+        "renamed_bzip2",
+        "bzip2 named .txt",
+        "notes.txt",
+        [h("425a6839314159265359" + "00" * 8)],
+        C,
+    )
     eocd_disk1 = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 0, 0, 0, 0, 0)
     case(
         s,
