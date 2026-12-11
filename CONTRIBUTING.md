@@ -8,6 +8,10 @@ Thanks for helping. Upload Sentinel is a security tool, so the bar for correctne
 
 Ordinary bugs (false positives, crashes, wrong messages) are fine as public issues.
 
+### Writing about limits in public
+
+Everything in this repository is public: the docs, the spec, the CHANGELOG, code comments, issues, branch names, commit messages and pull request descriptions. In any of them you may state **scope**: what Upload Sentinel does not set out to do ("it is not a malware scanner", "the content of a `.txt` is not inspected", "this option is off by default"). You may **not** describe an unfixed way past a check it does claim (which field a check ignores, which encoding it misses, which format slips through). A gap like that is a vulnerability: report it, or if you are a maintainer record it, as a **draft security advisory** (Security → Advisories) and keep it there until the fix is released. Describing a gap in the pull request that closes it is fine.
+
 ## Getting set up
 
 You need Python 3.10 or newer.
@@ -107,7 +111,7 @@ This repository is set up and optimised for [Claude Code](https://claude.com/cla
 
 - **`.claude/CLAUDE.md`** gives the agent the project's commands, layout and rules, so it starts every session knowing them.
 - **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit, a size limit on pull requests, and reminders to update the spec and conformance vectors.
-- **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors) and `/split-pr` (break a large branch into small pull requests).
+- **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small pull requests) and `/release-check` (the release-readiness gate).
 
 The hooks only guard the agent; they do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.
 
@@ -182,6 +186,14 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 3. **Tag ruleset** (Settings, Rules): restrict creating, updating and deleting `v*` tags to maintainers.
 4. Turn on branch protection for `main` (require a pull request and the CI checks, block force-pushes), which is what makes "from `main`" mean reviewed code.
 5. Add a branch ruleset for `release/**` with the same rules (require a pull request and the CI checks, block force-pushes and deletion) and restrict who can create those branches. The release check trusts a commit on `release/X.Y.x` exactly as it trusts one on `main`, so these branches need the same protection.
+
+**Release readiness (before step 1 below).** A release ships only when all of these hold. Run them with the `/release-check` skill, or by hand, and put the results in the release pull request:
+
+1. **Nothing open is disclosed.** Search the public text (README, `spec/`, `docs/`, `CHANGELOG.md`, `SECURITY.md`, code comments, and the descriptions of pull requests merged since the last release) for anything that describes a way past a check that is not fixed in this release. Reword it as scope, remove it, or fix the gap. Commit messages cannot be changed; prefer fixing what they describe.
+2. **Every known gap is closed or recorded.** List the known gaps (open draft advisories, open issues, anything found while preparing the release). Each one is either fixed in this release or has a draft advisory with its severity and a plan.
+3. **The docs are true.** Every claim in the README tables is re-run against the code (the examples in the tables really fail with those severities), counts are current, every policy example parses, `spec/SPEC.md` section 6 states scope only, `docs/asvs-mapping.md` statuses match the tests, and `CHANGELOG.md` covers every pull request merged since the last release, with breaking changes marked and an *Upgrading* note when there are any.
+4. **The tests are real.** CI is green on `main` with no test skipped for a missing library (`tests/test_test_dependencies.py` enforces this in CI); every check added since the last release has hostile tests that failed before it and conformance vectors; and `python scripts/review_vectors.py --base vX.Y.Z` (the last release) shows nothing that moved toward passing without a reason.
+5. **The version is set.** `pyproject.toml` and the `CHANGELOG.md` heading name the new version.
 
 **For each release:**
 

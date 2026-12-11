@@ -15,6 +15,8 @@ Report it privately using GitHub's **Security → Report a vulnerability** form 
 
 We will acknowledge your report, keep you updated while we investigate, and credit you in the fix unless you prefer to stay anonymous. Please give us a reasonable chance to release a fix before you disclose publicly.
 
+Each confirmed issue is tracked as a draft security advisory, private to the maintainers and the reporter. Nothing that describes it goes into a public issue, pull request title, branch name, commit message or document before the fix is released. The advisory is published with the release that fixes it, naming the affected versions.
+
 ## What counts as a vulnerability
 
 In scope:
