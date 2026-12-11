@@ -84,6 +84,11 @@ def tif_pages(*pages: tuple[int, int]) -> list[dict[str, Any]]:
     return [h(bytes(out).hex())]
 
 
+def webp_of(chunk: bytes, body: bytes) -> list[dict[str, Any]]:
+    head = b"RIFF" + struct.pack("<I", 12 + len(body)) + b"WEBP" + chunk
+    return [h((head + struct.pack("<I", len(body)) + body).hex())]
+
+
 _IHDR = b"IHDR" + struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
 PNG = [
     h(
@@ -1274,6 +1279,50 @@ def build_cases() -> None:
         "the largest TIFF page counts",
         "a.tif",
         tif_pages((5, 5), (20, 20)),
+        PX,
+    )
+    case(
+        s,
+        "webp_vp8x_over",
+        "extended WebP canvas over the limit",
+        "a.webp",
+        webp_of(
+            b"VP8X", b"\x10\0\0\0" + (11 - 1).to_bytes(3, "little") + (10 - 1).to_bytes(3, "little")
+        ),
+        PX,
+    )
+    case(
+        s,
+        "webp_vp8_at_limit",
+        "lossy WebP at the limit passes",
+        "a.webp",
+        webp_of(b"VP8 ", b"\0\0\0\x9d\x01\x2a" + struct.pack("<HH", 10, 10) + b"\0" * 8),
+        PX,
+    )
+    # unreadable headers fail closed
+    case(
+        s,
+        "png_first_chunk_not_ihdr",
+        "PNG whose first chunk is not IHDR",
+        "a.png",
+        [h("89504e470d0a1a0a0000000d49444154"), rep("00", 17)],
+        PX,
+    )
+    case(s, "jpeg_height_from_dnl", "JPEG height 0 (set later by DNL)", "a.jpg", jpg_of(10, 0), PX)
+    case(
+        s,
+        "gif_no_trailer",
+        "GIF that ends before its trailer",
+        "a.gif",
+        [h(gif_frame(5, 5, 0, 0, 5, 5)[0]["hex"][:-2])],
+        PX,
+    )
+    case(
+        s,
+        "tiff_ifd_loop",
+        "TIFF whose IFD points back to itself",
+        "a.tif",
+        [h("49492a000800000002000001040001000000050000000101040001000000050000000800000000")],
         PX,
     )
     case(
