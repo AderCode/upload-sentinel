@@ -14,16 +14,20 @@ Everything in this repository is public: the docs, the spec, the CHANGELOG, code
 
 ## Getting set up
 
-You need Python 3.10 or newer.
+Pick one:
+
+- **Dev container** (VS Code, GitHub Codespaces): nothing to install. See [Dev container](#dev-container-optional).
+- **Your own machine**: Python 3.10 or newer, then the commands below.
 
 ```bash
 git clone https://github.com/AderCode/upload-sentinel.git
 cd upload-sentinel
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+pytest                    # should pass before you change anything
 ```
 
-The `dev` extra installs everything the tests need (the HTTP service dependencies, Pillow, `yara-python`, `rich`, `jsonschema`, `hypothesis`, `mypy`, and `ruff` pinned to the version CI uses).
+The `dev` extra installs everything the tests and checks need; the list is in `pyproject.toml` under `[project.optional-dependencies]`.
 
 ### Dev container (optional)
 
@@ -130,7 +134,7 @@ You do not need to disclose that you used an AI tool, but saying so in the descr
 | `spec/SPEC.md` | The normative description of the behaviour |
 | `spec/data/*.json` | Shared data tables: dangerous extensions, signatures, MIME types, reserved names, limits |
 | `spec/policy.schema.json` | JSON Schema for policy files |
-| `spec/vectors/` | The conformance vectors: exact expected findings for about 360 inputs |
+| `spec/vectors/` | The conformance vectors: the exact expected findings for each input |
 | `scripts/` | `sync_spec_data.py` (copy `spec/data/` into the package), `gen_vectors.py` (write the vectors), `review_vectors.py` (summarise vector changes for a pull request) |
 | `tests/` | Unit tests plus the conformance runner |
 
@@ -191,7 +195,7 @@ Releases are published to PyPI by `.github/workflows/release.yml` when a version
 
 1. **Nothing open is disclosed.** Search the public text (README, `spec/`, `docs/`, `CHANGELOG.md`, `SECURITY.md`, code comments, and the descriptions of pull requests merged since the last release) for anything that describes a way past a check that is not fixed in this release. Reword it as scope, remove it, or fix the gap. Commit messages cannot be changed; prefer fixing what they describe.
 2. **Every known gap is closed or recorded.** List the known gaps (open draft advisories, open issues, anything found while preparing the release). Each one is either fixed in this release or has a draft advisory with its severity and a plan.
-3. **The docs are true.** Every claim in the README tables is re-run against the code (the examples in the tables really fail with those severities), counts are current, every policy example parses, `spec/SPEC.md` section 6 states scope only, `docs/asvs-mapping.md` statuses match the tests, and `CHANGELOG.md` covers every pull request merged since the last release, with breaking changes marked and an *Upgrading* note when there are any.
+3. **The docs are true.** Every claim in the README tables is re-run against the code (the examples in the tables really fail with those severities), no count is written out that will drift as the project grows (point to the file that holds the list instead), every policy example parses, `spec/SPEC.md` section 6 states scope only, `docs/asvs-mapping.md` statuses match the tests, and `CHANGELOG.md` covers every pull request merged since the last release, with breaking changes marked and an *Upgrading* note when there are any.
 4. **The tests are real.** CI is green on `main` with no test skipped for a missing library (`tests/test_test_dependencies.py` enforces this in CI); every check added since the last release has hostile tests that failed before it and conformance vectors; and `python scripts/review_vectors.py --base vX.Y.Z` (the last release) shows nothing that moved toward passing without a reason.
 5. **The version is set.** `pyproject.toml` and the `CHANGELOG.md` heading name the new version.
 
