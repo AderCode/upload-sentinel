@@ -350,13 +350,62 @@ _S_IFMT = 0o170000
 _S_IFLNK = 0o120000
 
 
-def _is_symlink_entry(info: zipfile.ZipInfo) -> bool:
-    """True if the entry's Unix mode (the high 16 bits of external_attr) says symbolic link.
+_ASI_UNIX = 0x756E  # Info-ZIP "ASi Unix": CRC, mode, link size, uid, gid, link target
+_PKWARE_UNIX = 0x000D  # PKWARE Unix: atime, mtime, uid, gid, then a link target if any
+_REPARSE_POINT = 0x400  # Windows FILE_ATTRIBUTE_REPARSE_POINT, in the low bits
 
-    The "created by" system byte is ignored on purpose: an extractor that trusts the mode
-    bits would create the link whatever that byte says.
+
+def _extra_blocks(extra: bytes) -> list[tuple[int, bytes]] | None:
+    """The (id, data) blocks of a ZIP extra field, or None if they do not fill it exactly."""
+    blocks, i = [], 0
+    while i < len(extra):
+        if i + 4 > len(extra):
+            return None
+        kind, size = struct.unpack_from("<HH", extra, i)
+        if i + 4 + size > len(extra):
+            return None
+        blocks.append((kind, extra[i + 4 : i + 4 + size]))
+        i += 4 + size
+    return blocks
+
+
+def _extra_says_link(extra: bytes) -> bool:
+    """True if an extra field marks the entry as a link, or cannot be read (fail closed)."""
+    blocks = _extra_blocks(extra)
+    if blocks is None:
+        return True
+    for kind, body in blocks:
+        if kind == _ASI_UNIX:
+            if len(body) < 14:
+                return True
+            mode, link_size = struct.unpack_from("<HI", body, 4)
+            if mode & _S_IFMT == _S_IFLNK or link_size or len(body) > 14:
+                return True
+        elif kind == _PKWARE_UNIX and len(body) > 12:
+            return True
+    return False
+
+
+def _local_extra(data: bytes, info: zipfile.ZipInfo) -> bytes:
+    start = info.header_offset
+    name_len, extra_len = struct.unpack_from("<HH", data, start + 26)
+    return data[start + 30 + name_len : start + 30 + name_len + extra_len]
+
+
+def _is_symlink_entry(info: zipfile.ZipInfo, data: bytes) -> bool:
+    """True if anything an extractor might read says this entry is a link: the Unix mode (the
+    high 16 bits of external_attr), the Windows reparse-point attribute, or a link in the ASi
+    or PKWARE Unix extra field, in the central directory or the entry's local header.
+
+    The "created by" system byte is ignored on purpose: an extractor that trusts any of these
+    would create the link whatever that byte says.
     """
-    return (info.external_attr >> 16) & _S_IFMT == _S_IFLNK
+    return (
+        (info.external_attr >> 16) & _S_IFMT == _S_IFLNK
+        or bool(info.external_attr & _REPARSE_POINT)
+        or _extra_says_link(info.extra)
+        or _extra_says_link(_local_extra(data, info))
+    )
 
 
 def check_pixel_limit(value: object) -> int:
@@ -644,6 +693,7 @@ class ContentValidator:
         # (name shown in findings, entry) for every level; the name is "outer!inner".
         entries: list[tuple[str, zipfile.ZipInfo]] = []
         nesting: list[str] = []
+        links: list[str] = []
         mistyped: list[str] = []
         inner_bombs: list[str] = []
         queue: list[tuple[str, bytes, int]] = [("", data, 1)]
@@ -659,6 +709,7 @@ class ContentValidator:
                 ]
             zf, level = opened
             entries.extend((prefix + e.filename, e) for e in level)
+            links.extend(prefix + e.filename for e in level if _is_symlink_entry(e, blob))
             declared = sum(e.file_size for e in level)
             if prefix and declared > self.max_decompress_ratio * len(blob):
                 inner_bombs.append(prefix[:-1])
@@ -821,7 +872,7 @@ class ContentValidator:
 
         # Symbolic links: an extractor that honours them can be steered outside the target
         # directory by a link entry followed by a file written "through" it.
-        symlinks = [n for n, e in entries if _is_symlink_entry(e)]
+        symlinks = links
         if symlinks:
             findings.append(
                 _fail(

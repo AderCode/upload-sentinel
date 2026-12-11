@@ -312,6 +312,18 @@ def make_zip_modes(entries: list[tuple[str, bytes, int]], create_system: int = 3
     return buf.getvalue()
 
 
+def make_zip_extra(extra: bytes, attr: int = 0o100644 << 16, create_system: int = 3) -> bytes:
+    """A one-entry zip whose entry carries ``extra`` (local and central) and ``attr``."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zi = zipfile.ZipInfo("link", date_time=(2020, 1, 1, 0, 0, 0))
+        zi.create_system = create_system
+        zi.external_attr = attr
+        zi.extra = extra
+        zf.writestr(zi, b"../../etc/passwd")
+    return buf.getvalue()
+
+
 def make_size_lie() -> bytes:
     """A deflated entry whose local header and directory both declare 100 bytes, while its data
     inflates to 50,000: only decompressing the entry shows the real size."""
@@ -1666,6 +1678,43 @@ def build_cases() -> None:
         C,
     )
     case(s, "symlink", "symbolic link entry", "a.zip", [fl("zip_symlink.zip")], C)
+    asi_body = struct.pack("<IHIHH", 0, 0o120777, 0, 0, 0)
+    asi_link = struct.pack("<HH", 0x756E, len(asi_body)) + asi_body
+    pk_body = struct.pack("<IIHH", 0, 0, 0, 0) + b"../../etc/passwd"
+    pk_link = struct.pack("<HH", 0x000D, len(pk_body)) + pk_body
+    case(
+        s,
+        "symlink_asi_extra",
+        "link mode in an ASi Unix extra field",
+        "a.zip",
+        [h(make_zip_extra(asi_link).hex())],
+        C,
+    )
+    case(
+        s,
+        "symlink_pkware_extra",
+        "link target in a PKWARE Unix extra field",
+        "a.zip",
+        [h(make_zip_extra(pk_link).hex())],
+        C,
+    )
+    case(
+        s,
+        "symlink_reparse_point",
+        "Windows reparse-point attribute",
+        "a.zip",
+        [h(make_zip_extra(b"", attr=0x420, create_system=0).hex())],
+        C,
+    )
+    ut = struct.pack("<HHBI", 0x5455, 5, 1, 0)
+    case(
+        s,
+        "extra_timestamp_ok",
+        "an ordinary timestamp extra field",
+        "a.zip",
+        [h(make_zip_extra(ut).hex())],
+        C,
+    )
     case(
         s,
         "symlink_dos_host",
