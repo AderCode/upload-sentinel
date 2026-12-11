@@ -7,8 +7,24 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Upgrading from 0.2
+
+0.3.0 has breaking changes. In short:
+
+1. **Python API.** Pass `UploadSentinel(...)` options by keyword. Rename `sanitize_filename=` to `check_filename=` and `scan_malware=` to `scanner=`, and `Policy.sanitize_filename` to `Policy.check_filename`. `ValidationResult.score` is gone (use `passed` and `failed_checks`), and so is `FilenameValidator.generate_safe_name()` (use `upload_sentinel.sanitizers.generate_filename()`).
+2. **Policy files.** Rename `rules.filename.sanitize` to `rules.filename.check`. `rules.extensions.mode` without the list it names is now an error.
+3. **Limits that are now on by default.** Files over 10 MB, empty files and images over 50 megapixels fail. Raise `max_file_size` or `max_image_pixels` if you accept more; `max_file_size=None` is now an error.
+4. **The extension check always runs.** With no allowlist, the built-in list of dangerous extensions is enforced. To accept one of them (such as `.svg`), name it in an allowlist.
+5. **Stricter checks.** Files that passed before may now fail: Windows device names and over-long names, invisible or direction-changing characters in names, archives found by their bytes under any name, nested ZIPs, archive entry names and types, links declared in any ZIP field, inconsistent ZIP64 end records, and archive formats nothing here parses (now also raw LZMA and ARJ, and renamed ones).
+6. **The HTTP service and Docker image.** `upload-sentinel serve` refuses a non-loopback address without an API key: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it controls access. The image now runs on Python 3.13.
+7. **`rewrite_images` without Pillow** stops start-up instead of passing images with a LOW finding.
+
+New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formulas`) and settings (the archive limits) change nothing unless you turn them on.
+
 ### Changed
 
+- The Docker image runs on Python 3.13 (was 3.12).
+- `upload_sentinel.__version__` is read from the installed package's metadata, so it always matches the version `pip` reports.
 - **Breaking: clearer Python options.** `UploadSentinel(...)` takes its options by keyword only, so a positional call can no longer bind to the wrong option when one is added. `sanitize_filename=` is now `check_filename=` (it turns the filename *check* on or off, and shared its name with the `sanitize_filename()` function), and `scan_malware=` is now `scanner=` (it takes a scanner, not a yes or no). `Policy.sanitize_filename` is now `Policy.check_filename`, and in policy files `rules.filename.sanitize` is now `rules.filename.check`, like `rules.content.check` (the old key is an error that names the new one). `ClamdScanner` and `IcapScanner` take `timeout` by keyword only, like the other scanners.
 - **Breaking: `score` is gone** from `ValidationResult` and from the JSON of the CLI and HTTP service. It counted passing INFO findings too, so a file that failed could still show a high score such as `13/14`. Use `passed`, and `failed_checks` for the failures; the CLI now shows the number of failed checks. **Breaking:** `FilenameValidator.generate_safe_name()` is removed; use `upload_sentinel.sanitizers.generate_filename()`, which it only called.
 - **Breaking: the size check is always on, 10 MB by default (ASVS 5.2.1).** Before, `UploadSentinel()` and a policy with no `file_size` section had no size limit. Now a file over `max_file_size` (10 MB unless set; `limits.default_max_file_size`) fails `file_size` (high), and an empty file fails `file_size_empty` (high). `validate(path)` reads at most the limit (it used to read up to 100 MB with no limit set), and the HTTP service caps request bodies at the same value. Raise the limit to accept larger files; `max_file_size=None` is now an error rather than "no limit". `Policy.to_dict()` always writes `file_size.max`.
