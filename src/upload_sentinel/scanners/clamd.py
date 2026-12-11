@@ -85,7 +85,7 @@ class ClamdScanner:
             try:
                 sock.settimeout(remaining())
                 sock.connect(self._unix)
-            except OSError:
+            except BaseException:  # OSError, or ScanError when the budget runs out
                 sock.close()
                 raise
             return sock
