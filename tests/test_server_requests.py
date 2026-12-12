@@ -97,23 +97,78 @@ def test_the_filename_is_checked_as_the_client_sent_it(policy_path):
     assert "\\" in report["filename"]
 
 
+def _post_disposition(client, disposition: bytes):
+    body = (
+        b"--b\r\nContent-Disposition: " + disposition + b"\r\nContent-Type: application/pdf"
+        b"\r\n\r\n" + PDF + b"\r\n--b--\r\n"
+    )
+    return client.post(
+        "/v1/validate", content=body, headers={"Content-Type": "multipart/form-data; boundary=b"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("sent", "checked"),
+    [
+        (b"\\\\\\\\srv\\share\\..\\a.pdf", "\\\\\\\\srv\\share\\..\\a.pdf"),  # UNC
+        (b"C:\\x\\a.pdf", "C:\\x\\a.pdf"),  # drive path
+        (b"..\\..\\a.pdf", "..\\..\\a.pdf"),
+        (b"../../a.pdf", "../../a.pdf"),
+    ],
+)
+def test_paths_in_the_sent_filename_are_checked(policy_path, sent, checked):
+    r = _post_disposition(
+        TestClient(create_app(policy_path)), b'form-data; name="file"; filename="' + sent + b'"'
+    )
+    report = r.json()
+    assert r.status_code == 200 and not report["passed"]
+    assert report["filename"] == checked
+
+
+@pytest.mark.parametrize(
+    "disposition",
+    [
+        b'form-data; name="file"; filename="a.pdf"; filename="a.php"',
+        b'form-data; name="file"; filename="a.pdf"; FILENAME="a.php"',
+        b'form-data; name="file"; filename="a.pdf"; filename*=UTF-8\'\'a.php',
+    ],
+)
+def test_a_part_with_more_than_one_filename_is_refused(policy_path, disposition):
+    assert _post_disposition(TestClient(create_app(policy_path)), disposition).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("disposition", "checked"),
+    [
+        (b'form-data; name="file"; x="y;filename=a.pdf;"; filename="a.php"', "a.php"),
+        (b'form-data; name="file"; filename="a;b.php"', "a;b.php"),
+    ],
+)
+def test_a_semicolon_in_quotes_does_not_end_a_parameter(policy_path, disposition, checked):
+    r = _post_disposition(TestClient(create_app(policy_path)), disposition)
+    assert r.status_code == 200 and r.json()["filename"] == checked and not r.json()["passed"]
+
+
 @pytest.mark.parametrize(
     "shape",
     [
         lambda n: 'filename="' + "\\\\a" * n,
         lambda n: ";filename " * n,
         lambda n: 'filename="' + "a" * n,
+        lambda n: 'x="' + '\\"' * n,
+        lambda n: '";' * n,
+        lambda n: "filename=a;" * n,
     ],
 )
 def test_reading_the_sent_filename_is_linear(shape):
     import time
 
-    from upload_sentinel.server import _FILENAME
+    from upload_sentinel.server import _filename_params
 
     def cpu(text: str) -> float:
         start = time.process_time()
         for _ in range(5):
-            _FILENAME.search(text)
+            _filename_params(text)
         return time.process_time() - start
 
     assert cpu(shape(400_000)) < 3 * max(cpu(shape(200_000)), 0.1)

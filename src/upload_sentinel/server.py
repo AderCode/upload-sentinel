@@ -24,6 +24,7 @@ from starlette.datastructures import UploadFile
 
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.policy import Policy
+from upload_sentinel.textutil import ascii_lower
 from upload_sentinel.validators.file_size import parse_size
 
 if TYPE_CHECKING:
@@ -156,23 +157,38 @@ class ApiKeyMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
-# The filename parameter of a part's Content-Disposition, as the client sent it: quoted (a
-# backslash escaping the next character) or bare. python-multipart cuts a Windows path down to
-# its last part, so the name it reports can be safer than the one the client sent.
-_FILENAME = re.compile(
-    r"""(?:^|;)\s*+filename\s*+=\s*+(?:"((?:[^"\\]++|\\.)*+)"|([^;\s]*+))""",
-    re.IGNORECASE | re.DOTALL,
-)
+# One parameter of a part's Content-Disposition: everything up to a ';' outside quotes (in
+# quotes a backslash escapes the next character), as the multipart parser splits them.
+_PARAM = re.compile(r"""(?:[^;"]++|"(?:[^"\\]++|\\.)*+"?)*+;?""", re.DOTALL)
 
 
-def _sent_filename(file: UploadFile) -> str:
-    """The part's filename as the client sent it (escapes kept), else the parsed one."""
-    disposition = file.headers.get("content-disposition", "")
-    m = _FILENAME.search(disposition)
-    if m is None:
-        return file.filename or ""
-    raw = m[1] if m[1] is not None else m[2]
-    return raw if raw != (file.filename or "") else (file.filename or "")
+def _filename_params(disposition: str) -> list[tuple[str, str]]:
+    """(key, value) of every parameter whose key, ASCII-lowercased, is ``filename`` or starts
+    with ``filename*``. A quoted value loses its quotes but keeps its escapes."""
+    found: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(disposition):
+        m = _PARAM.match(disposition, pos)
+        end = max(m.end() if m else pos, pos + 1)  # always moves on (the pattern always does)
+        key, eq, value = disposition[pos:end].removesuffix(";").partition("=")
+        pos = end
+        key = ascii_lower(key.strip())
+        if eq and (key == "filename" or key.startswith("filename*")):
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] == '"':
+                value = value[1:-1]
+            found.append((key, value))
+    return found
+
+
+def _sent_filename(file: UploadFile) -> str | None:
+    """The part's filename as the client sent it (escapes kept, no path cut off), else the
+    parsed one; None if the part names more than one filename, or one in the extended
+    ``filename*`` form, since parsers disagree on which of them counts."""
+    params = _filename_params(file.headers.get("content-disposition", ""))
+    if len(params) > 1 or any(key != "filename" for key, _ in params):
+        return None
+    return params[0][1] if params else (file.filename or "")
 
 
 SERVE_POLICY_ENV = "UPLOAD_SENTINEL_SERVE_POLICY"
@@ -234,6 +250,8 @@ def create_app(
             file = files[0]
             data = await file.read()
             name = _sent_filename(file)
+            if name is None:
+                raise HTTPException(status_code=422, detail="Send one filename for the file")
             content_type = file.content_type
         if len(data) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="File too large")
