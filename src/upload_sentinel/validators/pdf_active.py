@@ -53,7 +53,9 @@ def set_qpdf_limits(max_bytes: int) -> None:
         "dct_max_memory": max_bytes,
         "parser_max_container_size": MAX_CONTAINER,
     }
-    lower = {k: v for k, v in wanted.items() if current.get(k) in (0, None) or current[k] > v}
+    lower: dict[str, Any] = {
+        k: v for k, v in wanted.items() if current.get(k) in (0, None) or current[k] > v
+    }
     if lower:
         settings.set_qpdf_limits(**lower)
 
