@@ -30,6 +30,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 
+# Memory bounds for the result cache (see _ResultCache).
+CACHE_MAX_BYTES_PER_RESULT = 64 * 1024
+CACHE_MAX_BYTES_TOTAL = 32 * 1024 * 1024
+
+
 class _Validator(Protocol):
     def validate(self, upload: UploadInput) -> list[ValidationFinding]: ...
 
@@ -58,12 +63,21 @@ class _Background:
 
 class _ResultCache:
     """A bounded, thread-safe map from an upload's key to its local findings (oldest dropped
-    first). Findings are copied in and out, so callers cannot change what is stored."""
+    first). Findings are copied in and out, so callers cannot change what is stored.
+
+    Bounded by count and by memory: a result whose text is over ``CACHE_MAX_BYTES_PER_RESULT``
+    is not stored (messages can quote long names), and the oldest results are dropped while
+    the total is over ``CACHE_MAX_BYTES_TOTAL``.
+    """
 
     def __init__(self, size: int) -> None:
         self._size = size
-        self._entries: OrderedDict[bytes, list[ValidationFinding]] = OrderedDict()
+        self._entries: OrderedDict[bytes, tuple[list[ValidationFinding], int]] = OrderedDict()
         self._lock = threading.Lock()
+        self.stored_bytes = 0
+
+    def __len__(self) -> int:
+        return len(self._entries)
 
     @staticmethod
     def key(upload: UploadInput) -> bytes:
@@ -78,21 +92,35 @@ class _ResultCache:
         h.update(upload.data)
         return h.digest()
 
+    @staticmethod
+    def _cost(findings: list[ValidationFinding]) -> int:
+        return sum(
+            200 + len(f.check) + len(f.message) + len(f.owasp_reference) + len(f.details or "")
+            for f in findings
+        )
+
     def get(self, key: bytes) -> list[ValidationFinding] | None:
         with self._lock:
             found = self._entries.get(key)
             if found is None:
                 return None
             self._entries.move_to_end(key)
-        return [dataclasses.replace(f) for f in found]
+        return [dataclasses.replace(f) for f in found[0]]
 
     def put(self, key: bytes, findings: list[ValidationFinding]) -> None:
+        cost = self._cost(findings)
+        if cost > CACHE_MAX_BYTES_PER_RESULT:
+            return
         stored = [dataclasses.replace(f) for f in findings]
         with self._lock:
-            self._entries[key] = stored
-            self._entries.move_to_end(key)
-            while len(self._entries) > self._size:
-                self._entries.popitem(last=False)
+            old = self._entries.pop(key, None)
+            if old is not None:
+                self.stored_bytes -= old[1]
+            self._entries[key] = (stored, cost)
+            self.stored_bytes += cost
+            while len(self._entries) > self._size or self.stored_bytes > CACHE_MAX_BYTES_TOTAL:
+                _, (_, dropped) = self._entries.popitem(last=False)
+                self.stored_bytes -= dropped
 
 
 def _scanner_from_policy(policy: Policy) -> Scanner | None:
