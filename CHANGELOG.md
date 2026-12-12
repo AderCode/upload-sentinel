@@ -45,6 +45,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- JPEG headers are read up to the start of scan and must hold exactly one frame header; the markers JPG (C8), DHP (DE) and JPG0–JPG13 (F0–FD), on which decoders disagree, make the header unreadable.
 - With a Content-Type allowlist (`content_types.allowed`), a request that sends no Content-Type fails `content_type_allowlist` (high) instead of passing with a LOW note. From the CLI, pass `--content-type`.
 - A name that is only a dot and a word, such as `.php` or `.html`, is treated as having that extension by the blocklist, archive entry checks, magic bytes and content checks (it used to count as having none). The allowlist still never accepts such a name.
 - ZIP entries flagged as encrypted, patched or strongly encrypted fail `archive_integrity` before anything reads them, whatever the archive's sizes, and the local header must agree with the directory on those flags. With `block_active_content`, a document that cannot be read fails instead of raising an error.

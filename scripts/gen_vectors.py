@@ -62,9 +62,13 @@ def png_of(w: int, h_: int) -> list[dict[str, Any]]:
     return [h("89504e470d0a1a0a" + tail.hex())]
 
 
+# Start of scan for one component, then end of image: the header ends here.
+JPG_SOS = "ffda000801010000" + "3f00" + "ffd9"
+
+
 def jpg_of(w: int, h_: int) -> list[dict[str, Any]]:
     sof = "ffc0000b08" + struct.pack(">HH", h_, w).hex() + "01011100"
-    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof)]
+    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof + JPG_SOS)]
 
 
 def gif_frame(sw: int, sh: int, left: int, top: int, fw: int, fh: int) -> list[dict[str, Any]]:
@@ -99,7 +103,7 @@ PNG = [
         + (struct.pack(">I", 13) + _IHDR + struct.pack(">I", zlib.crc32(_IHDR))).hex()
     )
 ]
-JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100")]
+JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100" + JPG_SOS)]
 GIF = [h(b"GIF89a".hex() + struct.pack("<HHBBB", 1, 1, 0, 0, 0).hex() + "3b")]
 BMP = [
     h(
@@ -2292,6 +2296,18 @@ def build_cases() -> None:
          b"\xff\xd8\xff\x00\x00\x06\xff\xe0\x00\x0f" + jpeg_sof[0] + jpeg_sof[1]),
     ]:  # fmt: skip
         case(s, cid, desc, ext, [h(data.hex())], PX)
+    jpeg_scan = bytes.fromhex(JPG_SOS)
+    for marker in [0xC8, 0xDE, *range(0xF0, 0xFE)]:
+        hidden = b"\xff" + bytes((marker,)) + b"\x00\x0f" + jpeg_sof[1]
+        case(s, f"jpeg_marker_{marker:02x}", f"JPEG marker {marker:02X} before the frame header is "
+             "unreadable", "a.jpg", [h((b"\xff\xd8" + hidden + jpeg_sof[0] + jpeg_scan).hex())], PX)  # fmt: skip
+    for cid, desc, data in [
+        ("jpeg_second_frame_header", "a second JPEG frame header is unreadable",
+         b"\xff\xd8" + jpeg_sof[0] + jpeg_sof[1] + jpeg_scan),
+        ("jpeg_no_start_of_scan", "a JPEG header with no start of scan is unreadable",
+         b"\xff\xd8" + jpeg_sof[0]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.jpg", [h(data.hex())], PX)
     case(
         s,
         "tiff_largest_page",
