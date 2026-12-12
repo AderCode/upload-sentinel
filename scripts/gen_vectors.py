@@ -1236,6 +1236,14 @@ def build_cases() -> None:
         b"<x:document" + xns + b"><x:r><x:instrText>DDE c:\\x.exe</x:instrText></x:r></x:document>"
     )
     remote_ref = template_rel.replace(b"External", b"Extern&#97;l")
+
+    def fields(*codes: bytes) -> bytes:
+        begin, end = (b'<w:r><w:fldChar w:fldCharType="%s"/></w:r>' % t for t in (b"begin", b"end"))
+        runs = b"".join(
+            begin + b"<w:r><w:instrText>%s</w:instrText></w:r>" % c + end for c in codes
+        )
+        return b"<w:document" + wns + b"><w:body><w:p>" + runs + b"</w:p></w:body></w:document>"
+
     for cid, desc, data in [
         ("docx_dde_char_ref", "DDE spelled with a reference", ooxml(doc=wdoc % b"D&#68;E x")),
         ("docx_dde_other_prefix", "DDE under another prefix", ooxml(doc=xdoc)),
@@ -1256,6 +1264,16 @@ def build_cases() -> None:
             "docx_part_with_dtd",
             "a part with a DTD fails",
             ooxml(doc=b'<!DOCTYPE d [<!ENTITY e "x">]><d>&e;</d>'),
+        ),
+        (
+            "docx_dde_after_another_field",
+            "a DDE field after a PAGE field is judged on its own",
+            ooxml(doc=fields(b"PAGE", b"DDEAUTO c:\\x.exe")),
+        ),
+        (
+            "docx_dde_split_in_one_field",
+            "DD and EAUTO in two runs of one field",
+            ooxml(doc=fields(b" DD</w:instrText></w:r><w:r><w:instrText>EAUTO x")),
         ),
         (
             "docx_dde_lookalike",
@@ -1550,6 +1568,18 @@ def build_cases() -> None:
         "a cut-off zip inside fails integrity",
         "a.zip",
         [h(make_zip([("inner.zip", broken)], compress=False).hex())],
+        C,
+    )
+    offset_only = bytearray(b"JUNKJUNK" + make_zip([("shell.php", b"<?php ?>")]))
+    p = offset_only.rfind(b"PK\x05\x06")
+    _, _, n1, n2, size, off = struct.unpack_from("<4H2I", offset_only, p + 4)
+    struct.pack_into("<4H2I", offset_only, p + 4, 1, 1, n1, n2, size + 4, off + 8)
+    case(
+        s,
+        "nested_found_by_declared_offset",
+        "a nested zip whose end record leads only by its declared offset is opened",
+        "a.zip",
+        [h(make_zip([("data.dat", bytes(offset_only))], compress=False).hex())],
         C,
     )
     # Files inside must be the type their name says, like uploads (ASVS 5.2.2).

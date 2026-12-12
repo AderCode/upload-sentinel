@@ -774,8 +774,8 @@ def _has_zip_end_record(
 
     ``data`` may be just the last ``_EOCD_SEARCH`` bytes of something ``total`` bytes long;
     ``read_at(starts, n)`` then returns ``n`` bytes of the whole from each of ``starts``. It is
-    asked once, for every record whose directory would start before ``data``, so a tail full of
-    such records costs one pass over the whole rather than one per record.
+    asked once, for every place (by size or by declared offset) that lies before ``data``, so a
+    tail full of such records costs one pass over the whole rather than one per record.
     """
     start = max(0, len(data) - _EOCD_SEARCH)
     p = data.rfind(_EOCD, start)
@@ -792,8 +792,14 @@ def _has_zip_end_record(
                     return True
             elif read_at is not None and total - len(data) + p - cd_size >= 0:
                 further_back.append(total - len(data) + p - cd_size)
-            if read_at is None and data[cd_offset : cd_offset + 4] == _CENTRAL_HEADER:
-                return True
+            # The directory offset the record declares, as unzip reads it, counted from the
+            # start of the whole (for an entry, of the entry's data).
+            at = cd_offset - (total - len(data)) if read_at is not None else cd_offset
+            if at >= 0:
+                if data[at : at + 4] == _CENTRAL_HEADER:
+                    return True
+            elif read_at is not None:
+                further_back.append(cd_offset)
         p = data.rfind(_EOCD, start, p + 3)
     if further_back and read_at is not None:
         return _CENTRAL_HEADER in read_at(further_back, 4)
