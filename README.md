@@ -193,7 +193,7 @@ file_content = b"%PDF-1.7\n%%EOF\n"  # the bytes your framework received
 result = sentinel.validate_bytes(
     data=file_content,
     filename="report.pdf",            # the name the client sent; never trusted
-    content_type="application/pdf",   # optional: the client's Content-Type
+    content_type="application/pdf",   # optional; checked only with allowed_content_types
 )
 print(result.passed)
 ```
@@ -330,11 +330,14 @@ rules:
     rewrite_images: false
     block_active_content: false  # true: fail documents with macros, scripts or embedded files
     block_csv_formulas: false    # true: fail .csv/.tsv cells a spreadsheet would run as formulas
-    max_unpacked_size: 100MB     # archives, nested ones included
+    max_unpacked_size: "100MB"   # archives, nested ones included
     max_compression_ratio: 100
     max_archive_entries: 10000
     max_archive_depth: 3         # levels of ZIPs opened; the upload is level 1
 ```
+
+- **Write sizes as quoted strings**, such as `"10MB"`. Policies are read the way YAML 1.1 reads numbers, so an unquoted `010` is 8 and `1_000` is 1000.
+- **The Content-Type is checked only against `content_types.allowed`.** Without that list, the type the client sent (`--content-type`, `content_type=`) is not checked at all.
 
 ## Malware Scanning (optional)
 
