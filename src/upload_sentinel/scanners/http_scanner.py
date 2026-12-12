@@ -7,14 +7,18 @@ counts; redirects are never followed. HTTPS is required, except plain HTTP to th
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import http.client
 import json
 import re
 import secrets
+import socket
+import threading
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from upload_sentinel.scanners._common import Deadline, check_timeout
+from upload_sentinel.scanners._common import Deadline, check_timeout, connect_tcp
 from upload_sentinel.scanners._tls import check_tls_only, tls_context
 from upload_sentinel.scanners.errors import ScanError
 
@@ -62,6 +66,13 @@ def _lookup(document: object, path: tuple[str, ...]) -> tuple[bool, object]:
     return True, document
 
 
+def _cut(sock: socket.socket) -> None:
+    """End a connection from another thread: reads in progress return at once. The plain
+    socket's shutdown is used, so a TLS socket's state is left for its own thread to close."""
+    with contextlib.suppress(OSError):
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+
+
 def _matches(value: object, allowed: tuple[Verdict, ...]) -> bool:
     return any(type(value) is type(a) and value == a for a in allowed)
 
@@ -77,7 +88,8 @@ class HttpScanner:
     ``<api_key_header>: <api_key_prefix><api_key>``. ``ca_file`` trusts a private CA as well as
     the system ones, and ``cert_file``/``key_file``/``key_password`` give a client certificate to
     servers that demand one (all https only). ``timeout`` is the budget in seconds for the whole
-    exchange, except resolving a host *name*, which it cannot bound (prefer an IP address).
+    exchange, however the server paces its reply, except resolving a host *name*, which it
+    cannot bound (prefer an IP address).
     """
 
     def __init__(
@@ -154,20 +166,30 @@ class HttpScanner:
         )
 
     def _post(self, data: bytes) -> bytes:
-        remaining = Deadline(self.timeout).remaining
+        deadline = Deadline(self.timeout)
+        remaining = deadline.remaining
 
         payload, content_type = self._encode(data)
         headers = {**self.headers, "Content-Type": content_type, "Accept": "application/json"}
-        conn: http.client.HTTPConnection
+        wrap = None
         if self.context is not None:
-            conn = http.client.HTTPSConnection(
-                self.host, self.port, timeout=remaining(), context=self.context
-            )
-        else:
-            conn = http.client.HTTPConnection(self.host, self.port, timeout=remaining())
+            context = self.context
+            wrap = functools.partial(context.wrap_socket, server_hostname=self.host)
+        port = self.port or (443 if self.https else 80)
         try:
-            conn.connect()
-            sock = conn.sock  # kept: http.client drops conn.sock once a reply says "close"
+            sock = connect_tcp(self.host, port, remaining, wrap)
+        except OSError as exc:
+            raise ScanError(f"the scanning API failed: {type(exc).__name__}") from exc
+        conn = http.client.HTTPConnection(self.host, port)
+        conn.sock = sock  # already connected (and TLS set up) within the budget
+        # A socket timeout bounds one read, and http.client reads a reply in many (a header
+        # line at a time, any number of "100 Continue" replies first). The watchdog cuts the
+        # connection when the budget ends, so the whole exchange is bounded however the
+        # server paces its reply.
+        watchdog = threading.Timer(remaining(), _cut, args=(sock,))
+        watchdog.daemon = True
+        watchdog.start()
+        try:
             sock.settimeout(remaining())
             conn.request("POST", self.path, body=payload, headers=headers)
             sock.settimeout(remaining())
@@ -176,22 +198,21 @@ class HttpScanner:
                 raise ScanError(f"the scanning API answered HTTP {response.status}")
             body = b""
             while True:
-                # Once a reply says "close", http.client closes its socket object (the stream
-                # stays readable), so the last timeout set above still bounds each read.
-                if sock.fileno() != -1:
-                    sock.settimeout(remaining())
-                else:
-                    remaining()
+                remaining()
                 part = response.read(65536)
                 if not part:
+                    remaining()  # the cut ends a read early: that is a timeout, not the end
                     return body
                 body += part
                 if len(body) > MAX_REPLY:
                     raise ScanError("the scanning API's reply is too large")
-        except (OSError, http.client.HTTPException) as exc:
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            remaining()  # past the budget, report the timeout rather than what it caused
             raise ScanError(f"the scanning API failed: {type(exc).__name__}") from exc
         finally:
+            watchdog.cancel()
             conn.close()
+            sock.close()
 
     def _verdict(self, body: bytes) -> list[str]:
         try:
