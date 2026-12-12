@@ -61,7 +61,7 @@ Without `-v`, passed checks are hidden and only problems are listed.
 
 ## Why This Exists
 
-Most file upload implementations check one or two things — maybe the extension, maybe the size — and call it done. The OWASP File Upload Cheat Sheet documents **9 protections** that should work together as defense-in-depth, and its introduction also recommends an antivirus or sandbox. Upload Sentinel automates the checks that can be made on an uploaded file and its name, and labels every finding with the cheat sheet control it belongs to. Storage, permissions and serving stay with your application.
+Most file upload code checks one or two things, maybe the extension, maybe the size, and calls it done. The OWASP File Upload Cheat Sheet documents **9 protections** that should work together as defense-in-depth, and its introduction also recommends an antivirus or sandbox. Upload Sentinel automates the checks that can be made on an uploaded file and its name, and labels every finding with the cheat sheet control it belongs to. Storage, permissions and serving stay with your application.
 
 ## OWASP Control Coverage
 
@@ -256,12 +256,24 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 
 Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field (or a part with an empty filename).
 
-- A policy is **required** (`-p` or `UPLOAD_SENTINEL_POLICY`); the server won't run with implicit rules.
-- Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`. Without a key the server only listens on `127.0.0.1`: `serve` refuses any other `--host` (the Docker image uses `0.0.0.0`) unless a key is set or you pass `--allow-unauthenticated` because something in front of it already controls access.
-- Nothing is stored by the validators, which work on bytes in memory (the one exception is the command scanner's opt-in `input: file` mode, below). The multipart parser behind the service may spool a large upload to a temporary file while it is received. The image runs as a non-root user and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
-- **Many uploads at once:** checks run one at a time per process, so add worker processes with `--workers N` (or `UPLOAD_SENTINEL_WORKERS=N`, for example in the Docker image), about one per CPU core. With the default limits, one upload takes at most a couple of seconds of CPU, plus the malware scanner's own time if you use one.
-- **Repeated uploads:** `--cache-size N` (or `UPLOAD_SENTINEL_CACHE_SIZE`; `cache_size=N` in Python) remembers the findings for the last N uploads, keyed by their bytes, name and content type, so an identical upload is answered without being checked again. The malware scan still runs every time, since signatures change. It holds at most N results and 32 MB per process, and skips results over 64 KB. Off by default: a cached answer comes back faster, so someone who can time requests could tell whether a file was uploaded recently. Each worker process keeps its own cache.
-- Use the validator **in addition to** your own storage rules: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
+**Safe defaults**
+
+- **A policy is required** (`-p` or `UPLOAD_SENTINEL_POLICY`). The server won't run with implicit rules.
+- **An API key locks it down.** Set `UPLOAD_SENTINEL_API_KEY` to require `X-API-Key: <key>` or `Authorization: Bearer <key>` on `/v1/validate`.
+- **Without a key it only listens on `127.0.0.1`.** `serve` refuses any other `--host` (the Docker image uses `0.0.0.0`) unless a key is set, or you pass `--allow-unauthenticated` because something in front of it already controls access.
+- **Uploads aren't stored.** The validators work on bytes in memory; the one exception is the command scanner's opt-in `input: file` mode (below). The multipart parser may spool a large upload to a temporary file while it is received.
+- **The Docker image runs as a non-root user** and works with a read-only root filesystem plus a `/tmp` tmpfs (see `docker-compose.yml`).
+
+**Scaling**
+
+- **Many uploads at once:** checks run one at a time per process, so add worker processes with `--workers N` (or `UPLOAD_SENTINEL_WORKERS=N`, which also works with the Docker image). About one per CPU core is a good start.
+- **How long one upload takes:** in our measurements at the default limits, at most about two seconds of CPU for files built to be slow, and milliseconds for ordinary ones. A malware scanner adds its own time.
+- **Repeated uploads (optional cache):** `--cache-size N` (or `UPLOAD_SENTINEL_CACHE_SIZE`; `cache_size=N` in Python) reuses the findings for an upload seen before, matched by its bytes, name and content type.
+  - The malware scan still runs every time, since signatures change.
+  - It holds at most N results and 32 MB per process, and skips results over 64 KB. Each worker keeps its own.
+  - **Off by default:** a cached answer comes back faster, so someone who can time requests could tell whether a file was uploaded recently.
+
+**Use it alongside your own rules,** not instead of them: serve uploads from outside the web root, generate your own filenames, and keep the service off the public internet.
 
 ### Java example
 
@@ -378,13 +390,45 @@ rules:
 
 `engine: command` runs a program, so a policy is not enough on its own: also set `UPLOAD_SENTINEL_ALLOW_COMMAND=1` in the environment of the CLI or service, or start-up stops. That way, someone who can only edit a policy file cannot make the service run programs.
 
-From Python: `UploadSentinel(scanner=ClamdScanner("127.0.0.1:3310"))`, `YaraScanner("rules/")`, `IcapScanner("icap://av.internal/avscan")`, `HttpScanner(...)` or `CommandScanner(...)` (below), all from `upload_sentinel.scanners`.
+From Python, pass a scanner from `upload_sentinel.scanners`: `UploadSentinel(scanner=ClamdScanner("127.0.0.1:3310"))`, or `YaraScanner("rules/")`, `IcapScanner(...)`, `HttpScanner(...)`, `CommandScanner(...)`.
 
-`IcapScanner` reaches any antivirus or DLP product that speaks ICAP (RFC 3507); the service path is vendor-specific. The upload passes only on `ICAP/1.0 204` with no threat header; a threat header (`X-Infection-Found`, `X-Virus-ID`, `X-Violations-Found`) is a detection, and anything else, including a `200` that names no threat, fails the upload. Use `icaps://` for ICAP over TLS (port 11344 by default): the certificate and host name are checked, and `ca_file=` adds a private CA. For servers that demand a client certificate (mutual TLS), both `IcapScanner` and `HttpScanner` take `cert_file=`, `key_file=` and `key_password=`. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
+**ICAP** (`IcapScanner`): any antivirus or DLP product that speaks ICAP (RFC 3507). The service path is vendor-specific.
 
-`HttpScanner` POSTs the file to a scanning API and reads the verdict from its JSON reply, for example `HttpScanner("https://scanner.example.com/v1/scan", verdict_field="result.status", clean_values=["clean"], detected_values=["infected"], signatures_field="result.threats", api_key=os.environ["SCANNER_API_KEY"])`. Only HTTP 200 with JSON whose verdict matches a configured value, with the same type, counts; an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB or a clean verdict that names a signature fails the upload. HTTPS is required with the certificate checked (`ca_file` adds a private CA; in a policy it goes in the `tls` mapping, as for ICAP); plain `http://` is allowed only to `localhost`, for a sidecar. `body="multipart"` sends a form field (`file_field`) instead of raw bytes; the real filename is never sent.
+- **Passes only** on `ICAP/1.0 204` with no threat header.
+- **A detection** is a threat header: `X-Infection-Found`, `X-Virus-ID` or `X-Violations-Found`.
+- **Anything else fails the upload,** including a `200` that names no threat.
+- **TLS:** `icaps://` (port 11344 by default) checks the certificate and host name; `ca_file=` adds a private CA. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
 
-`CommandScanner` runs a command-line scanner and reads the verdict from its exit code, for example `CommandScanner(["clamdscan", "--no-summary", "-"], signature_pattern=r": (.+) FOUND$")`. There is no shell: `argv` is a list, and the program is found on `PATH` once, at start-up. Exit code 0 is clean and 1 is a detection by default (`clean_exit_codes`, `detected_exit_codes`); any other code, a signal, a timeout or a program that will not start fails the upload, as does a clean exit whose output matches `signature_pattern`. The bytes go to stdin. For scanners that only take a path, `input="file"` is the **one exception to "nothing is written to disk"**: the bytes go to a private temporary file (mode 0600, random name, never the upload's filename) that replaces `{file}` in `argv` and is deleted after every scan, whatever the outcome.
+**HTTP API** (`HttpScanner`): POSTs the file to a scanning API and reads the verdict from its JSON reply.
+
+```python
+import os
+
+from upload_sentinel.scanners import HttpScanner
+
+scanner = HttpScanner(
+    "https://scanner.example.com/v1/scan",
+    verdict_field="result.status",        # dotted path into the JSON reply
+    clean_values=["clean"],
+    detected_values=["infected"],
+    signatures_field="result.threats",    # optional
+    api_key=os.environ.get("SCANNER_API_KEY"),
+)
+```
+
+- **Passes only** on HTTP 200 with JSON whose verdict matches a clean value, with the same type.
+- **Fails the upload:** an unknown verdict, any other status, a redirect (never followed), a reply over 1 MiB, or a clean verdict that names a signature.
+- **HTTPS is required,** with the certificate checked (`ca_file` adds a private CA; in a policy it goes in the `tls` mapping, as for ICAP). Plain `http://` is allowed only to `localhost`, for a sidecar.
+- `body="multipart"` sends a form field (`file_field`) instead of raw bytes. The real filename is never sent.
+
+**Mutual TLS:** for servers that demand a client certificate, `IcapScanner` and `HttpScanner` take `cert_file=`, `key_file=` and `key_password=`.
+
+**Command line** (`CommandScanner`): runs a scanner program and reads the verdict from its exit code, for example `CommandScanner(["clamdscan", "--no-summary", "-"], signature_pattern=r": (.+) FOUND$")`.
+
+- **No shell:** `argv` is a list, and the program is found on `PATH` once, at start-up.
+- **Exit codes:** 0 is clean and 1 is a detection by default (`clean_exit_codes`, `detected_exit_codes`).
+- **Fails the upload:** any other code, a signal, a timeout, a program that won't start, or a clean exit whose output matches `signature_pattern`.
+- **Input:** the bytes go to stdin. For scanners that only take a path, `input="file"` is the **one exception to "nothing is written to disk"**: a private temporary file (mode 0600, random name, never the upload's filename) replaces `{file}` in `argv` and is deleted after every scan, whatever the outcome.
 
 ### Bring your own scanner
 
@@ -450,7 +494,9 @@ What to know:
 
 - **It fails closed.** A detection is `malware_detected` (critical). An unreachable or slow engine, an unusable reply, or a file too large to scan is `malware_scan_failed` or `malware_not_scanned` (high), so the upload fails. Only an empty answer from the engine passes, and that means "nothing matched", not "safe".
 - **Mistakes in the section stop start-up**, not scanning: a typo, a missing engine, a YARA rule set with no public rule or a syntax error. A ClamAV daemon, ICAP server or scanning API that is down is only noticed per upload; a missing API key or key password variable, a client certificate that will not load, a missing command-line program or a missing `UPLOAD_SENTINEL_ALLOW_COMMAND=1` stops start-up.
-- **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect. Keep `file_size.max` at or below clamd's `StreamMaxLength` (check your `clamd.conf`; it has been 25M in common builds, and the 20MB in the example is below that). YARA rules are trusted configuration; keep them where uploads can never be written.
+- **Run clamd where only your services can reach it.** The daemon accepts files from anyone who can connect.
+- **Keep `file_size.max` at or below clamd's `StreamMaxLength`.** Its default has changed between ClamAV versions (10M, 25M, then 100M), so check your `clamd.conf`. The example uses 20MB.
+- **YARA rules are trusted configuration.** Keep them where uploads can never be written.
 - **Try it:** [`examples/clamav/`](examples/clamav/) is a docker-compose file that runs the service next to a ClamAV container. Its first start downloads signatures and takes a few minutes. ClamAV only detects the EICAR test string when it is the whole file.
 
 Content checks (archives, SVG, image polyglots, HTML) are on by default in the library, policy files and CLI. Disable them with `check_content=False`, `content: {check: false}`, or `--no-content`.
@@ -549,19 +595,55 @@ Examples of what fails (with the default severities):
 
 ## Limitations
 
-Upload Sentinel is one layer of defence, not a complete one. Know what it does not do:
+Upload Sentinel is one layer of defence, not a complete one. A pass means no critical or high check failed, not that the file is safe. Know what it does not do:
 
-- **It is not a malware scanner by default.** Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes. Antivirus is opt-in: set `rules.malware` in the policy to use a ClamAV daemon (`engine: clamd`), your own YARA rules (`engine: yara`, `pip install 'upload-sentinel[yara]'`), an ICAP server (`engine: icap`), a scanning API (`engine: http`) or a command-line scanner (`engine: command`). A clean result means the engine matched nothing, not that the file is safe, and an unreachable engine fails the upload.
-- **SVG and image scans are pattern matching, not parsing.** The SVG scan fails any event handler attribute, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read. It errs towards failing, but it is still not a parser: a clean result is not proof of a safe file. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
-- **Signature checks only cover known types.** Magic bytes are verified for the extensions that have a signature (listed in [`spec/data/signatures.json`](spec/data/signatures.json)). For any other extension (such as `.txt`, `.csv`, `.json` or `.html`) the check passes with a LOW "cannot verify" finding, so allow only extensions you can verify, inspect the content yourself, or set `require_signature` (`rules.magic_bytes.require_signature: true`) to fail them.
-- **Content scans are mostly chosen by the file's extension.** Images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone. Archives are the exception: anything a ZIP reader could open gets the archive checks, whatever it is named (a ZIP renamed `.txt`, or appended to an image). That includes ZIP-based formats such as `.epub` and `.apk`, so one holding `.xhtml` pages or other names on the dangerous list fails.
-- **Archive checks read ZIPs, three levels deep.** For ZIP-based archives every entry is decompressed (with a cap) to confirm it really holds the size and CRC it declares, and entry names, sizes and count are checked: entry names follow the same character and reserved-name rules as uploaded names. ZIPs inside (found by their bytes, whatever they are called) are opened the same way down to three levels, with one size, ratio and entry-count budget for all of them; a ZIP deeper than that, or another archive format inside, fails `archive_nesting`. A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails; one without a signature is not inspected, so a renamed executable named `.txt` is not detected, and Office macros and embedded objects only with `block_active_content` (below). Encrypted entries and compression other than stored or deflate fail. Other formats (`.7z`, `.rar`, `.tar`, `.gz` and similar) are not parsed, so they fail with `content_not_inspected` unless content checks are off, also when renamed: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (old V7 format included), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images are recognised by their bytes. Use a document sanitiser or antivirus for what is inside.
-- **`validate_bytes` cannot cap what you already read.** Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit. `validate_bytes` is given the whole buffer, so cap the request size yourself before you read an upload into memory.
-- **Active content in documents is opt-in.** By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Set `block_active_content` (`rules.content.block_active_content: true`) to fail: PDF JavaScript, launch actions, embedded files, XFA and additional actions (also inside compressed object streams; an encrypted PDF or an object stream it cannot decode fails too); Office macros, ActiveX, embedded OLE objects and macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links; OpenDocument Basic and script folders; RTF embedded objects; and every legacy binary Office file (`.doc`, `.xls`, `.ppt`), which it cannot check. It also looks inside: a document embedded in an Office file, or held in a ZIP, is judged the same way, down to the archive depth limit. Real forms, portfolios and spreadsheets use some of these, which is why it is off. It reads the files' structure, it is not a full parser, so a document sanitiser is still the stronger control.
-- **CSV formula injection is opt-in.** By default a `.csv` or `.tsv` whose cell starts with `=`, `+`, `-` or `@` passes; a spreadsheet opening it would run that cell as a formula, which can leak data or run commands through DDE. Set `block_csv_formulas` (`rules.content.block_csv_formulas: true`) to fail such files. Plain numbers like `-1200` pass, but phone numbers like `+1 555 0100` and handles like `@name` at the start of a cell fail, which is why it is off. If you export uploaded data to CSV, also escape cells on the way out, as OWASP recommends.
-- **Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this guidance but cannot enforce it.
-- **Image size is read from the header, not by decoding.** Images over `content.max_image_pixels` (50 megapixels by default) fail, and so does an image whose header cannot be read, before anything decodes it. The header is what a decoder will use, but the check does not prove the rest of the file is a valid image.
-- **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`). Turning it on without Pillow stops start-up rather than skipping the check.
+**It is not a malware scanner by default.**
+- Signatures, content scans and MIME maps are best-effort checks for the attacks the OWASP cheat sheet describes.
+- Antivirus is opt-in: set `rules.malware` (see [Malware Scanning](#malware-scanning-optional)). A clean result means the engine matched nothing, and an unreachable engine fails the upload.
+
+**SVG and image scans are pattern matching, not parsing.**
+- The SVG scan fails event handlers, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read.
+- It errs towards failing, but it is not a parser. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
+
+**Signature checks only cover known types.**
+- Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
+- Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) passes with a LOW "cannot verify" finding. Allow only extensions you can verify, inspect the content yourself, or set `require_signature` to fail them.
+
+**Content scans mostly follow the file's extension.**
+- Images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
+- Archives are the exception: anything a ZIP reader could open gets the archive checks, whatever it is named (a ZIP renamed `.txt`, or appended to an image). That includes ZIP-based formats such as `.epub` and `.apk`.
+
+**Archive checks read ZIPs, three levels deep.**
+- Every entry is decompressed (with a cap) to confirm the size and CRC it declares. Entry names follow the same rules as uploaded names.
+- ZIPs inside, found by their bytes, are opened the same way down to three levels, sharing one size, ratio and entry-count budget. Deeper ZIPs, or another archive format inside, fail `archive_nesting`.
+- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
+- Encrypted entries and compression other than stored or deflate fail.
+- **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (old V7 format included), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+
+**`validate_bytes` cannot cap what you already read.**
+- Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.
+- `validate_bytes` is given the whole buffer, so cap the request size yourself before reading an upload into memory.
+
+**Active content in documents is opt-in** (`block_active_content`).
+- By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
+- When on, it fails:
+  - **PDF:** JavaScript, launch actions, embedded files, XFA and additional actions, also inside compressed object streams. An encrypted PDF, or an object stream it cannot decode, fails too.
+  - **Office:** macros, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links.
+  - **OpenDocument:** Basic and script folders. **RTF:** embedded objects.
+  - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
+  - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
+- It reads the files' structure but is not a full parser, so a document sanitiser is still the stronger control.
+
+**CSV formula injection is opt-in** (`block_csv_formulas`).
+- By default a `.csv` or `.tsv` whose cell starts with `=`, `+`, `-` or `@` passes. A spreadsheet opening it would run that cell as a formula, which can leak data or run commands through DDE.
+- When on, plain numbers like `-1200` pass, but phone numbers like `+1 555 0100` and handles like `@name` at the start of a cell fail, which is why it is off.
+- If you export uploaded data to CSV, also escape cells on the way out, as OWASP recommends.
+
+**Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this but cannot enforce it.
+
+**Image size comes from the header, not by decoding.** Images over `content.max_image_pixels` (50 megapixels by default) fail, and so does a header that cannot be read, before anything decodes the image. This does not prove the rest of the file is a valid image.
+
+**Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`). Turning it on without Pillow stops start-up rather than skipping the check.
 
 For how these limits line up with OWASP ASVS file-handling requirements, see [docs/asvs-mapping.md](docs/asvs-mapping.md).
 
