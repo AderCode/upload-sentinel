@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import io
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 from upload_sentinel import _spec
 
@@ -21,40 +24,47 @@ _RULES = _spec.rules()["active_content"]
 ACTIVE_NAMES = frozenset(n.encode("latin-1") for n in _RULES["pdf_names"])
 # In QPDF's own output: a literal string (QPDF escapes its parentheses) or a hex string, and a
 # name with its escapes already decoded.
-_STRING = re.compile(rb"\((?:[^\\()]|\\.)*\)|<[0-9A-Fa-f]*>", re.DOTALL)
+_STRING = re.compile(rb"\((?:[^\\()]++|\\.)*+\)|<[0-9A-Fa-f]*+>", re.DOTALL)
 _NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]+)")
 MAX_OBJECTS = 100_000  # objects in the cross-reference data
 # Tokens QPDF may parse into objects, in the file outside stream data and in every object
 # stream: QPDF holds each as an object (about 200 bytes), so this bounds its memory.
 MAX_TOKENS = 1_000_000
+MAX_DEPTH = 500  # nested arrays and dictionaries; QPDF refuses deeper ones too
 
-
-def _name_pattern(name: str) -> str:
-    """A name as it may be written: any character as itself or as a ``#xx`` escape."""
-    return "/" + "".join(f"(?:{re.escape(c)}|#{ord(c):02x})" for c in name)
-
-
-# Declared entry counts, read from the raw bytes before QPDF builds its cross-reference table
-# (which costs memory per entry, and a compressed cross-reference stream can declare millions
-# in a few bytes). Over-matching (other keys, case) can only make the check stricter.
-_SIZE = re.compile((_name_pattern("Size") + r"\s*(\d+)").encode(), re.IGNORECASE)
-_INDEX = re.compile((_name_pattern("Index") + r"\s*\[([\d\s]*)\]").encode(), re.IGNORECASE)
-_RAW_NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]*)")
+# The raw file is read once, token by token, by ``_scan``. Every pattern here is possessive
+# or atomic, so no input makes one retry: the scan is linear in the bytes.
+_WS = rb"[\x00\t\n\f\r ]*+"
+_REGULAR = rb"[^\x00\t\n\f\r ()<>\[\]{}/%]"
+_LEX = re.compile(
+    _WS
+    + rb"(%[^\r\n]*+|/"
+    + _REGULAR
+    + rb"*+|<<|>>|[\[\]{}]|<[0-9A-Fa-f\x00\t\n\f\r ]*+>?|\(|"
+    + _REGULAR
+    + rb"++|.)?",
+    re.DOTALL,
+)
+_STRING_BODY = re.compile(rb"(?:[^\\()]++|\\.)*+", re.DOTALL)
+_INTEGER = re.compile(rb"[+-]?[0-9]+")
 _HEX_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
 # QPDF has no memory limit for LZW, so a PDF that names it (escapes decoded) where QPDF could
 # use it is not decoded at all.
-_LZW_NAMES = frozenset({b"LZWDecode", b"LZW"})
-# Stream data (skipped when counting tokens) and the tokens QPDF turns into objects. Strings
-# with unescaped nested parentheses, and comments, are over-counted, which is only stricter.
-_STREAM_DATA = re.compile(rb"(?<![A-Za-z])stream(?:\r\n|\r|\n).*?endstream", re.DOTALL)
-_TOKEN = re.compile(
-    rb"\((?:[^\\()]|\\.)*\)|<[0-9A-Fa-f\s]*>|<<|>>|[\[\]{}]"
-    rb"|/[^\x00\t\n\f\r ()<>\[\]{}/%]*|[^\x00\t\n\f\r ()<>\[\]{}/%]+",
-    re.DOTALL,
-)
+_LZW_NAMES = frozenset({b"/LZWDecode", b"/LZW"})
+_WATCHED_NAMES = _LZW_NAMES | {b"/Size", b"/Index", b"/Length"}
+_DELIMITERS = frozenset(b"<>[]{}()")
+_LONGEST_WATCHED = 3 * max(len(n) for n in _WATCHED_NAMES)  # every character escaped as #xx
 
 
 class _Unreadable(Exception):  # noqa: N818
+    pass
+
+
+class _TooMany(Exception):  # noqa: N818
+    pass
+
+
+class _TooManyObjects(Exception):  # noqa: N818
     pass
 
 
@@ -95,34 +105,159 @@ def _names(obj: Any) -> set[bytes]:
     return set(_NAME.findall(_STRING.sub(b" ", text)))
 
 
-def _raw_names(data: bytes) -> set[bytes]:
-    """Every name in the raw bytes, ``#xx`` escapes decoded as QPDF decodes them."""
-    names = set(_RAW_NAME.findall(data))
-    escaped = {n for n in names if b"#" in n}
-    return (names - escaped) | {
-        _HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), n) for n in escaped
-    }
+def _name(token: bytes) -> bytes:
+    """A name token as QPDF reads it, ``#xx`` escapes decoded (only for names that could be
+    one of the names this scan watches; others are returned as they are)."""
+    if b"#" in token and len(token) <= _LONGEST_WATCHED:
+        return _HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), token)
+    return token
 
 
-def _declared_entries(data: bytes) -> int:
-    """The most cross-reference entries any /Size or /Index in the file declares."""
-    most = 0
-    for m in _SIZE.finditer(data):
-        most = max(most, int(m[1][:12]))
-    for m in _INDEX.finditer(data):
-        counts = m[1].split()[1::2]
-        most = max(most, sum(int(c[:12]) for c in counts))
-    return most
+def _too_many_objects(digits: bytes) -> bool:
+    """Whether an integer token (a count) is over ``MAX_OBJECTS``, by its digits alone."""
+    if digits[:1] == b"-":
+        return False
+    digits = digits.lstrip(b"+").lstrip(b"0")
+    return len(digits) > len(str(MAX_OBJECTS)) or int(digits or b"0") > MAX_OBJECTS
 
 
-def _tokens(data: bytes, limit: int = MAX_TOKENS) -> int:
-    """Tokens in ``data``, counted up to one past ``limit`` (no list of them is built)."""
-    n = 0
-    for _ in _TOKEN.finditer(data):
-        n += 1
-        if n > limit:
-            break
-    return n
+def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
+    """Read ``data`` once, token by token, as QPDF's tokenizer reads it, and return the number
+    of tokens (at most ``limit``; past it, raise). Raise ``_Unreadable`` for what must not be
+    read further: LZW named anywhere outside stream data, a /Size or /Index declaring more than
+    ``MAX_OBJECTS`` entries (or not written as plain integers), an unterminated string, a stray
+    delimiter, nesting deeper than ``MAX_DEPTH``, or stream data that does not end where it
+    should. With ``objects``, record where each ``N G obj`` header starts.
+
+    A token is a comment, a name, ``<<``, ``>>``, ``[``, ``]``, ``{``, ``}``, a hex string, a
+    literal string, or a run of regular characters; a literal string counts one more for each
+    parenthesis nested in it. Stream data starts after the end of line that follows a
+    ``stream`` keyword coming right after (comments aside) the ``>>`` that closes a top-level
+    dictionary. It is the dictionary's /Length bytes when that is a direct integer, which must
+    then be followed by ``endstream``; otherwise it runs to the first ``endstream``."""
+    n = len(data)
+    count = 0
+    stack: list[bytes] = []  # open "<<" and "["
+    # The last three tokens (comments aside), most recent last, with where the last two start;
+    # and the watched name the last one is, if it is one.
+    t1 = t2 = t3 = b""
+    s2 = s3 = 0
+    key = b""
+    length: int | None = None  # /Length of the open top-level dictionary, if direct
+    after_dict: int | None = -1  # /Length of a top-level dictionary just closed (-1: none)
+    index: list[bytes] | None = None  # the integers of an /Index array being read
+    # Both patterns can match the empty string, so they match at every position.
+    match = cast("Callable[[bytes, int], re.Match[bytes]]", _LEX.match)
+    string_body = cast("Callable[[bytes, int], re.Match[bytes]]", _STRING_BODY.match)
+    integer = _INTEGER.fullmatch
+    p = 0
+    while True:
+        m = match(data, p)
+        token = m[1]
+        if token is None:
+            return count
+        count += 1
+        if count > limit:
+            raise _TooMany
+        first = token[0]
+        start, p = m.start(1), m.end(1)
+        if first == 0x25:  # % comment
+            continue
+        closed_dict = False
+        if first == 0x28:  # ( literal string
+            depth = 1
+            while depth:
+                p = string_body(data, p).end()
+                if p >= n or data[p] == 0x5C:  # end of data, or a backslash ending it
+                    raise _Unreadable("the PDF has an unterminated string")
+                depth += 1 if data[p] == 0x28 else -1
+                p += 1
+                count += 1
+                if count > limit:
+                    raise _TooMany
+        elif first in _DELIMITERS:
+            if token == b"<<" or token == b"[":
+                stack.append(token)
+                if len(stack) > MAX_DEPTH:
+                    raise _Unreadable(f"the PDF nests values more than {MAX_DEPTH} deep")
+                if token == b"<<" and len(stack) == 1:
+                    length = None
+                if token == b"[" and key == b"/Index":
+                    index = []
+            elif token == b">>" or token == b"]":
+                if not stack or stack.pop() != (b"<<" if token == b">>" else b"["):
+                    raise _Unreadable("the PDF has unbalanced brackets")
+                closed_dict = token == b">>" and not stack
+                if index is not None and token == b"]":
+                    _check_index(index)
+                    index = None
+            elif first == 0x3C and token[-1] != 0x3E:
+                raise _Unreadable("the PDF has an unterminated hex string")
+            elif token == b")" or token == b">":
+                raise _Unreadable("the PDF has a stray delimiter")
+        elif index is not None:
+            if not integer(token):
+                raise _Unreadable("the PDF has an /Index that is not a list of integers")
+            index.append(token)
+        elif key:
+            if key == b"/Size":
+                if integer(token) and _too_many_objects(token):
+                    raise _TooManyObjects
+            elif key == b"/Length" and len(stack) == 1 and stack[0] == b"<<":
+                length = int(token) if integer(token) and first != 0x2D else None
+        elif token == b"R":
+            if integer(t2) and integer(t3) and t1[:1] == b"/":
+                name = _name(t1)
+                if name == b"/Size" or name == b"/Index":
+                    raise _Unreadable(f"the PDF gives {name.decode()} by reference")
+                if name == b"/Length" and len(stack) == 1 and stack[0] == b"<<":
+                    length = None
+        elif token == b"obj":
+            if objects is not None and integer(t2) and integer(t3):
+                objects.add(s2)
+                if len(objects) > MAX_OBJECTS:
+                    raise _TooManyObjects
+        elif token == b"stream" and after_dict != -1:
+            p = _skip_stream_data(data, p, after_dict)
+        if first == 0x2F:  # / name
+            key = _name(token)
+            if key in _LZW_NAMES:
+                raise _Unreadable("it uses LZW compression, which this check does not decode")
+            if key not in _WATCHED_NAMES:
+                key = b""
+        else:
+            key = b""
+        after_dict = length if closed_dict else -1
+        t1, t2, t3, s2, s3 = t2, t3, token, s3, start
+
+
+def _check_index(index: list[bytes]) -> None:
+    """An /Index array: pairs of integers whose counts add up to at most ``MAX_OBJECTS``."""
+    counts = index[1::2]
+    if len(index) % 2 or any(_too_many_objects(c) for c in counts):
+        raise _TooManyObjects
+    if sum(int(c) for c in counts if c[:1] != b"-") > MAX_OBJECTS:
+        raise _TooManyObjects
+
+
+def _skip_stream_data(data: bytes, p: int, length: int | None) -> int:
+    """The offset of the ``endstream`` that ends the stream data after the ``stream`` keyword
+    ending at ``p``."""
+    if data[p : p + 2] == b"\r\n":
+        p += 2
+    elif data[p : p + 1] in (b"\n", b"\r"):
+        p += 1
+    else:
+        raise _Unreadable("the PDF has a stream keyword not followed by an end of line")
+    if length is None:
+        end = data.find(b"endstream", p)
+        if end == -1:
+            raise _Unreadable("the PDF has stream data with no endstream")
+        return end
+    m = cast("re.Match[bytes]", _LEX.match(data, p + length))  # it matches everywhere
+    if p + length > len(data) or m[1] != b"endstream":
+        raise _Unreadable("the PDF has stream data that does not end at its /Length")
+    return m.start(1)
 
 
 def _filters(stream: Any) -> set[str]:
@@ -139,18 +274,20 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
     it. ``budget`` is the bytes object streams may decode to, in total."""
     import pikepdf
 
-    if _declared_entries(data) > MAX_OBJECTS:
-        return f"it has more than {MAX_OBJECTS:,} objects to check"
-    if _LZW_NAMES & _raw_names(data):
-        return "it uses LZW compression, which this check does not decode"
-    tokens = MAX_TOKENS - _tokens(_STREAM_DATA.sub(b" ", data))
-    if tokens < 0:
+    objects: set[int] = set()
+    try:
+        tokens = MAX_TOKENS - _scan(data, MAX_TOKENS, objects)
+    except _TooMany:
         return f"it has more than {MAX_TOKENS:,} values to check"
+    except _TooManyObjects:
+        return f"it has more than {MAX_OBJECTS:,} objects to check"
+    except _Unreadable as e:
+        return str(e)
     try:
         with pikepdf.open(
             io.BytesIO(data), attempt_recovery=False, inherit_page_attributes=False
         ) as pdf:
-            return _check(pdf, budget, tokens)
+            return _check(pdf, budget, tokens, objects)
     except pikepdf.PasswordError:
         return "the PDF is encrypted, so its objects cannot be read"
     except _Unreadable as e:
@@ -159,7 +296,7 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
         return "the PDF cannot be read"
 
 
-def _check(pdf: Any, budget: int, tokens: int) -> str | None:
+def _check(pdf: Any, budget: int, tokens: int, objects: set[int]) -> str | None:
     import pikepdf
 
     if pdf.is_encrypted:
@@ -169,6 +306,12 @@ def _check(pdf: Any, budget: int, tokens: int) -> str | None:
     xref = pdf.get_xref_table()
     if len(xref) > MAX_OBJECTS:
         raise _Unreadable(f"it has more than {MAX_OBJECTS:,} objects to check")
+    # QPDF parses each object where the cross-reference data says it starts: that must be an
+    # object header the scan read, never a place inside what it took for stream data, a
+    # string or a comment, where it would not have counted what QPDF parses.
+    for entry in xref.values():
+        if entry.type == 1 and entry.offset not in objects:
+            raise _Unreadable("an object is not where the PDF's cross-reference data says")
     # Decode each object stream once here, so the total is known before QPDF parses them.
     for num in sorted({e.obj_stream_number for e in xref.values() if e.type == 2}):
         stream = pdf.get_object(num, 0)
@@ -180,9 +323,12 @@ def _check(pdf: Any, budget: int, tokens: int) -> str | None:
         budget -= len(decoded)
         if budget < 0:
             raise _Unreadable("its object streams are too large to read")
-        tokens -= _tokens(decoded, tokens)
-        if tokens < 0:
-            raise _Unreadable(f"it has more than {MAX_TOKENS:,} values to check")
+        try:
+            tokens -= _scan(decoded, tokens)
+        except _TooMany:
+            raise _Unreadable(f"it has more than {MAX_TOKENS:,} values to check") from None
+        except _TooManyObjects:
+            raise _Unreadable(f"it has more than {MAX_OBJECTS:,} objects to check") from None
     found: set[bytes] = _names(pdf.trailer)
     for (num, gen), entry in xref.items():
         if entry.type in (1, 2):
