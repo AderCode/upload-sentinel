@@ -414,6 +414,13 @@ class UploadSentinel:
         name and content type) are reused. The malware scan always runs, since signatures
         change.
         """
+        if upload.size < len(upload.data):  # never judge the size by a smaller number
+            upload = dataclasses.replace(upload, size=len(upload.data))
+        if upload.size > self._inspect_limit and not upload.truncated:
+            # Over the size limit the upload fails anyway: like a cut-off file, its content is
+            # neither inspected nor sent to a scanner (both fail closed), so it costs no more
+            # than a file at the limit.
+            upload = dataclasses.replace(upload, data=upload.data[: self._inspect_limit])
         result = ValidationResult(filename=upload.filename, file_size=upload.size)
         validators = self._validators
         malware = (
