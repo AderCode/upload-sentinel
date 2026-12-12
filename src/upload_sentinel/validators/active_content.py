@@ -57,15 +57,26 @@ def _unicode_path_names(extra: bytes) -> list[str]:
     return names
 
 
+def _raw_utf8_name(e: zipfile.ZipInfo) -> list[str]:
+    """The stored name read as UTF-8 when the entry does not say it is UTF-8 (flag bit 11 clear)
+    but its bytes are valid UTF-8: Info-ZIP on Linux writes and extracts names as raw bytes."""
+    if e.flag_bits & 0x800:
+        return []
+    try:
+        return [e.orig_filename.encode("cp437").decode("utf-8")]
+    except UnicodeError:
+        return []
+
+
 def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     """Each entry, plus a copy of it under every other name an extractor could give it: the
-    name stored in the archive and any Info-ZIP Unicode Path name. Extractors differ on which
-    one they write, so every name check runs on all of them."""
+    name stored in the archive, its bytes read as UTF-8, and any Info-ZIP Unicode Path name.
+    Extractors differ on which one they write, so every name check runs on all of them."""
     views = []
     for e in entries:
         views.append(e)
         seen = {e.filename}
-        for name in [e.orig_filename, *_unicode_path_names(e.extra)]:
+        for name in [e.orig_filename, *_raw_utf8_name(e), *_unicode_path_names(e.extra)]:
             if name not in seen:
                 seen.add(name)
                 other = copy.copy(e)
@@ -76,13 +87,15 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
 
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
     """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
-    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, else None."""
-    names = {ascii_lower(e.filename) for e in entries}
-    if "[content_types].xml" in names:
-        return "ooxml"
-    if "mimetype" in names or "meta-inf/manifest.xml" in names:
-        return "odf"
-    return None
+    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
+    application may open it, so both rule sets apply), else None. Every name an entry goes by
+    counts."""
+    names = {ascii_lower(v.filename) for v in name_views(entries)}
+    ooxml = "[content_types].xml" in names
+    odf = "mimetype" in names or "meta-inf/manifest.xml" in names
+    if ooxml and odf:
+        return "both"
+    return "ooxml" if ooxml else "odf" if odf else None
 
 
 def read_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> bytes:
@@ -103,12 +116,13 @@ def zip_active_content(
     macro-enabled packages, a macro-enabled content type, relationships that fetch a template
     or object from elsewhere, DDE fields and links. OpenDocument: Basic or script folders.
     """
-    if kind == "odf":
+    if kind in ("odf", "both"):
         for e in entries:
             parts = [p for p in re.split(r"[/\\]", e.filename) if p]
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
-        return None
+        if kind == "odf":
+            return None
     for e in entries:
         parts = [p for p in re.split(r"[/\\]", e.filename) if p]
         if not parts:

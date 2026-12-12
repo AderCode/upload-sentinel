@@ -244,3 +244,16 @@ def test_legacy_binary_office_fails_closed(name):
     result = ON.validate_bytes(cfb, name)
     assert not result.passed
     assert "cannot be checked" in _active(result)[0].message
+
+
+def test_an_opendocument_macro_fails_even_with_an_office_marker():
+    data = _rezip(
+        real_odt(),
+        add={"[Content_Types].xml": b"<Types/>", "Basic/Standard/Module1.xml": b"<m/>"},
+    )
+    assert _fails(data, "a.odt")
+
+
+def test_office_rules_still_apply_with_an_opendocument_marker():
+    data = _rezip(real_docx(), add={"mimetype": b"application/vnd.oasis.opendocument.text"})
+    assert _fails(_rezip(data, add={"word/vbaProject.bin": b"x"}), "a.docx")

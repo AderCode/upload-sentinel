@@ -25,6 +25,7 @@ _UNSAFE = re.compile(
     + "".join(f"\\U{lo:08x}-\\U{hi:08x}" for lo, hi in _RULES["dangerous_filename_control_ranges"])
     + "]"
 )
+_SURROGATE = re.compile("[\ud800-\udfff]")
 # An extension worth keeping: a dot and 1 to 16 ASCII letters or digits
 _PLAIN_EXT = re.compile(r"\.[a-z0-9]{1,16}")
 _RESERVED = _spec.reserved_names()
@@ -69,6 +70,9 @@ def sanitize_filename(
     """
     if _UNSAFE.search(replacement) or "." in replacement:
         raise ValueError("replacement must not contain dots, separators or control characters")
+    # A lone surrogate has no UTF-8 form: encoding would turn it into "?", which the rules here
+    # forbid, so it becomes U+FFFD before anything is measured or cut.
+    filename = _SURROGATE.sub("\ufffd", filename)
     ext = _plain_ext(filename) if preserve_extension else ""
     if utf8_len(ext) >= max_length:
         ext = ""
