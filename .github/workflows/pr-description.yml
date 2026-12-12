@@ -1,0 +1,50 @@
+name: PR description
+
+# Checks that the pull request description has a filled-in "Abuse review" section
+# (CONTRIBUTING.md, Abuse review). Reads only the event payload: no checkout, no code from
+# the pull request runs, and no token is needed.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  abuse-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Abuse review section is filled in
+        env:
+          # Passed through the environment, never pasted into the script, so text in the
+          # description cannot run as shell.
+          PR_BODY: ${{ github.event.pull_request.body }}
+        shell: python3 {0}
+        run: |
+          import os
+          import re
+          import sys
+
+          body = (os.environ.get("PR_BODY") or "")[:200_000]
+          # Drop HTML comments with find (a regular expression would retry from every "<!--").
+          kept, i = [], 0
+          while (start := body.find("<!--", i)) != -1:
+              kept.append(body[i:start])
+              end = body.find("-->", start + 4)
+              i = len(body) if end == -1 else end + 3
+          kept.append(body[i:])
+          lines = "".join(kept).splitlines()
+          heads = [n for n, line in enumerate(lines) if line.startswith("##")]
+          text = ""
+          for n in heads:
+              if re.fullmatch(r"##\s*abuse review\s*", lines[n].lower()):
+                  following = [h for h in heads if h > n]
+                  stop = following[0] if following else len(lines)
+                  text = "\n".join(lines[n + 1 : stop]).strip()
+                  break
+          if len(text) < 40:
+              print("::error::Fill in the 'Abuse review' section of the pull request description:")
+              print("what you tried in order to abuse this change, and what you measured.")
+              print("See CONTRIBUTING.md, Abuse review.")
+              sys.exit(1)
+          print("Abuse review section present.")

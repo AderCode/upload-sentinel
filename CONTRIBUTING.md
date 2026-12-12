@@ -74,6 +74,8 @@ CI runs the tests on every Python version from 3.11 to the newest stable release
 
 **When a new Python version is released,** add it to that matrix and to the `Programming Language :: Python` classifiers in `pyproject.toml` in one pull request. If the tests pass on it, merge it; if they do not, fix the cause first. `tests/test_supported_pythons.py` fails when the two lists disagree.
 
+Then try to abuse the change and write up the result (see [Abuse review](#abuse-review)).
+
 Keep each pull request to one logical change, and describe what changed and why. If the change alters behaviour (a check starts failing, a severity changes), say so explicitly in the description.
 
 ## Keep pull requests small
@@ -224,9 +226,21 @@ A published tag is immutable, so a patch is always a new tag, never a moved one.
 
 `ruff` enforces formatting, import order and a set of lint rules (including the `flake8-bandit` security rules); `mypy` runs in strict mode. Line length is 100. Public functions need type annotations and short docstrings that say what they guarantee, not how they work.
 
+## Abuse review
+
+Every pull request is reviewed as an attacker would use it before it is merged, by its author and by its reviewer. Fill in the **Abuse review** section of the pull request with what you tried and measured; CI fails a pull request whose section is empty. Questions to answer, with a measurement or a test rather than a guess:
+
+- **Can a file get through?** Anything that now passes and failed before (`scripts/review_vectors.py`), a parse path that does not fail closed, or a reader that sees the file differently.
+- **Can it be made slow?** Time the worst input at two sizes up to the default limits: twice the time is fine, four times is quadratic. Look for regular expressions that retry from every position and for work repeated per candidate.
+- **Can it be made big?** Peak memory on the worst input, including a file of millions of *distinct* values; anything kept between requests needs a limit in entries and in bytes.
+- **Can it be made to crash?** Conversions with limits (`int()` on very long numbers), unexpected types, exceptions in threads, deep nesting.
+- **What does it reveal or share?** Timing differences, state shared between requests, what ends up in messages and logs.
+
+Speed-ups and fixes deserve the most suspicion: they change code that was already reviewed. With Claude Code, `/abuse-review` walks through these. A problem that affects a released version goes into a draft security advisory, not the pull request (see [Writing about limits in public](#writing-about-limits-in-public)).
+
 ## Pull request review
 
-A maintainer will review your change. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). See [Branching and workflow](#branching-and-workflow) for how to keep your branch up to date once review has started.
+A maintainer will review your change, including its abuse review. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). See [Branching and workflow](#branching-and-workflow) for how to keep your branch up to date once review has started.
 
 ## License
 
