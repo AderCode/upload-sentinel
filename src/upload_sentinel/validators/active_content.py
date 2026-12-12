@@ -57,15 +57,30 @@ def _unicode_path_names(extra: bytes) -> list[str]:
     return names
 
 
+# A well-formed UTF-8 sequence of two to four bytes: a name with one can show characters that
+# its CP437 reading does not.
+_UTF8_MULTIBYTE = re.compile(
+    rb"[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf4][\x80-\xbf]{3}"
+)
+
+
+def _has_multibyte_utf8(raw: bytes) -> bool:
+    return _UTF8_MULTIBYTE.search(raw) is not None
+
+
 def _raw_utf8_name(e: zipfile.ZipInfo) -> list[str]:
     """The stored name read as UTF-8 when the entry does not say it is UTF-8 (flag bit 11 clear)
-    but its bytes are valid UTF-8: Info-ZIP on Linux writes and extracts names as raw bytes."""
+    but its bytes hold UTF-8: Info-ZIP on Linux writes and extracts names as raw bytes. Bytes
+    that are not UTF-8 are read as U+FFFD, so one stray byte cannot hide the rest."""
     if e.flag_bits & 0x800:
         return []
+    raw = e.orig_filename.encode("cp437")
     try:
-        return [e.orig_filename.encode("cp437").decode("utf-8")]
+        return [raw.decode("utf-8")]
     except UnicodeError:
-        return []
+        # Extractors write the bytes as they are, so a byte that is not UTF-8 does not stop the
+        # rest of the name from showing as UTF-8: it becomes U+FFFD and the rest is checked.
+        return [raw.decode("utf-8", "replace")] if _has_multibyte_utf8(raw) else []
 
 
 def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:

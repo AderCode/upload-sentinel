@@ -5161,6 +5161,65 @@
    }
   },
   {
+   "id": "content_archive/raw_utf8_name_with_a_stray_byte",
+   "description": "a raw UTF-8 U+202E in a name that also has a byte that is not UTF-8",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150ac2a93d804000000020000000f0000007068ff746fe280ae676e702e747874cbc80400504b0102140314000000080000002150ac2a93d804000000020000000f00000000000000000000008001000000007068ff746fe280ae676e702e747874504b050600000000010001003d000000310000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_unsafe_names",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/appended_zip_disk_one",
    "description": "a ZIP after 680 bytes of text, its end record naming disk 1",
    "policy": {
