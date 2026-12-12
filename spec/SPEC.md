@@ -116,7 +116,7 @@ streams treat as the end of a name; it is used only where it makes a check stric
 | `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(text)` is not in it and not `dangerous_name` | high |
 
 ### 4.2 Content-Type
-`ext = type_ext(basename(filename))`. If no content type: one `content_type` finding, passed (low).
+`ext = type_ext(basename(filename))`. If no content type: with an allowlist configured, one `content_type_allowlist` finding, failed (high), since a missing type cannot be in it; otherwise one `content_type` finding, passed (low).
 Otherwise `ct` = ASCII-lowercase of the text before the first `;`, with leading/trailing space and tab trimmed.
 
 | Finding | When | Failed severity |

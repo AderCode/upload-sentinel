@@ -990,7 +990,14 @@ def build_cases() -> None:
     # ---------------- content_type ----------------
     CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
     s = "content_type"
-    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s,
+        "none_given",
+        "no header with an allowlist: cannot be in it, fails HIGH",
+        "a.pdf",
+        PDF,
+        CT,
+    )
     case(
         s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
     )
