@@ -46,6 +46,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- The filename and extension checks take time in proportion to the name's length in compiled code (about 0.08 s for a name of a million characters, from up to 1.6 s), and their messages quote at most 200 characters of the name and list at most 20 characters or extensions. A name over `max_length` still fails `filename_length`.
 - `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
 - A raw-LZMA-shaped header is always tried by decoding, whatever its dictionary size (only an empty or cut-off stream is judged by its header alone), so Kotlin builtins files in a `.jar` are no longer refused; and a stream whose range coder starts with zeros is recognised when it decodes to more than one repeated byte within its first 1 MiB.
 - The image size check reads every size a decoder may use: a JPEG frame header after the first scan (up to the end of the image) makes the header unreadable, as does a WebP bitstream or animation frame larger than the canvas, and TIFF SubIFDs count as pages.

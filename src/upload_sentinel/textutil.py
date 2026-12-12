@@ -7,22 +7,26 @@ platform's path library, so every port can implement the identical algorithm.
 from __future__ import annotations
 
 import re
-import string
 
 ASCII_WHITESPACE = " \t\n\r\f\v"
 
-_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
-_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
+# bytes.lower() and bytes.upper() change ASCII letters only, and every byte of a multi-byte
+# UTF-8 character is 0x80 or more, so going through UTF-8 gives the ASCII-only rule at C speed
+# (str.translate with a table is slow on non-ASCII text). "surrogatepass" keeps lone surrogates.
 
 
 def ascii_lower(s: str) -> str:
     """Lowercase A-Z only (no Unicode or locale rules)."""
-    return s.translate(_LOWER)
+    if s.isascii():
+        return s.lower()
+    return s.encode("utf-8", "surrogatepass").lower().decode("utf-8", "surrogatepass")
 
 
 def ascii_upper(s: str) -> str:
     """Uppercase a-z only."""
-    return s.translate(_UPPER)
+    if s.isascii():
+        return s.upper()
+    return s.encode("utf-8", "surrogatepass").upper().decode("utf-8", "surrogatepass")
 
 
 def basename(filename: str) -> str:
