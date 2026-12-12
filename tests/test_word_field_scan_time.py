@@ -15,6 +15,7 @@ import zipfile
 import pytest
 
 from upload_sentinel import UploadSentinel
+from upload_sentinel.validators import office_xml
 
 ON = UploadSentinel(allowed_extensions=[".docx", ".xlsx"], block_active_content=True)
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -149,3 +150,25 @@ def test_many_small_elements_cost_time_in_proportion():
     large = padded(("word/document.xml", document(field("x") + "<w:r/>" * 2_000_000)))
     assert "archive_bomb" not in {f.check for f in ON.validate_bytes(large, "a.docx").failed_checks}
     assert _cpu(large) < 3 * max(_cpu(small), 0.05)
+
+
+def test_only_elements_near_a_name_that_matters_reach_python(monkeypatch):
+    # One field and one "instruction" in the text, then 200,000 ordinary elements.
+    runs = field(" PAGE ") + "<w:r><w:t>instruction instr = x</w:t></w:r>" + "<w:r/>" * 200_000
+    calls = [0]
+    original = office_xml._Scan.start
+
+    def counting(self, name, attrs):
+        calls[0] += 1
+        return original(self, name, attrs)
+
+    monkeypatch.setattr(office_xml._Scan, "start", counting)
+    assert _active(padded(("word/document.xml", document(runs)))).passed
+    assert calls[0] < 100, calls[0]
+
+
+def test_too_many_elements_to_check_fails_closed(monkeypatch):
+    monkeypatch.setattr(office_xml, "MAX_ELEMENTS", 1000)
+    finding = _active(padded(("word/document.xml", document(field(" PAGE ") * 2000))))
+    assert not finding.passed
+    assert "more than 1,000 XML elements" in finding.message

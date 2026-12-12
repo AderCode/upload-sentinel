@@ -46,7 +46,15 @@ _DEFAULT = _names(_TYPES_NS, "Default")
 _OVERRIDE = _names(_TYPES_NS, "Override")
 # Element and attribute names are never written with character references, and entities are
 # refused, so in a UTF-8 part no element above can exist unless its local name is in the bytes.
-_TRIGGERS = (b"Relationship", b"instr", b"ddeLink")
+# Where such a name can start a tag ("<" or a prefix's ":" before it, white space, "/" or ">"
+# after) or be an attribute name (white space or ":" before it, "=" after).
+_TRIGGER = re.compile(
+    rb"(?<=[<:])(?:Relationship|instrText|ddeLink)(?=[\s/>])|(?<=[\s:])instr(?=\s*=)"
+)
+# Elements handed to Python per package, at most: far more fields and relationships than a
+# real document has, and a bound on the work a crafted one can cause. Past it the package
+# cannot be checked, so it fails.
+MAX_ELEMENTS = 500_000
 _DECLARED_ENCODING = re.compile(rb"""^<\?xml[^>]*?encoding\s*=\s*["']([^"']*)["']""")
 _PLAIN_ENCODINGS = frozenset({"utf-8", "utf8", "us-ascii", "ascii"})
 # A DDE field: the word DDE or DDEAUTO at the start of the field code, or after white space
@@ -62,6 +70,10 @@ class _Found(Exception):  # noqa: N818 - control flow: stop parsing at the first
 
 
 class _Refused(Exception):  # noqa: N818
+    pass
+
+
+class _TooMany(Exception):  # noqa: N818
     pass
 
 
@@ -84,18 +96,28 @@ def _plain_utf8(head: bytes) -> bool:
 class _Scan:
     """Handlers for one part. Raise ``_Found`` with the reason at the first active item."""
 
-    def __init__(self, parser: expat.XMLParserType, shown: str, content_types: bool) -> None:
+    def __init__(
+        self, parser: expat.XMLParserType, shown: str, content_types: bool, left: list[int]
+    ) -> None:
         self.parser = parser
+        self.left = left  # elements still allowed, shared by every part of the package
         self.shown = shown
         self.content_types = content_types
         self.instr_depth = 0
         self.instr = ""  # the last few characters of instrText seen so far
+        # Offset of the end of the last name that matters in the bytes fed so far: an element
+        # that starts after it cannot be one that matters, so the handler detaches itself there.
+        self.watch_until = -1
         self.defaults: dict[str, str | None] = {}
         self.overrides: dict[str, str | None] = {}
 
     def start(self, name: str, attrs: dict[str, str]) -> None:
-        # Called for every element of a part that may hold one that matters: the common case
-        # (no such name, no attributes) is two set lookups.
+        if self.parser.CurrentByteIndex > self.watch_until:
+            self.parser.StartElementHandler = None
+            return
+        self.left[0] -= 1
+        if self.left[0] < 0:
+            raise _TooMany
         if name in _WATCHED:
             self._watched(name, attrs)
         if (
@@ -150,14 +172,41 @@ def _refuse(*_: object) -> None:
     raise _Refused
 
 
-def _parse(zf: zipfile.ZipFile, e: zipfile.ZipInfo, shown: str, content_types: bool) -> _Scan:
+def _feed_watching(
+    parser: expat.XMLParserType, scan: _Scan, carry: bytes, chunk: bytes, base: int
+) -> None:
+    """Feed ``chunk`` (at offset ``base``), attaching the element handler at the "<" before each
+    name that matters, so only elements from there to just past the name reach Python.
+
+    A start tag holds no "<", so the tag holding a name starts at the last "<" before it; a tag
+    that started in an earlier piece is not complete yet, so attaching now is in time."""
+    seen = carry + chunk
+    shift = base - len(carry)  # offset of seen[0]
+    fed = base
+    for m in _TRIGGER.finditer(seen):
+        scan.left[0] -= 1
+        if scan.left[0] < 0:
+            raise _TooMany
+        lt = seen.rfind(b"<", 0, m.start()) + shift
+        if lt > fed:
+            parser.Parse(chunk[fed - base : lt - base], False)
+            fed = lt
+        scan.watch_until = max(scan.watch_until, m.end() + shift)
+        parser.StartElementHandler = scan.start
+    parser.Parse(chunk[fed - base :], False)
+
+
+def _parse(
+    zf: zipfile.ZipFile, e: zipfile.ZipInfo, shown: str, content_types: bool, left: list[int]
+) -> _Scan:
     """Feed one part to a namespace-aware parser in pieces, at most its declared size.
 
-    Element handlers are attached only once a piece could hold an element that matters (from
-    the first piece if the part is not plain UTF-8), so an ordinary part costs no Python call
-    per element. Raises ``_Found`` at the first active item."""
+    In a plain UTF-8 part the element handler runs only near the names that matter (element
+    and attribute names are never written with character references, and entities are
+    refused, so no element that matters exists unless its local name is in the bytes);
+    otherwise it runs for every element. Raises ``_Found`` at the first active item."""
     parser = expat.ParserCreate(namespace_separator=" ")
-    scan = _Scan(parser, shown, content_types)
+    scan = _Scan(parser, shown, content_types, left)
     parser.StartDoctypeDeclHandler = _refuse
     parser.EntityDeclHandler = _refuse
     parser.buffer_text = True
@@ -165,23 +214,22 @@ def _parse(zf: zipfile.ZipFile, e: zipfile.ZipInfo, shown: str, content_types: b
     # every piece: such a parser gets the part in one piece instead.
     deferred = getattr(parser, "GetReparseDeferralEnabled", lambda: False)()
     piece = _PIECE if deferred else e.file_size + 1
-    read, carry, watching = 0, b"", False
+    read, carry = 0, b""
     with zf.open(e) as f:
         while chunk := f.read(piece):
-            if not watching:
-                seen = carry + chunk
-                if (
-                    content_types
-                    or (read == 0 and not _plain_utf8(chunk))
-                    or any(t in seen for t in _TRIGGERS)
-                ):
-                    parser.StartElementHandler = scan.start_types if content_types else scan.start
-                    watching = True
-                carry = seen[-_CARRY:]
-            read += len(chunk)
-            if read > e.file_size:
+            if read + len(chunk) > e.file_size:
                 raise _Refused
-            parser.Parse(chunk, False)
+            # Splitting a piece needs reparse deferral too: without it, a comment full of
+            # names would be re-scanned at every split.
+            if content_types or not deferred or (read == 0 and not _plain_utf8(chunk)):
+                scan.watch_until = e.file_size  # every element, from the start
+                parser.StartElementHandler = scan.start_types if content_types else scan.start
+            if scan.watch_until >= e.file_size:
+                parser.Parse(chunk, False)
+            else:
+                _feed_watching(parser, scan, carry, chunk, read)
+            carry = chunk[-_CARRY:]
+            read += len(chunk)
     parser.Parse(b"", True)
     scan.finish()
     return scan
@@ -203,9 +251,10 @@ def ooxml_parts_active(zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> s
     types = [e for e in entries if ascii_lower(e.filename) == "[content_types].xml"]
     defaults: dict[str, str | None] = {}
     overrides: dict[str, str | None] = {}
+    left = [MAX_ELEMENTS]
     try:
         for e in types:
-            scan = _parse(zf, e, "[Content_Types].xml", content_types=True)
+            scan = _parse(zf, e, "[Content_Types].xml", True, left)
             defaults.update(scan.defaults)
             overrides.update(scan.overrides)
         done = {e.header_offset for e in types}
@@ -221,9 +270,11 @@ def ooxml_parts_active(zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> s
             ):
                 continue
             done.add(e.header_offset)
-            _parse(zf, e, repr(e.filename[:200]), content_types=False)
+            _parse(zf, e, repr(e.filename[:200]), False, left)
     except _Found as found:
         return str(found)
+    except _TooMany:
+        return f"it has more than {MAX_ELEMENTS:,} XML elements to check"
     except (_Refused, expat.ExpatError, ValueError, UnicodeError):
         return "an XML part cannot be read (not well-formed, or it declares a DTD or entities)"
     return None
