@@ -235,7 +235,7 @@ def _is_binary_cpio(data: bytes) -> bool:
             mode & 0o170000 in _CPIO_TYPES
             and 2 <= namesize <= 1024
             and len(name) == namesize
-            and name.index(b"\0") == namesize - 1
+            and name.find(b"\0") == namesize - 1
         ):
             return True
     return False
@@ -964,6 +964,21 @@ class ContentValidator:
             set_qpdf_limits(MAX_DECOMPRESS_SIZE)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
+        # Fail closed: a check that breaks on some input must fail the file, never raise out
+        # of validate (a service would answer 500) and never let the file pass unexamined.
+        try:
+            return self._validate(upload)
+        except Exception as exc:  # noqa: BLE001 - any failure here is reported, not raised
+            return [
+                _fail(
+                    "content_not_inspected",
+                    ValidationSeverity.HIGH,
+                    f"Content checks could not complete ({type(exc).__name__}); content unknown",
+                    "A content check failed on this file, so it cannot be vouched for.",
+                )
+            ]
+
+    def _validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.
         if upload.truncated:
             return [

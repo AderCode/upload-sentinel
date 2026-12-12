@@ -1142,6 +1142,21 @@ def build_cases() -> None:
             [h(build_pdf(packed=(js,)).replace(b"/Type/ObjStm", b"", 1).hex())],
         ),
         (
+            "pdf_size_after_comment",
+            "a /Size over 100,000 after a comment is read",
+            [h(build_pdf().replace(b"/Size ", b"/Size%c\n2000000 %", 1).hex())],
+        ),
+        (
+            "pdf_unterminated_string",
+            "a literal string that never closes fails closed",
+            [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
+        ),
+        (
+            "pdf_comment_wrapped_values",
+            "values between comments that look like stream keywords are still values",
+            pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
+        ),
+        (
             "pdf_encrypted",
             "an encrypted PDF fails closed",
             pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
@@ -1837,6 +1852,9 @@ def build_cases() -> None:
         ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
          odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+        ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",
+         struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
+         + b"A" * 8 + b"x" * 100),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
     case(
