@@ -1,10 +1,13 @@
 {
-  "description": "Windows reserved device names (uppercase), as Microsoft's file naming documentation lists them, including the ISO 8859-1 superscript digits Windows treats as COM and LPT port numbers.",
+  "description": "Windows reserved device names (uppercase): those Microsoft's file naming documentation lists, including the ISO 8859-1 superscript digits Windows treats as COM and LPT port numbers; the console names CONIN$ and CONOUT$, which CPython's ntpath.isreserved also treats as reserved; and COM0 and LPT0, which some Windows versions accept as device names, as a precaution.",
   "names": [
     "CON",
     "PRN",
     "AUX",
     "NUL",
+    "CONIN$",
+    "CONOUT$",
+    "COM0",
     "COM1",
     "COM2",
     "COM3",
@@ -17,6 +20,7 @@
     "COM¹",
     "COM²",
     "COM³",
+    "LPT0",
     "LPT1",
     "LPT2",
     "LPT3",
