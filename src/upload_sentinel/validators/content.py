@@ -44,6 +44,7 @@ from upload_sentinel.validators.extension import (
     dangerous_inner_extensions,
     is_dangerous_name,
 )
+from upload_sentinel.validators.filename import quoted as _quoted
 from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
@@ -818,17 +819,6 @@ def check_pixel_limit(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 2**63 - 1:
         raise ValueError("max_image_pixels must be a whole number of pixels, at least 1")
     return value
-
-
-_MAX_QUOTED = 200  # characters of an untrusted name a message quotes
-
-
-def _quoted(name: str) -> str:
-    """``name`` cut to ``_MAX_QUOTED`` characters, with a marker saying how much was left out,
-    so a long name cannot make messages (or the work of building them) large."""
-    if len(name) <= _MAX_QUOTED:
-        return name
-    return f"{name[:_MAX_QUOTED]}...({len(name) - _MAX_QUOTED} more characters)"
 
 
 def _entry_label(e: zipfile.ZipInfo) -> str:
