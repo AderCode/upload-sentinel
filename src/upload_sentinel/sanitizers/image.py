@@ -12,17 +12,20 @@ from upload_sentinel import _spec
 MAX_IMAGE_PIXELS: int = _spec.rules()["limits"]["default_max_image_pixels"]
 # The formats the pixel limit reads a header for; nothing else is decoded.
 _FORMATS = ("PNG", "GIF", "JPEG", "BMP", "WEBP", "TIFF")
+_ORIENTATION = 0x0112  # the EXIF tag
 
 
 def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
     """Decode and re-encode an image, dropping metadata and any trailing/embedded data.
 
-    Returns the clean bytes in the image's original format. Raises ``ImportError``
-    if Pillow is missing and ``ValueError`` if the data isn't a decodable image or has more
-    than ``max_pixels`` pixels. The size is checked from the header, before decoding, without
-    touching Pillow's process-wide ``Image.MAX_IMAGE_PIXELS``.
+    Returns the clean bytes in the image's original format: the first frame or page only,
+    turned upright as its EXIF orientation says, without any metadata (the ICC colour profile
+    included, so colours in another profile may shift). TIFF output is deflate-compressed.
+    Raises ``ImportError`` if Pillow is missing and ``ValueError`` if the data isn't a
+    decodable image or has more than ``max_pixels`` pixels. The size is checked from the
+    header, before decoding, without touching Pillow's process-wide ``Image.MAX_IMAGE_PIXELS``.
     """
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     try:
         with Image.open(io.BytesIO(data), formats=_FORMATS) as img:
@@ -44,17 +47,29 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
                         f"{max_pixels:,} pixels"
                     )
             img.load()
-            # A new image from the pixels alone: no comment, EXIF, XMP, ICC profile or other
-            # block of the original can reach the output. The palette and a transparency key are
-            # part of the pixels, so they are kept.
-            clean = Image.frombytes(img.mode, img.size, img.tobytes())
-            palette = img.getpalette() if img.mode in ("P", "PA") else None
-            if palette is not None:
-                clean.putpalette(palette)
+            # The pixels, turned upright as the EXIF orientation says (the orientation tag is
+            # dropped below with the rest of the metadata), in a new plain image: none of the
+            # original's file object (EXIF, XMP, ICC profile, comments, text chunks) comes with
+            # it. Only the first frame or page is kept.
+            if img.getexif().get(_ORIENTATION, 1) != 1:
+                clean = ImageOps.exif_transpose(img)  # a turned copy
+            else:
+                # The decoded pixels themselves, in a plain image (no copy is made); closing the
+                # source below does not free them while this image holds them.
+                clean = img._new(img.im)
             transparency = img.info.get("transparency")
-            if isinstance(transparency, (int, tuple)):
-                clean.info["transparency"] = transparency
-            out = io.BytesIO()
+        # The source is closed here, so its pixels are freed before the copy is encoded.
+        clean.info = {}
+        if isinstance(transparency, (int, tuple)):
+            clean.info["transparency"] = transparency
+        elif isinstance(transparency, bytes) and clean.mode == "P":
+            # A palette image's alpha table (PNG tRNS): one alpha per palette entry.
+            colours = len(clean.getpalette() or ()) // 3
+            clean.info["transparency"] = transparency[: colours or len(transparency)]
+        out = io.BytesIO()
+        if fmt == "TIFF":
+            clean.save(out, format=fmt, compression="tiff_deflate")  # lossless, any mode
+        else:
             clean.save(out, format=fmt)
     except ValueError:
         raise

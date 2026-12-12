@@ -24,6 +24,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Changed
 
+- `rewrite_image` keeps a palette image's alpha table, turns the image upright as its EXIF orientation says, holds one copy of the pixels instead of three, and writes TIFFs deflate-compressed. It keeps only the first frame or page and drops the ICC profile, as the README now says.
 - `upload-sentinel scan` refuses `-e`, `-s` or `--no-content` together with `-p` instead of ignoring them, refuses anything that is not a regular file (a FIFO or device is no longer read, so it cannot hang a scan), prints file names and errors with control characters escaped, and with `--json` lists a file it could not scan as `{"filename", "passed": false, "error"}`. `upload-sentinel init` refuses a size it cannot parse.
 - A built-in malware scanner (ClamAV, ICAP, HTTP, command, YARA) now runs while the other checks run, so its wait overlaps theirs instead of adding to it. Findings and their order are unchanged. Custom scanners still run last, on the calling thread.
 - **Breaking:** Python 3.10 is no longer supported (it reached end of life); 0.3.0 needs Python 3.11 or newer.

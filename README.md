@@ -211,6 +211,8 @@ with open("photo.jpg", "rb") as f:
 clean_bytes = rewrite_image(uploaded_bytes)  # store these instead of the original
 ```
 
+The output is rebuilt from the pixels alone, in the same format. It keeps the palette and transparency and is turned upright as the EXIF orientation says. It drops every piece of metadata, the ICC colour profile included, so colours stored in another profile may shift. Only the first frame or page is kept, so an animated GIF, PNG or WebP, or a multi-page TIFF, comes out as one still image. TIFFs are written deflate-compressed.
+
 ### Generate Safe Filenames
 
 ```python
