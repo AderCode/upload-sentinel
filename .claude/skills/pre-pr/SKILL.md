@@ -1,6 +1,6 @@
 ---
 name: pre-pr
-description: Run before opening a pull request in this repo. Verifies the branch name, runs every check CI runs, measures the diff against the size limit, self-reviews the diff, and drafts the PR description. Use when the user says "open a PR", "ready for review", or "ship it".
+description: Run before opening a pull request in this repo. Verifies the branch name, runs every check CI runs, measures the diff against the size limit, self-reviews the diff, and drafts the PR description, including its abuse review. Use when the user says "open a PR", "ready for review", or "ship it".
 ---
 
 # Pre-PR checklist
@@ -24,5 +24,6 @@ Follow `CONTRIBUTING.md` (Branching and workflow, Keep pull requests small, Usin
 4. **Self-review the whole diff** (`git diff origin/main...HEAD`) as if you were the reviewer: unrelated edits, leftover debugging, speculative options, comments that restate the code, anything you cannot explain. Remove them.
 5. **Tests prove the change.** For every bug or bypass fixed, the new test must fail without the fix. Check by stashing the source change, or by reasoning about it explicitly, and say so.
 6. **Behaviour changed?** Then `spec/SPEC.md` and the cases in `scripts/gen_vectors.py` are updated, `spec/vectors/` is regenerated, and the vector diff has been reviewed (use `/review-vectors`); the output of `python scripts/review_vectors.py` goes in the description.
-7. **Description.** Use `.github/pull_request_template.md`: what and why (call out any behaviour change), where reviewers should look hardest, what you verified by hand and what you could not. End it with the attribution line from your instructions.
-8. Only then `git push -u origin <branch>` and `gh pr create --base main`.
+7. **Abuse review.** Run `/abuse-review` on the change: try to make it pass a bad file, run slowly, use a lot of memory, crash or leak, and measure. Fix what you find (with a failing-first test) before going on.
+8. **Description.** Use `.github/pull_request_template.md`: what and why (call out any behaviour change), the **Abuse review** section with what you tried and measured, where reviewers should look hardest, what you verified by hand and what you could not. End it with the attribution line from your instructions.
+9. Only then `git push -u origin <branch>` and `gh pr create --base main`.

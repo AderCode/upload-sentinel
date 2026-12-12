@@ -43,6 +43,7 @@ CI runs the tests on every Python version from 3.11 to the newest stable release
 - **Keep pull requests small:** one logical change, about 300 changed lines or fewer, split anything past 500. Not counted: generated `src/upload_sentinel/_data/`, `spec/vectors/` (JSON and files) and binary files; the vector case list in `scripts/gen_vectors.py` does count (CONTRIBUTING.md, What counts toward the limit). Large changes become stacked PRs. Prefer many small PRs over one big one.
 - Commit messages: imperative summary of 72 characters or fewer, a body explaining why. End with the attribution line your instructions give.
 - The PR description says what changed and why, calls out behaviour changes, says where reviewers should look hardest and what you could not verify.
+- **Abuse-review every pull request before opening it** (`/abuse-review`): try to make the change pass a bad file, run slowly, use a lot of memory, crash or leak, measure it, and write the result in the description's Abuse review section. CI fails a pull request without one. Speed-ups and fixes get the most suspicion.
 - Merging is the maintainer's decision unless they have told you otherwise.
 - Report vulnerabilities privately (see `SECURITY.md`); never describe an unfixed bypass in a public issue, branch name, PR title or description, commit message, code comment or document. Public text may state **scope** (what Upload Sentinel does not set out to do), never a way past a check it claims; such a gap goes into a draft security advisory until the fix ships (CONTRIBUTING.md, Writing about limits in public).
 
@@ -55,6 +56,6 @@ CI runs the tests on every Python version from 3.11 to the newest stable release
 
 When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong.
 
-Skills (slash commands in `.claude/skills/`): `/pre-pr` (checks, size, self-review, description before opening a PR), `/change-behaviour` (the spec-first workflow for a check), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small PRs), `/release-check` (the release-readiness gate, run before any release). Use them; they encode the rules above.
+Skills (slash commands in `.claude/skills/`): `/abuse-review` (try to exploit a change and write up the result), `/pre-pr` (checks, size, self-review, description before opening a PR), `/change-behaviour` (the spec-first workflow for a check), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small PRs), `/release-check` (the release-readiness gate, run before any release). Use them; they encode the rules above.
 
 Personal overrides belong in `.claude/settings.local.json` (gitignored), not in `settings.json`.

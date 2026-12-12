@@ -35,6 +35,7 @@ List open draft advisories (ask the maintainer if you cannot read them), open is
 
 - The newest stable Python release is in the CI matrix and the classifiers (check python.org/downloads; `tests/test_supported_pythons.py` keeps the two in step).
 - CI green on `main`, and no test skipped for a missing library (`tests/test_test_dependencies.py` fails CI otherwise).
+- Every pull request merged since the last release has a filled-in **Abuse review** section (`gh pr list --state merged --search "merged:>DATE"`, then read each). Re-run `/abuse-review` on the release as a whole for anything that touched validators, scanners, the server or performance.
 - Every check added since `PREV` has hostile tests and vectors: `git diff --stat PREV..origin/main -- src/upload_sentinel/validators tests spec/vectors`.
 - `python scripts/review_vectors.py --base PREV`: anything that moved toward passing needs a reason.
 - Optionally trace unexecuted lines in the validators and add hostile tests for unreached fail-closed branches.
