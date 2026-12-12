@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import sys
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
 # Memory bounds for the result cache (see _ResultCache).
 CACHE_MAX_BYTES_PER_RESULT = 64 * 1024
 CACHE_MAX_BYTES_TOTAL = 32 * 1024 * 1024
+# The key (32 bytes), its tuple and the ordered dict's node, per stored result.
+_ENTRY_OVERHEAD = sys.getsizeof(b"\0" * 32) + sys.getsizeof((None, 0)) + 104
 
 
 class _Validator(Protocol):
@@ -94,10 +97,15 @@ class _ResultCache:
 
     @staticmethod
     def _cost(findings: list[ValidationFinding]) -> int:
-        return sum(
-            200 + len(f.check) + len(f.message) + len(f.owasp_reference) + len(f.details or "")
-            for f in findings
-        )
+        """Bytes the stored copy really holds, as ``sys.getsizeof`` counts them (a string of
+        non-ASCII text takes 2 or 4 bytes a character), plus the entry's own overhead. Strings
+        shared with other results are counted again, which only errs on the safe side."""
+        size = _ENTRY_OVERHEAD + sys.getsizeof(findings)
+        for f in findings:
+            size += sys.getsizeof(f) + sys.getsizeof(vars(f))
+            size += sum(sys.getsizeof(t) for t in (f.check, f.message, f.owasp_reference))
+            size += sys.getsizeof(f.details) if f.details is not None else 0
+        return size
 
     def get(self, key: bytes) -> list[ValidationFinding] | None:
         with self._lock:
@@ -414,6 +422,13 @@ class UploadSentinel:
         name and content type) are reused. The malware scan always runs, since signatures
         change.
         """
+        if upload.size < len(upload.data):  # never judge the size by a smaller number
+            upload = dataclasses.replace(upload, size=len(upload.data))
+        if upload.size > self._inspect_limit and not upload.truncated:
+            # Over the size limit the upload fails anyway: like a cut-off file, its content is
+            # neither inspected nor sent to a scanner (both fail closed), so it costs no more
+            # than a file at the limit.
+            upload = dataclasses.replace(upload, data=upload.data[: self._inspect_limit])
         result = ValidationResult(filename=upload.filename, file_size=upload.size)
         validators = self._validators
         malware = (

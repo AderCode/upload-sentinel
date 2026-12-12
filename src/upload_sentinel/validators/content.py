@@ -133,6 +133,10 @@ _LZMA_DICT_SIZES = frozenset(
 
 _LZMA_TRIAL_INPUT = 1 << 16
 _LZMA_TRIAL_OUTPUT = 256
+# The trial decode reserves the stream's dictionary; past this it is not tried, and the
+# header alone decides (fail closed).
+_LZMA_TRIAL_DICT = 8 << 20
+_LZMA_TRIAL_MEMORY = 16 << 20
 
 
 def _is_lzma_alone(data: bytes) -> bool:
@@ -141,8 +145,8 @@ def _is_lzma_alone(data: bytes) -> bool:
     range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
     from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
     of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
-    if decoding its first 64 KiB gives 256 bytes, or a whole non-empty stream, without
-    error."""
+    if its dictionary is over 8 MiB (too large to try, so it fails closed), or if decoding its
+    first 64 KiB gives 256 bytes, or a whole non-empty stream, without error."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
@@ -155,9 +159,13 @@ def _is_lzma_alone(data: bytes) -> bool:
         return True
     if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
         return False  # a zero start code decodes zeros without error, so it proves nothing
-    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE)
+    if dict_size > _LZMA_TRIAL_DICT:
+        return True  # a decoder would reserve the whole dictionary to try it: fail closed
+    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE, memlimit=_LZMA_TRIAL_MEMORY)
     try:
         out = decoder.decompress(data[:_LZMA_TRIAL_INPUT], _LZMA_TRIAL_OUTPUT)
+    except MemoryError:
+        return True
     except lzma.LZMAError:
         return False
     return len(out) >= _LZMA_TRIAL_OUTPUT or (decoder.eof and len(out) > 0)
@@ -888,7 +896,9 @@ class ContentValidator:
                     "block_active_content needs pikepdf to read PDFs: "
                     "pip install 'upload-sentinel[pdf]'"
                 ) from exc
-            set_qpdf_limits(self.max_decompress_size)
+            # Process-wide, so set from the default, not this validator's own limit: the total
+            # this validator allows is enforced by its own budget.
+            set_qpdf_limits(MAX_DECOMPRESS_SIZE)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.

@@ -1127,6 +1127,30 @@ def build_cases() -> None:
             [t("%PDF-1.7\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n")],
         ),
         (
+            "pdf_lzw_escaped_name",
+            "an object stream filter spelled /LZW#44ecode is LZW",
+            pdf_doc(packed=(b"<<>>",), objstm_filter=b"/LZW#44ecode", encode=lambda b: b),
+        ),
+        (
+            "pdf_associated_file",
+            "a file specification with /EF reached through /AF",
+            pdf_doc(
+                b"<</Type/Filespec/F(a.txt)/EF<</F 4 0 R>>>>",
+                b"<</Length 1>>stream\nx\nendstream",
+                catalog=b"/AF[3 0 R]",
+            ),
+        ),
+        (
+            "pdf_submit_form",
+            "an action that submits form data",
+            pdf_doc(b"<</S/SubmitForm/F(https://example.invalid/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
+            "pdf_uri_link_ok",
+            "a link to a web address is not active content",
+            pdf_doc(b"<</S/URI/URI(https://example.com/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
             "pdf_lookalike_names",
             "/JSON and /Launcher are not active names",
             pdf_doc(catalog=b"/JSON 1/Launcher 2"),
@@ -1732,6 +1756,8 @@ def build_cases() -> None:
         ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
         ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
         ("renamed_lzma_odd_dictionary", "raw LZMA with a 70,000-byte dictionary named .txt", bytes(odd_lzma)),
+        ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
+         odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
@@ -1969,6 +1995,17 @@ def build_cases() -> None:
             [h(make_zip_unicode_path(stored, shown).hex())],
             C,
         )
+    raw_utf8 = make_zip([("photoXXXgnp.txt", b"hi")]).replace(
+        b"photoXXXgnp", b"photo\xe2\x80\xaegnp"
+    )
+    case(
+        s,
+        "raw_utf8_name_without_flag",
+        "a name whose raw bytes are UTF-8 for U+202E, without the UTF-8 flag",
+        "a.zip",
+        [h(raw_utf8.hex())],
+        C,
+    )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
     p = appended.rfind(b"PK\x05\x06")
     disk1 = appended[: p + 4] + struct.pack("<HH", 1, 1) + appended[p + 8 :]
@@ -2629,6 +2666,14 @@ def build_cases() -> None:
         ct=["application/pdf", "image/png", "image/jpeg"],
     )
     case(s, "good_pdf", "everything passes", "resume.pdf", PDF, FULL, ct="application/pdf")
+    case(
+        s,
+        "oversized_not_inspected",
+        "an SVG over file_size.max is judged as cut off: no content findings",
+        "a.svg",
+        [t("<svg onload='alert(1)'>" + " " * 40 + "</svg>")],
+        pol(allowed=[".svg"], size=32, magic=False),
+    )
     case(s, "good_png", "everything passes (png)", "pic.png", PNG, FULL, ct="image/png")
     case(
         s,

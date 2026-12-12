@@ -255,7 +255,11 @@
       "GoToE",
       "RichMedia",
       "XFA",
-      "AA"
+      "AA",
+      "EF",
+      "FileAttachment",
+      "SubmitForm",
+      "ImportData"
     ],
     "zip_macro_files": [
       "vbaproject.bin",
