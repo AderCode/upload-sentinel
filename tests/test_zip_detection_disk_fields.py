@@ -86,3 +86,35 @@ def test_following_a_directory_back_does_not_hold_the_entry_in_memory():
     finally:
         tracemalloc.stop()
     assert peak < 16_000_000
+
+
+def test_many_end_records_pointing_far_back_cost_one_pass():
+    import random
+    import time
+
+    # Thousands of end records in an entry's last 64 KB, each sending the reader 70 KB back,
+    # into text that inflates slowly. Read once per record, this took minutes.
+    rng = random.Random(1)  # noqa: S311
+    body = bytes(rng.choices(b"abcdefghijklmnopqrstuvwxyz ", k=12 << 20))
+    record = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 1, 1, 70_000, 0, 0)
+    outer = zip_bytes(**{"notes.txt": body + record * 2900})
+    start = time.perf_counter()
+    S.validate_bytes(outer, "a.zip")
+    assert time.perf_counter() - start < 5.0
+
+
+def test_a_central_directory_far_back_among_decoys_is_still_found():
+    inner = set_disks(zip_bytes(**{f"f{i:04}.txt": b"" for i in range(3000)}), 1)
+    decoys = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 1, 1, 70_000, 0, 0)
+    p = inner.rfind(b"PK\x05\x06")
+    entry = PREFIX + inner[:p] + decoys * 50 + inner[p:]
+    # The real end record is last; the decoys lead nowhere. Fix its directory offset so the
+    # record still points at the central directory through the decoys.
+    cd_size = struct.unpack_from("<I", entry, len(entry) - 22 + 12)[0]
+    entry = (
+        entry[: len(entry) - 22 + 12]
+        + struct.pack("<I", cd_size + len(decoys) * 50)
+        + entry[len(entry) - 22 + 16 :]
+    )
+    outer = zip_bytes(**{"notes.txt": entry})
+    assert "archive_integrity" in failed(outer, "a.zip")

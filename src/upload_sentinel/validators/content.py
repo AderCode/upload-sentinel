@@ -14,6 +14,7 @@ result does not depend on a language's text decoding or locale rules (see spec/S
 
 from __future__ import annotations
 
+import bisect
 import functools
 import io
 import lzma
@@ -89,18 +90,26 @@ def _peek_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> tuple[bytes, bytes]:
     return head, tail
 
 
-def _entry_bytes_at(zf: zipfile.ZipFile, e: zipfile.ZipInfo, start: int, n: int) -> bytes:
-    """``n`` bytes of an entry's data from ``start``, read in bounded pieces so the entry is
-    never held in memory whole."""
-    out = b""
+def _entry_bytes_at(
+    zf: zipfile.ZipFile, e: zipfile.ZipInfo, starts: list[int], n: int
+) -> list[bytes]:
+    """``n`` bytes of an entry's data from each of ``starts``, in one pass over the entry read
+    in bounded pieces, so it is never held in memory whole and never decompressed twice."""
+    if not starts:
+        return []
+    want = sorted(set(starts))
+    got = dict.fromkeys(want, b"")
+    last = want[-1] + n
     pos = 0
     with zf.open(e) as f:
-        while len(out) < n and (piece := f.read(_READ_PIECE)):
-            lo, hi = max(start - pos, 0), min(start + n - pos, len(piece))
-            if lo < hi:
-                out += piece[lo:hi]
-            pos += len(piece)
-    return out
+        while pos < last and (piece := f.read(_READ_PIECE)):
+            end = pos + len(piece)
+            # Only the starts whose n bytes overlap this piece.
+            for s in want[bisect.bisect_left(want, pos - n + 1) : bisect.bisect_left(want, end)]:
+                lo, hi = max(s, pos), min(s + n, end)
+                got[s] += piece[lo - pos : hi - pos]
+            pos = end
+    return [got[s] for s in starts]
 
 
 def _is_arj(data: bytes) -> bool:
@@ -713,7 +722,7 @@ def looks_like_zip(data: bytes) -> bool:
 
 
 def _has_zip_end_record(
-    data: bytes, read_at: Callable[[int, int], bytes] | None = None, total: int = 0
+    data: bytes, read_at: Callable[[list[int], int], list[bytes]] | None = None, total: int = 0
 ) -> bool:
     """True if an end record sits where readers look for one and looks real.
 
@@ -724,11 +733,13 @@ def _has_zip_end_record(
     The disk numbers are not trusted on their own: lenient readers ignore them.
 
     ``data`` may be just the last ``_EOCD_SEARCH`` bytes of something ``total`` bytes long;
-    ``read_at(start, n)`` then returns ``n`` bytes of the whole from ``start``, asked only if a
-    directory would start before ``data``.
+    ``read_at(starts, n)`` then returns ``n`` bytes of the whole from each of ``starts``. It is
+    asked once, for every record whose directory would start before ``data``, so a tail full of
+    such records costs one pass over the whole rather than one per record.
     """
     start = max(0, len(data) - _EOCD_SEARCH)
     p = data.rfind(_EOCD, start)
+    further_back: list[int] = []
     while p != -1:
         if p + 22 <= len(data):
             disk, cd_disk, _, _, cd_size, cd_offset = struct.unpack_from("<4H2I", data, p + 4)
@@ -739,13 +750,13 @@ def _has_zip_end_record(
             if p - cd_size >= 0:
                 if data[p - cd_size : p - cd_size + 4] == _CENTRAL_HEADER:
                     return True
-            elif read_at is not None:
-                q = total - len(data) + p
-                if q - cd_size >= 0 and read_at(q - cd_size, 4) == _CENTRAL_HEADER:
-                    return True
+            elif read_at is not None and total - len(data) + p - cd_size >= 0:
+                further_back.append(total - len(data) + p - cd_size)
             if read_at is None and data[cd_offset : cd_offset + 4] == _CENTRAL_HEADER:
                 return True
         p = data.rfind(_EOCD, start, p + 3)
+    if further_back and read_at is not None:
+        return _CENTRAL_HEADER in read_at(further_back, 4)
     return False
 
 
