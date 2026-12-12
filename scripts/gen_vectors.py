@@ -1713,6 +1713,11 @@ def build_cases() -> None:
     v7[148:156] = b" " * 8
     v7[156] = ord("0")
     v7[148:156] = b"%06o\0 " % sum(v7)
+    empty_v7 = bytearray(v7)
+    empty_v7[0:100] = b"\0" * 100
+    empty_v7[148:156] = b"        "
+    empty_v7[148:156] = b"%06o\0 " % sum(empty_v7[:512])
+    empty_v7 = bytes(empty_v7) + b"x" * 512
     # "hello " * 400 compressed by liblzma, then given a 70,000-byte dictionary size.
     odd_lzma = bytes.fromhex(
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
@@ -1721,6 +1726,8 @@ def build_cases() -> None:
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
+        ("renamed_v7_tar_empty_name", "an old V7 tar whose first header has an empty name", empty_v7),
+        ("renamed_compress_flags_0c", "Unix compress with block mode off", b"\x1f\x9d\x0c" + b"\0" * 16),
         ("renamed_cpio_newc", "a new-format cpio archive named .txt", newc + b"x\0"),
         ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
         ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
