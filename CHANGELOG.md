@@ -46,6 +46,8 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 ### Security
 
 - The image size check reads every size a decoder may use: a JPEG frame header after the first scan (up to the end of the image) makes the header unreadable, as does a WebP bitstream or animation frame larger than the canvas, and TIFF SubIFDs count as pages.
+- A tar archive is recognised under any name by its header checksum alone, with numbers read as tar readers read them, at any 512-byte boundary in its first 8 KB: lenient headers (an empty or base-256 mode, junk after a NUL) and a tar after a block of text are caught.
+- The HTTP service refuses a request without the API key before reading any of its body (only `/healthz` stays open), answers `/healthz` on the event loop so busy validation threads cannot stall it, answers 422 unless the request holds exactly one `file` part, and validates the filename as the client sent it rather than the shortened one the multipart parser reports for a Windows path.
 - With `block_active_content`, a file that reads as more than one kind of document (PDF, legacy Office, RTF, ZIP), such as an Office package named `.rtf` or one that is also a PDF a reader can open, fails; a ZIP of stored PDFs is judged as a ZIP (and each PDF in it) instead of as one unreadable PDF.
 - A content check that breaks on some input fails the file with `content_not_inspected` (high) instead of raising out of `validate` (the service answered 500). A file shaped like an old binary cpio header whose name has no terminating NUL raised `ValueError`.
 - `HttpScanner`'s `timeout` bounds the whole exchange, however slowly the server sends its reply (a dripped header or body, or "100 Continue" replies without end); before, it bounded each read.
