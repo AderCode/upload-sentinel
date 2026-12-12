@@ -183,7 +183,7 @@ def _is_tar_header(data: bytes) -> bool:
     """Any tar, old V7 format included: a 512-byte header with a name, an octal mode, a size
     in octal or base-256, and a checksum equal to the sum of the header's bytes with the
     checksum field counted as spaces (as unsigned or as signed bytes)."""
-    if len(data) < 512 or data[0] == 0:
+    if len(data) < 512:  # an empty first name is allowed: a long-name record can supply it
         return False
     if _octal_field(data[100:108]) is None:
         return False
