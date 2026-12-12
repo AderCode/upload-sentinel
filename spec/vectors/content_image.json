@@ -1044,6 +1044,120 @@
    }
   },
   {
+   "id": "content_image/png_second_ihdr",
+   "description": "a second IHDR before the image data is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a0000000d49484452000000010000000108000000003a7e9b550000000d4948445200000014000000140800000000a8e242d1000000004944415435af061e"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_stuffed_marker",
+   "description": "FF 00 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ff000006ffe0000fffc0000b080001000101011100ffc0000b080014001401011100"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_image/tiff_largest_page",
    "description": "the largest TIFF page counts",
    "policy": {
@@ -1066,6 +1180,177 @@
     "data": [
      {
       "hex": "49492a0008000000020000010400010000000500000001010400010000000500000026000000020000010400010000001400000001010400010000001400000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_repeated_width",
+   "description": "a repeated ImageWidth is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a0008000000030000010300010000000500000001010300010000000500000000010300010000001400000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_tile_over",
+   "description": "a tile over the limit counts",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a0008000000040000010300010000000100000001010300010000000100000042010400010000000b00000043010400010000000a00000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_ifd_overlap",
+   "description": "an IFD that points into itself is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a000800000002000001030001000000050000000101030001000000050000000e000000"
      }
     ]
    },

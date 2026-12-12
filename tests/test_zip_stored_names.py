@@ -86,3 +86,23 @@ def test_a_macro_project_under_a_stored_name_fails_active_content():
 
 def test_matching_names_pass():
     assert failed(S, make("café.txt", "café.txt")) == set()
+
+
+def test_raw_utf8_name_bytes_without_the_utf8_flag_are_judged_as_utf8_too():
+    # Info-ZIP on Linux writes the raw bytes; read as UTF-8 they hold U+202E (right-to-left
+    # override), which read as CP437 they do not.
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("photoXXXgnp.txt", b"hi")  # ASCII, so the UTF-8 flag stays clear
+    data = b.getvalue().replace(b"photoXXXgnp", b"photo\xe2\x80\xaegnp")
+    assert not struct.unpack_from("<H", data, 6)[0] & 0x800
+    result = UploadSentinel(allowed_extensions=[".zip"]).validate_bytes(data, "a.zip")
+    assert "archive_unsafe_names" in {f.check for f in result.failed_checks}
+
+
+def test_ordinary_ascii_and_utf8_names_are_unaffected():
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("r\u00e9sum\u00e9.txt", b"hi")  # Python sets the UTF-8 flag for this
+        z.writestr("plain.txt", b"hi")
+    assert UploadSentinel(allowed_extensions=[".zip"]).validate_bytes(b.getvalue(), "a.zip").passed
