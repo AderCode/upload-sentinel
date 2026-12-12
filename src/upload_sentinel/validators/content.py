@@ -263,7 +263,22 @@ _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES
 # href / xlink:href in SVG. Only in-document fragment refs ("#id") are harmless. The
 # whitespace class is spelled out so every regex dialect agrees on it.
 _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
-_SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
+# The value is read in a look-ahead, so the search resumes right after "=": every "href=" is
+# checked, even one inside another quoted value (a decoy quote cannot swallow the real one).
+_SVG_HREF_RE = re.compile(
+    rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*(?=[\"']([^\"']*)[\"'])"
+)
+# An animation that changes an href, and the values it can set.
+_SVG_ANIMATES_HREF_RE = re.compile(
+    rb"attributename[" + _WS + rb"]*=[" + _WS + rb"]*[\"'](?:xlink:)?href[\"']"
+)
+_SVG_ANIMATION_VALUE_RE = re.compile(
+    rb"(?<![a-z0-9_.:-])(?:to|from|by|values)["
+    + _WS
+    + rb"]*=["
+    + _WS
+    + rb"]*(?=[\"']([^\"']*)[\"'])"
+)
 
 # An element that runs script or embeds another document, under any namespace prefix (any
 # bytes but white space, "<", ">", "/", "=", quotes and ":", non-ASCII included).
@@ -1479,10 +1494,14 @@ class ContentValidator:
         threats.extend(desc for pattern, desc in _SVG_THREATS if pattern in decoded)
         if b"<?xml-stylesheet" in lowered:
             threats.append("xml-stylesheet processing instruction")
-        for match in _SVG_HREF_RE.finditer(lowered):
-            if not match.group(1).strip(ASCII_WHITESPACE.encode("ascii")).startswith(b"#"):
-                threats.append("href to external or non-fragment resource")
-                break
+        ws = ASCII_WHITESPACE.encode("ascii")
+        values = [m.group(1) for m in _SVG_HREF_RE.finditer(lowered)]
+        if _SVG_ANIMATES_HREF_RE.search(lowered):
+            values += [
+                v for m in _SVG_ANIMATION_VALUE_RE.finditer(lowered) for v in m.group(1).split(b";")
+            ]
+        if any(not v.strip(ws).startswith(b"#") for v in values):
+            threats.append("href to external or non-fragment resource")
 
         for desc in threats:
             findings.append(
