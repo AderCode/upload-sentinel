@@ -45,6 +45,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- The HTTP service refuses a request without the API key before reading any of its body (only `/healthz` stays open), answers `/healthz` on the event loop so busy validation threads cannot stall it, answers 422 unless the request holds exactly one `file` part, and validates the filename as the client sent it rather than the shortened one the multipart parser reports for a Windows path.
 - `HttpScanner`'s `timeout` bounds the whole exchange, however slowly the server sends its reply (a dripped header or body, or "100 Continue" replies without end); before, it bounded each read.
 - With `block_active_content`, a PDF is first read once by a single-pass tokenizer that takes time linear in its size whatever its shape; it counts values the way QPDF reads them (comments, strings and stream data told apart as QPDF does), reads `/Size` and `/Index` however they are written, and requires every object the cross-reference data lists to start where the scan saw an object header.
 - File names and archive entry names with any Unicode format character (category Cf, as of Unicode 15.1), the line or paragraph separator, or a tag character fail `dangerous_characters`; before, only the common zero-width and direction characters did.
