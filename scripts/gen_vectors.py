@@ -2726,6 +2726,15 @@ def build_cases() -> None:
         [t('<svg><a onmouseover="x"/></svg>')],
         SVGC,
     )
+    for cid, desc, body in (
+        ("animate_href_char_ref", "an animation of an href spelled with a character reference",
+         '<svg><a href="#x"><set attributeName="&#x68;ref" to="https://example.invalid/"/></a></svg>'),
+        ("animate_href_fragments_beside_other_ok", "an href animated between fragments, beside "
+         "another animation's by= value",
+         '<svg><use href="#a"><animate attributeName="href" values="#a;#b"/>'
+         '<animateTransform attributeName="transform" by="90"/></use></svg>'),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.svg", [t(body)], SVGC)
     case(
         s,
         "js_uri",

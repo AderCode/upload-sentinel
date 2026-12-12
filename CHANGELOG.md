@@ -46,6 +46,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- The SVG check finds an animation of an href with character references decoded (`attributeName="&#x68;ref"`), and judges only the values of that animation, so an href animated between fragments beside another animation's `by=` value no longer fails.
 - `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
 - A raw-LZMA-shaped header is always tried by decoding, whatever its dictionary size (only an empty or cut-off stream is judged by its header alone), so Kotlin builtins files in a `.jar` are no longer refused; and a stream whose range coder starts with zeros is recognised when it decodes to more than one repeated byte within its first 1 MiB.
 - The image size check reads every size a decoder may use: a JPEG frame header after the first scan (up to the end of the image) makes the header unreadable, as does a WebP bitstream or animation frame larger than the canvas, and TIFF SubIFDs count as pages.

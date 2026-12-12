@@ -2053,6 +2053,130 @@
    }
   },
   {
+   "id": "content_svg/animate_href_char_ref",
+   "description": "an animation of an href spelled with a character reference",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><a href=\"#x\"><set attributeName=\"&#x68;ref\" to=\"https://example.invalid/\"/></a></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/animate_href_fragments_beside_other_ok",
+   "description": "an href animated between fragments, beside another animation's by= value",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><use href=\"#a\"><animate attributeName=\"href\" values=\"#a;#b\"/><animateTransform attributeName=\"transform\" by=\"90\"/></use></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_svg/js_uri",
    "description": "javascript: link",
    "policy": {
