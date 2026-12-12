@@ -45,6 +45,18 @@ def split_ext(name: str) -> tuple[str, str]:
     return name[:i], ascii_lower(name[i:])
 
 
+def type_ext(name: str) -> str:
+    """The extension that decides what a file is treated as: ``split_ext``'s, except that a
+    name which is only a dot and a word (``.php``, ``.html``) has that word as its extension,
+    since a server or browser may still treat it so. Used everywhere except the allowlist,
+    which stays with ``split_ext`` (a name with no extension is never allowed)."""
+    _, ext = split_ext(name)
+    if ext:
+        return ext
+    stripped = name.rstrip(". ")
+    return ascii_lower(stripped) if stripped.startswith(".") and len(stripped) > 1 else ""
+
+
 def utf8_len(s: str) -> int:
     """Length in UTF-8 bytes (lone surrogates count as one byte, like Java/JS encoders)."""
     return len(s.encode("utf-8", "replace"))

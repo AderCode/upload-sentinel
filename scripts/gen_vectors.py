@@ -642,6 +642,14 @@ def build_cases() -> None:
     case(s, "with_space", "space is allowed", "my report.pdf", PDF, F)
     case(s, "traversal_unix", "../ prefix", "../a.pdf", PDF, F)
     case(s, "traversal_windows", "..\\ prefix", "..\\a.pdf", PDF, F)
+    for name in (".php", ".html", ".phtml"):
+        case(
+            s,
+            f"dot_only{name.replace('.', '_')}",
+            f"{name} is a {name} file",
+            name,
+            [t("<?php ?>")],
+        )
     case(s, "traversal_deep", "nested traversal", "a/../../b.pdf", PDF, F)
     case(s, "traversal_encoded", "percent-encoded traversal", "%2e%2e/a.pdf", PDF, F)
     case(
@@ -1789,6 +1797,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "slip_dotdot", "../ entry", "a.zip", [fl("zip_slip_dotdot.zip")], C)
+    case(
+        s,
+        "dangerous_dot_only_entry",
+        "an entry named uploads/.php",
+        "a.zip",
+        [h(make_zip([("uploads/.php", b"<?php ?>")]).hex())],
+        C,
+    )
     case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
     case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
     case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
@@ -2204,6 +2220,21 @@ def build_cases() -> None:
         tif_pages((5, 5), (20, 20)),
         PX,
     )
+
+    def tif_ifd(*entries: tuple[int, int, int]) -> list[dict[str, Any]]:
+        body = b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in entries)
+        return [h((b"II*\x00" + struct.pack("<IH", 8, len(entries)) + body + b"\0" * 4).hex())]
+
+    for cid, desc, data in [
+        ("tiff_repeated_width", "a repeated ImageWidth is unreadable",
+         tif_ifd((256, 3, 5), (257, 3, 5), (256, 3, 20))),
+        ("tiff_tile_over", "a tile over the limit counts",
+         tif_ifd((256, 3, 1), (257, 3, 1), (322, 4, 11), (323, 4, 10))),
+        ("tiff_ifd_overlap", "an IFD that points into itself is unreadable",
+         [h((b"II*\x00" + struct.pack("<IH", 8, 2) + struct.pack("<HHII", 256, 3, 1, 5)
+             + struct.pack("<HHII", 257, 3, 1, 5) + struct.pack("<I", 14)).hex())]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.tif", data, PX)
     case(
         s,
         "webp_vp8x_over",
@@ -2404,6 +2435,22 @@ def build_cases() -> None:
         SVGC,
     )
     case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], SVGC)
+    for cid, desc, text in [
+        ("attlist_default", "an ATTLIST default attribute fails closed",
+         '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg/>'),
+        ("doctype_subset", "an internal DTD subset fails closed, even with only a comment",
+         '<!DOCTYPE svg [ <!-- x --> ]><svg/>'),
+        ("xhtml_doctype_named_ref", "an XHTML public identifier and an HTML named reference",
+         '<!DOCTYPE svg PUBLIC "-//W3C//DTD XHTML 1.1//EN" "x.dtd">'
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("html_named_ref", "a named reference XML does not define fails closed",
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("xml_named_refs", "the five XML named references pass",
+         SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
+        ("non_ascii_prefix", "a script element under a non-ASCII prefix",
+         SV.format("<\u00e9:script>alert(1)</\u00e9:script>")),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.svg", [t(text)], SVGC)
     case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], SVGC)
     case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], SVGC)
     case(

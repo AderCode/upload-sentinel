@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
+from upload_sentinel.textutil import ASCII_WHITESPACE, basename, type_ext
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
     is_pdf,
@@ -257,9 +257,12 @@ _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES
 _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
 _SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
-# An element that runs script or embeds another document, under any namespace prefix.
+# An element that runs script or embeds another document, under any namespace prefix (any
+# bytes but white space, "<", ">", "/", "=", quotes and ":", non-ASCII included).
 _SVG_ACTIVE_RE = re.compile(
-    rb"<(?:[a-z0-9_.-]+:)?("
+    rb"<(?:[^"
+    + _WS
+    + rb"<>/=\"':]+:)?("
     + b"|".join(re.escape(e.encode("ascii")) for e in _RULES["svg_active_elements"])
     + rb")(?=["
     + _WS
@@ -272,6 +275,32 @@ _SVG_EVENT_RUN_RE = re.compile(
 _SVG_NAME_START = frozenset(ASCII_WHITESPACE.encode("ascii") + b"/\"'")
 # Numeric character references (";" optional, as HTML parsers accept), decoded before URL checks.
 _CHAR_REF_RE = re.compile(rb"&#(x[0-9a-f]+|[0-9]+);?")
+# Markup declarations, which only an internal DTD subset holds: they can give elements default
+# attributes (an event handler) and define entities.
+_SVG_DECLARATION_RE = re.compile(rb"<!(?:entity|attlist|element|notation)")
+
+
+def _has_internal_subset(lowered: bytes) -> bool:
+    """True if a document type declaration has an internal subset ("[" before its ">").
+
+    Each "<!doctype" is judged by the next ">" and "["; every later one before that ">" has
+    the same answer, so the search resumes after it and the time stays linear."""
+    i = lowered.find(b"<!doctype")
+    while i != -1:
+        end = lowered.find(b">", i)
+        bracket = lowered.find(b"[", i, end if end != -1 else len(lowered))
+        if bracket != -1:
+            return True
+        if end == -1:
+            return False
+        i = lowered.find(b"<!doctype", end)
+    return False
+
+
+# XML defines only these five named references; any other is an error to an XML parser and a
+# character to an HTML one (&colon;), and a document type's public identifier can make a
+# browser load HTML's set, so the scan cannot tell what it means.
+_SVG_NAMED_REF_RE = re.compile(rb"&(?!(?:amp|lt|gt|quot|apos);)[a-z]")
 _XML_DECL_ENCODING_RE = re.compile(
     rb"<\?xml[^>]*?encoding[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']"
 )
@@ -874,7 +903,7 @@ class ContentValidator:
             ]
 
         findings: list[ValidationFinding] = []
-        _, ext = split_ext(basename(upload.filename))
+        ext = type_ext(basename(upload.filename))
         data = upload.data
 
         if ext in _UNINSPECTED_EXTS:
@@ -1025,7 +1054,7 @@ class ContentValidator:
             if e.is_dir():
                 continue
             head, tail = _peek_entry(zf, e)
-            inner_exts = [split_ext(basename(v.filename))[1] for v in name_views([e])]
+            inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
                 scannable
@@ -1141,7 +1170,7 @@ class ContentValidator:
                 # The entry must be what its name says, like an upload (signatures only cover
                 # the start of a file, and the head read here is longer than any of them).
                 for view in name_views([e]):
-                    _, entry_ext = split_ext(basename(view.filename))
+                    entry_ext = type_ext(basename(view.filename))
                     if (
                         entry_ext in SIGNATURES
                         and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
@@ -1227,7 +1256,7 @@ class ContentValidator:
         def dangerous_entry(name: str) -> bool:
             base = basename(name).replace("\x00", "").replace("%00", "")
             return (
-                cut_at_separator(split_ext(base)[1]) in DANGEROUS_EXTENSIONS
+                cut_at_separator(type_ext(base)) in DANGEROUS_EXTENSIONS
                 or is_dangerous_name(base)
                 or bool(dangerous_inner_extensions(base))
             )
@@ -1424,8 +1453,13 @@ class ContentValidator:
             _SVG_ENCODINGS
         ):
             unreadable("it declares an encoding the scan cannot read")
-        if b"<!entity" in lowered:
-            unreadable("it declares XML entities, which can rebuild text the scan cannot see")
+        if _SVG_DECLARATION_RE.search(lowered) or _has_internal_subset(lowered):
+            unreadable(
+                "it has an internal DTD subset, which can add attributes or entities the scan "
+                "cannot see"
+            )
+        if _SVG_NAMED_REF_RE.search(lowered):
+            unreadable("it uses a named character reference XML does not define")
 
         threats: list[str] = [
             f"<{name.decode('ascii')}> element"

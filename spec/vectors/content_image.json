@@ -1215,6 +1215,177 @@
    }
   },
   {
+   "id": "content_image/tiff_repeated_width",
+   "description": "a repeated ImageWidth is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a0008000000030000010300010000000500000001010300010000000500000000010300010000001400000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_tile_over",
+   "description": "a tile over the limit counts",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a0008000000040000010300010000000100000001010300010000000100000042010400010000000b00000043010400010000000a00000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/tiff_ifd_overlap",
+   "description": "an IFD that points into itself is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.tif",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "49492a000800000002000001030001000000050000000101030001000000050000000e000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_image/webp_vp8x_over",
    "description": "extended WebP canvas over the limit",
    "policy": {
