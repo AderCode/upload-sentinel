@@ -114,6 +114,474 @@
    }
   },
   {
+   "id": "extensions/default_blocks_svc",
+   "description": "the built-in list includes .svc",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.svc",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_axd",
+   "description": "the built-in list includes .axd",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.axd",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_mhtml",
+   "description": "the built-in list includes .mhtml",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.mhtml",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_url",
+   "description": "the built-in list includes .url",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.url",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_chm",
+   "description": "the built-in list includes .chm",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.chm",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_sct",
+   "description": "the built-in list includes .sct",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.sct",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_jnlp",
+   "description": "the built-in list includes .jnlp",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.jnlp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_appref_ms",
+   "description": "the built-in list includes .appref-ms",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.appref-ms",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_adp",
+   "description": "the built-in list includes .adp",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.adp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "extensions/dangerous_name",
    "description": ".htaccess is blocked by name",
    "policy": {

@@ -266,7 +266,8 @@
       "vbadata.xml"
     ],
     "zip_active_folders": [
-      "activex"
+      "activex",
+      "macrosheets"
     ],
     "zip_ole_object_prefix": "oleobject",
     "macro_package_extensions": [
@@ -287,6 +288,17 @@
       "oleObject",
       "subDocument",
       "frame"
+    ],
+    "macro_relationship_types": [
+      "vbaProject",
+      "wordVbaData",
+      "xlMacrosheet",
+      "xlIntlMacrosheet"
+    ],
+    "macro_content_type_words": [
+      "macroenabled",
+      "vbaproject",
+      "macrosheet"
     ],
     "odf_script_folders": [
       "Basic",

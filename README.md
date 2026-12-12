@@ -607,6 +607,9 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - It errs towards failing, but it is not a parser. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
+**The built-in blocklist is a backstop, not a policy.**
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, Windows-launchable files and HTML-like types. It does not block XML-family files (`.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml`, `.kml`), because Office and OpenDocument packages are made of them; a browser that opens one served from your origin as XML can run script in it. Set an allowlist, and serve uploads as downloads or from another origin.
+
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
 - Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) passes with a LOW "cannot verify" finding. Allow only extensions you can verify, inspect the content yourself, or set `require_signature` to fail them.
@@ -630,8 +633,8 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
 - When on, it fails:
   - **PDF:** JavaScript, launch actions, embedded files (any file specification with `/EF`, file attachment annotations), XFA, additional actions, and form submit and import actions, read with a PDF parser (pikepdf) through every object, object streams included. Links and navigation (`/URI`, `/GoTo`, `/GoToR`) are not flagged. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
-  - **Office:** macros, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
-  - **OpenDocument:** Basic and script folders. **RTF:** embedded objects.
+  - **Office:** VBA macro projects (found by part name, relationship or content type), Excel 4.0 macro sheets, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
+  - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package. **RTF:** embedded objects.
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
 - It reads PDFs and Office XML with parsers, but it looks only for the items listed above, so a document sanitiser is still the stronger control.

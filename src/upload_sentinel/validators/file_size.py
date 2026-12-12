@@ -10,6 +10,7 @@ OWASP Reference:
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
@@ -54,7 +55,9 @@ def parse_size(size: int | str) -> int:
             f"Invalid size format: '{size}'. Use format like '10MB', '500KB', or bytes as integer."
         )
     unit = (match.group(2) or "B").upper()
-    return int(float(match.group(1)) * SIZE_UNITS[unit])
+    # Exact arithmetic: a float overflows (and raises) on a number of a few hundred
+    # digits, and rounds long fractions.
+    return int(Fraction(match.group(1)) * SIZE_UNITS[unit])
 
 
 def format_size(size_bytes: int) -> str:

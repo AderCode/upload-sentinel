@@ -4267,6 +4267,322 @@
    }
   },
   {
+   "id": "filename/reserved_conin",
+   "description": "CONIN$ is reserved",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "CONIN$",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_conout",
+   "description": "conout$.txt is reserved",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "conout$.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_com0",
+   "description": "COM0.txt is reserved",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "COM0.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/reserved_lpt0",
+   "description": "lpt0 is reserved",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "lpt0",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "filename/reserved_superscript",
    "description": "COM with superscript one is a port too",
    "policy": {
