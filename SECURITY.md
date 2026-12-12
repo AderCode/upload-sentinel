@@ -23,6 +23,7 @@ In scope:
 
 - **A validation bypass**: an upload that a correctly configured policy should reject but that passes (for example a disguised extension, a polyglot, a malicious archive or SVG, a filename that escapes a check).
 - A way to make a check **fail open**: an input that causes a crash, a silent skip or a "not inspected" result that still passes.
+- **A crafted input that is unexpectedly slow or memory-hungry** within the documented default limits (for example a file of a few megabytes that takes minutes or gigabytes to check), or that makes validation raise an error instead of returning a result.
 - Flaws in the HTTP service: authentication bypass, request-size limit bypass, or anything that leads to memory disclosure, file access or code execution on the host.
 - Any path where untrusted filenames or file contents are written to disk, executed or interpreted unsafely by this library.
 
@@ -30,7 +31,7 @@ Not in scope:
 
 - A file that is malicious but not covered by any documented control (the library implements the [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html); it is not an antivirus engine). Feature requests for new checks are welcome as ordinary issues.
 - Behaviour that follows from a permissive policy you wrote yourself (for example allowing `.html` uploads).
-- Denial of service through very large inputs when you have not configured the size limits the documentation tells you to set.
+- Denial of service through very large inputs when you have raised or removed the size limits the documentation tells you to keep.
 - Vulnerabilities in third-party dependencies that have an upstream fix; please report those upstream.
 
 ## Defence in depth
