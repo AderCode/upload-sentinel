@@ -685,13 +685,29 @@ def check_pixel_limit(value: object) -> int:
     return value
 
 
+_MAX_QUOTED = 200  # characters of an untrusted name a message quotes
+
+
+def _quoted(name: str) -> str:
+    """``name`` cut to ``_MAX_QUOTED`` characters, with a marker saying how much was left out,
+    so a long name cannot make messages (or the work of building them) large."""
+    if len(name) <= _MAX_QUOTED:
+        return name
+    return f"{name[:_MAX_QUOTED]}...({len(name) - _MAX_QUOTED} more characters)"
+
+
 def _entry_label(e: zipfile.ZipInfo) -> str:
     """How findings name an entry: its stored name, then any other name it goes by."""
     stored = e.orig_filename.replace("\\", "/")
     others = [v.filename for v in name_views([e]) if v.filename.replace("\\", "/") != stored]
     if not others:
-        return e.orig_filename
-    return f"{e.orig_filename} (Unicode Path name: {', '.join(others)})"
+        return _quoted(e.orig_filename)
+    return f"{_quoted(e.orig_filename)} (Unicode Path name: {', '.join(map(_quoted, others))})"
+
+
+def _shown(found: list[tuple[str, zipfile.ZipInfo]], limit: int = 5) -> list[str]:
+    """Labels of the first ``limit`` of ``(prefix, entry)`` pairs, built only for those."""
+    return [prefix + _entry_label(e) for prefix, e in found[:limit]]
 
 
 def _is_unsafe_entry(name: str) -> bool:
@@ -1037,15 +1053,24 @@ class ContentValidator:
         read once it is spent, so nesting cannot multiply the work or hide a bomb.
         """
         findings: list[ValidationFinding] = []
-        # (name shown in findings, entry) for every level; the name is "outer!inner".
+        # (prefix, entry) for every level; findings show an entry as prefix plus its label, the
+        # prefix being "outer!" for a nested level. Labels are built only for the few names a
+        # message shows: one long outer name times many inner entries would otherwise be huge.
         entries: list[tuple[str, zipfile.ZipInfo]] = []
-        nesting: list[str] = []
-        links: list[str] = []
-        mistyped: list[str] = []
+        nesting: list[tuple[str, zipfile.ZipInfo, str]] = []
+        links: list[tuple[str, zipfile.ZipInfo]] = []
+        mistyped: list[tuple[str, zipfile.ZipInfo]] = []
         inner_bombs: list[str] = []
+        total = 0  # declared uncompressed size of every entry collected so far
         queue: list[tuple[str, bytes, int]] = [("", data, 1)]
         while queue:
             prefix, blob, depth = queue.pop(0)
+            if (
+                total > self.max_decompress_size
+                or total > self.max_decompress_ratio * len(data)
+                or len(entries) > self.max_archive_entries
+            ):
+                break  # the size and count findings fail it; open no more levels
             opened = self._open_zip(blob)
             if isinstance(opened, _Untrusted):
                 message = opened.message
@@ -1055,13 +1080,13 @@ class ContentValidator:
                     _fail("archive_integrity", ValidationSeverity.HIGH, message, opened.details)
                 ]
             zf, level = opened
-            entries.extend((prefix + _entry_label(e), e) for e in level)
-            links.extend(prefix + _entry_label(e) for e in level if _is_symlink_entry(e, blob))
+            entries.extend((prefix, e) for e in level)
+            links.extend((prefix, e) for e in level if _is_symlink_entry(e, blob))
             declared = sum(e.file_size for e in level)
+            total += declared
             if prefix and declared > self.max_decompress_ratio * len(blob):
                 inner_bombs.append(prefix[:-1])
                 continue
-            total = sum(e.file_size for _, e in entries)
             if (
                 total > self.max_decompress_size
                 or total > self.max_decompress_ratio * len(data)
@@ -1071,7 +1096,6 @@ class ContentValidator:
             for e in level:
                 if e.is_dir():
                     continue
-                shown = prefix + _entry_label(e)
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(
@@ -1083,7 +1107,7 @@ class ContentValidator:
                         _fail(
                             "archive_integrity",
                             ValidationSeverity.HIGH,
-                            f"Archive entry {ascii(shown)} could not be read",
+                            f"Archive entry {ascii(prefix + _entry_label(e))} could not be read",
                         )
                     ]
                 # The entry must be what its name says, like an upload (signatures only cover
@@ -1095,16 +1119,19 @@ class ContentValidator:
                         and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
                         and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
                     ):
-                        mistyped.append(shown)
+                        mistyped.append((prefix, e))
                         break
                 # By bytes: what an extractor will meet, whatever the entry is called.
                 if uninspected_archive_format(head):
-                    nesting.append(f"{shown} (an archive format that cannot be inspected)")
+                    nesting.append((prefix, e, "an archive format that cannot be inspected"))
                 elif is_zip:
                     if depth >= self.max_archive_depth:
-                        nesting.append(f"{shown} (more than {self.max_archive_depth} levels deep)")
+                        nesting.append(
+                            (prefix, e, f"more than {self.max_archive_depth} levels deep")
+                        )
                     else:
-                        queue.append((shown + "!", inner, depth + 1))
+                        # one prefix string per nested archive, shared by all its entries
+                        queue.append((prefix + _entry_label(e) + "!", inner, depth + 1))
 
         # Check entry count
         if len(entries) > self.max_archive_entries:
@@ -1178,7 +1205,7 @@ class ContentValidator:
             )
 
         dangerous_entries = [
-            n for n, e in entries if any(dangerous_entry(v.filename) for v in name_views([e]))
+            (p, e) for p, e in entries if any(dangerous_entry(v.filename) for v in name_views([e]))
         ]
         if dangerous_entries:
             more = f" (and {len(dangerous_entries) - 5} more)" if len(dangerous_entries) > 5 else ""
@@ -1187,20 +1214,20 @@ class ContentValidator:
                     "archive_dangerous_contents",
                     ValidationSeverity.HIGH,
                     f"Archive contains files with dangerous extensions: "
-                    f"{dangerous_entries[:5]}{more}",
+                    f"{_shown(dangerous_entries)}{more}",
                 )
             )
 
         # Check for path traversal in archive entries
         traversal_entries = [
-            n for n, e in entries if any(_is_unsafe_entry(v.filename) for v in name_views([e]))
+            (p, e) for p, e in entries if any(_is_unsafe_entry(v.filename) for v in name_views([e]))
         ]
         if traversal_entries:
             findings.append(
                 _fail(
                     "archive_path_traversal",
                     ValidationSeverity.CRITICAL,
-                    f"Archive contains path traversal entries: {traversal_entries[:5]}",
+                    f"Archive contains path traversal entries: {_shown(traversal_entries)}",
                     "Zip Slip vulnerability — archive entries attempt to write outside "
                     "the target directory.",
                 )
@@ -1209,8 +1236,8 @@ class ContentValidator:
         # Names an extractor cannot write safely, or that disguise what they are: the same
         # rules as an uploaded file name, for every folder and file name in the entry's path.
         unsafe_names = [
-            n
-            for n, e in entries
+            (p, e)
+            for p, e in entries
             if any(
                 unsafe_path_component(p)
                 for view in name_views([e])
@@ -1223,7 +1250,8 @@ class ContentValidator:
                 _fail(
                     "archive_unsafe_names",
                     ValidationSeverity.HIGH,
-                    f"Archive contains unsafe entry names: {[ascii(n) for n in unsafe_names[:5]]}",
+                    "Archive contains unsafe entry names: "
+                    f"{[ascii(n) for n in _shown(unsafe_names)]}",
                     "An entry uses a Windows device name (CON, NUL, COM1...), a character "
                     "Windows forbids, or a control or invisible character that can hide its "
                     "real name.",
@@ -1232,13 +1260,12 @@ class ContentValidator:
 
         # Symbolic links: an extractor that honours them can be steered outside the target
         # directory by a link entry followed by a file written "through" it.
-        symlinks = links
-        if symlinks:
+        if links:
             findings.append(
                 _fail(
                     "archive_symlink",
                     ValidationSeverity.HIGH,
-                    f"Archive contains symbolic link entries: {symlinks[:5]}",
+                    f"Archive contains symbolic link entries: {_shown(links)}",
                     "An extractor that recreates links can be made to write outside the target "
                     "directory. Legitimate uploads (documents, images, archives of files) do not "
                     "need them.",
@@ -1251,7 +1278,7 @@ class ContentValidator:
                     "archive_type_mismatch",
                     ValidationSeverity.HIGH,
                     f"Archive contains files that are not the type their name says: "
-                    f"{[ascii(n) for n in mistyped[:5]]}",
+                    f"{[ascii(n) for n in _shown(mistyped)]}",
                     "Their content does not start with the signature of their extension, as "
                     "an uploaded file would have to.",
                 )
@@ -1263,7 +1290,8 @@ class ContentValidator:
                 _fail(
                     "archive_nesting",
                     ValidationSeverity.HIGH,
-                    f"Archive contains archives that were not inspected: {nesting[:5]}",
+                    f"Archive contains archives that were not inspected: "
+                    f"{[f'{p}{_entry_label(e)} ({why})' for p, e, why in nesting[:5]]}",
                     "Whatever is inside them is unknown, including paths an extractor would "
                     "follow.",
                 )
