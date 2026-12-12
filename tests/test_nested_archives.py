@@ -112,3 +112,24 @@ def test_office_file_with_an_embedded_workbook_passes(name):
     )
     result = S.validate_bytes(docx, name)
     assert result.passed, _failed(result)
+
+
+def _found_only_by_declared_offset(pad: int) -> bytes:
+    """A ZIP after junk whose end record is believable only through the directory offset it
+    declares (disk numbers 1, directory size off by 4), as unzip finds it."""
+    import struct
+
+    prefix = b"JUNKJUNK" + b"\0" * pad
+    data = bytearray(prefix + z(("shell.php", b"<?php system($_GET[0]); ?>")))
+    p = data.rfind(b"PK\x05\x06")
+    _, _, n1, n2, size, off = struct.unpack_from("<4H2I", data, p + 4)
+    struct.pack_into("<4H2I", data, p + 4, 1, 1, n1, n2, size + 4, off + len(prefix))
+    return bytes(data)
+
+
+@pytest.mark.parametrize("pad", [0, 70_000])
+def test_a_nested_zip_found_by_its_declared_directory_offset_is_judged(pad):
+    blob = _found_only_by_declared_offset(pad)
+    result = S.validate_bytes(z(("data.dat", blob), deflate=False), "a.zip")
+    assert not result.passed
+    assert "archive_integrity" in _failed(result)

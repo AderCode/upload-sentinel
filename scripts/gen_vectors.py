@@ -1562,6 +1562,18 @@ def build_cases() -> None:
         [h(make_zip([("inner.zip", broken)], compress=False).hex())],
         C,
     )
+    offset_only = bytearray(b"JUNKJUNK" + make_zip([("shell.php", b"<?php ?>")]))
+    p = offset_only.rfind(b"PK\x05\x06")
+    _, _, n1, n2, size, off = struct.unpack_from("<4H2I", offset_only, p + 4)
+    struct.pack_into("<4H2I", offset_only, p + 4, 1, 1, n1, n2, size + 4, off + 8)
+    case(
+        s,
+        "nested_found_by_declared_offset",
+        "a nested zip whose end record leads only by its declared offset is opened",
+        "a.zip",
+        [h(make_zip([("data.dat", bytes(offset_only))], compress=False).hex())],
+        C,
+    )
     # Files inside must be the type their name says, like uploads (ASVS 5.2.2).
     png = bytes.fromhex(PNG[0]["hex"])
     case(
