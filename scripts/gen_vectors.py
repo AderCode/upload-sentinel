@@ -1114,6 +1114,11 @@ def build_cases() -> None:
             pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
         ),
         (
+            "pdf_no_xref",
+            "a PDF with no cross-reference data cannot be read",
+            [t("%PDF-1.7\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n")],
+        ),
+        (
             "pdf_lookalike_names",
             "/JSON and /Launcher are not active names",
             pdf_doc(catalog=b"/JSON 1/Launcher 2"),

@@ -1,4 +1,9 @@
-"""Object streams in every layout a PDF reader accepts are read, or the PDF fails closed."""
+"""PDFs are judged as a PDF reader (QPDF) reads them, whatever the byte layout.
+
+Each hostile file here once hid JavaScript from a pattern scan; read through the parser, it
+either shows the JavaScript or is damaged in a way readers may repair differently, and fails
+either way.
+"""
 
 from __future__ import annotations
 
@@ -6,51 +11,77 @@ import zlib
 
 import pytest
 
+from tests.pdfbuild import build_pdf
 from upload_sentinel import UploadSentinel
 
 ON = UploadSentinel(allowed_extensions=[".pdf"], block_active_content=True)
-INNER = zlib.compress(b"3 0 <</S/JavaScript/JS(app.alert(1))>>")
+JS = b"<</S/JavaScript/JS(app.alert(1))>>"
 
 
-def pdf(*objects: bytes) -> bytes:
-    body = b"".join(b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n" for i, o in enumerate(objects))
-    return b"%PDF-1.7\n" + body + b"trailer\n<</Root 1 0 R>>\n%%EOF\n"
+def _active(data: bytes):
+    return next(f for f in ON.validate_bytes(data, "a.pdf").findings if f.check == "active_content")
 
 
-def stream(dictionary: bytes, eol: bytes = b"\n", data: bytes = INNER) -> bytes:
-    return dictionary + b"\nstream" + eol + data + b"\nendstream"
+@pytest.mark.parametrize(
+    "filt",
+    [
+        b" 3 0 R",  # the filter is another object
+        b"[3 0 R]",  # an array holding a reference
+        b"%comment\n/FlateDecode",  # a comment in the dictionary
+        b"/Fl",  # the abbreviation
+        b"[/FlateDecode]",
+    ],
+)
+def test_object_stream_filter_however_written(filt):
+    data = build_pdf(b"/FlateDecode", packed=(JS,), objstm_filter=filt)
+    assert not _active(data).passed
 
 
-CATALOG = b"<</Type/Catalog/OpenAction 3 0 R>>"
+def test_endstream_inside_compressed_data_is_not_the_end():
+    # zlib output that happens to contain "endstream": the stream's length decides.
+    data = build_pdf(packed=(JS,), encode=lambda raw: zlib.compress(raw) + b"endstream")
+    assert not _active(data).passed
 
 
-def failed(data: bytes) -> bool:
-    return any(
-        f.check == "active_content" and not f.passed
-        for f in ON.validate_bytes(data, "a.pdf").findings
-    )
+@pytest.mark.parametrize("eol", [b"\x0c\n", b" ", b" \n", b"\r"])
+def test_unusual_stream_keyword_endings_fail(eol):
+    data = build_pdf(packed=(JS,)).replace(b">>stream\n", b">>stream" + eol, 1)
+    assert not _active(data).passed
 
 
-@pytest.mark.parametrize("eol", [b"\n", b"\r\n", b"\r", b" \n", b"\t\r\n"])
-def test_any_stream_keyword_line_ending(eol):
-    assert failed(pdf(CATALOG, stream(b"<</Type/ObjStm/N 1/First 4/Filter/FlateDecode>>", eol)))
+def test_active_dictionary_after_an_unrelated_obj_word_fails():
+    data = build_pdf(b"<</Note(obj) /OpenAction<</S/JavaScript/JS(x)>>>>")
+    assert not _active(data).passed
 
 
-def test_an_object_stream_without_its_type_is_still_read():
-    assert failed(pdf(CATALOG, stream(b"<</N 1/First 4/Filter/FlateDecode>>")))
+def test_ordinary_objects_pass():
+    image = b"<</Type/XObject/Subtype/Image/Width 1/Height 1/Length 1>>stream\n\x00\nendstream"
+    assert _active(build_pdf(image, packed=(b"<</Type/Font/Subtype/Type1>>",))).passed
 
 
-@pytest.mark.parametrize("key", [b"/Filter", b"/F", b"/DecodeParms", b"/DP"])
-def test_a_stream_whose_filter_is_a_reference_fails_closed(key):
-    data = pdf(CATALOG, stream(b"<</Type/ObjStm/N 1/First 4" + key + b" 9 0 R>>"), b"/FlateDecode")
-    assert failed(data)
+def test_a_pdf_without_cross_reference_data_fails_closed():
+    assert not _active(b"%PDF-1.7\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n").passed
 
 
-def test_a_filter_reference_on_an_untyped_stream_fails_closed():
-    assert failed(pdf(CATALOG, stream(b"<</N 1/First 4/Filter 9 0 R>>"), b"/FlateDecode"))
+def test_too_many_objects_fails_closed(monkeypatch):
+    from upload_sentinel.validators import pdf_active
+
+    monkeypatch.setattr(pdf_active, "MAX_OBJECTS", 10)
+    finding = _active(build_pdf(*[b"<<>>"] * 20))
+    assert not finding.passed and "objects" in finding.message
 
 
-def test_ordinary_streams_still_pass():
-    image = stream(b"<</Type/XObject/Subtype/Image/Width 1/Height 1/Length 9 0 R>>", data=b"\x00")
-    fonts = stream(b"<</Filter/FlateDecode/N 3>>", data=zlib.compress(b"icc"))
-    assert not failed(pdf(b"<</Type/Catalog>>", image, fonts))
+def test_qpdf_limits_are_lowered_never_raised():
+    from pikepdf import settings
+
+    from upload_sentinel.validators.pdf_active import set_qpdf_limits
+
+    before = settings.set_qpdf_limits(flate_max_memory=0)  # 0 is unlimited
+    try:
+        set_qpdf_limits(10**8)
+        assert settings.get_qpdf_limits()["flate_max_memory"] == 10**8
+        settings.set_qpdf_limits(flate_max_memory=1000)
+        set_qpdf_limits(10**8)
+        assert settings.get_qpdf_limits()["flate_max_memory"] == 1000
+    finally:
+        settings.set_qpdf_limits(**before)
