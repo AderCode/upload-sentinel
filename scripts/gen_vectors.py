@@ -1197,6 +1197,26 @@ def build_cases() -> None:
         ),
     ]:
         case(s, cid, desc, "a.pdf", data, AC)
+    # Files that read as two kinds of document, and a ZIP of PDFs that is only a ZIP.
+    ACK = pol(allowed=[".rtf", ".docx", ".zip"], magic=False, filename=False, active=True)
+    mini_types = b'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
+    pkg = [("[Content_Types].xml", mini_types), ("word/document.xml", b"<w/>")]
+    first_pdf = build_pdf()
+    polyglot = io.BytesIO()
+    with zipfile.ZipFile(polyglot, "w", zipfile.ZIP_STORED) as zf:
+        for name, body in [("a.pdf", first_pdf), *pkg]:
+            zf.writestr(zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0)), body)
+        zf.comment = first_pdf[first_pdf.rindex(b"startxref") :]
+    big_pdf = build_pdf(b"<</A (" + b"x" * 500 + b")>>")
+    for cid, desc, name, data in (
+        ("zip_package_named_rtf", "an Office package named .rtf reads as RTF and ZIP",
+         "report.rtf", make_zip(pkg)),
+        ("package_that_is_a_pdf", "an Office package whose first entry is a PDF a reader finds",
+         "report.docx", polyglot.getvalue()),
+        ("zip_of_stored_pdfs_ok", "a ZIP of stored PDFs is judged as a ZIP, the PDFs inside it",
+         "papers.zip", make_zip([("a.pdf", first_pdf), ("b.pdf", big_pdf)], compress=False)),
+    ):  # fmt: skip
+        case(s, cid, desc, name, [h(data.hex())], ACK)
     case(
         s,
         "pdf_named_txt",
@@ -1865,6 +1885,9 @@ def build_cases() -> None:
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
         *((cid, desc, data + b"x" * 512) for cid, desc, data in lenient_tars),
         ("text_ok", "an ordinary text file of several blocks", b"meeting notes, line\n" * 600),
+        ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",
+         struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
+         + b"A" * 8 + b"x" * 100),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
     case(
