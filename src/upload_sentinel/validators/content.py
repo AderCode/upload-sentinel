@@ -441,7 +441,10 @@ def _zip64_end_record(data: bytes, eocd: int) -> tuple[int, int, int, int, int, 
 _LOCAL_SIGNATURE = b"PK\x03\x04"
 _LOCAL_HEADER_SIZE = 30
 _DATA_DESCRIPTOR_SIZES = (12, 16, 20, 24)  # with/without the PK\x07\x08 signature, 32/64-bit
-_FLAGS_THAT_MATTER = 0x1 | 0x8 | 0x800  # encrypted, data descriptor, UTF-8 names
+_FLAGS_THAT_MATTER = 0x1 | 0x8 | 0x20 | 0x40 | 0x800  # local and directory must agree on these
+# Entries no reader here can open: encrypted (0), patched data (5), strong encryption (6), and a
+# directory marked encrypted (13). Refused before anything reads an entry, whatever the sizes.
+_UNREADABLE_FLAGS = 0x1 | 0x20 | 0x40 | 0x2000
 _ZIP64_MARKER = 0xFFFFFFFF
 
 
@@ -892,6 +895,9 @@ class ContentValidator:
             # Anything we cannot parse cleanly is rejected (parsers disagree on junk).
             return _Untrusted("File has an archive extension but is not a valid ZIP archive")
 
+        if any(e.flag_bits & _UNREADABLE_FLAGS for e in entries):
+            return _Untrusted("Archive has encrypted or patched entries, which cannot be inspected")
+
         # Data before the first entry or after the end record lets two readers see two different
         # archives: a reader that takes the last end record (Python, unzip) and one that walks
         # the entries in file order. A real document or archive has neither.
@@ -997,7 +1003,10 @@ class ContentValidator:
         RTF), and so does a file with one inside it; legacy binary Office files cannot be
         checked, so they fail."""
         budget = [min(self.max_decompress_size, self.max_decompress_ratio * len(data))]
-        is_document, reason = self._active_in(data, ext, 1, budget)
+        try:
+            is_document, reason = self._active_in(data, ext, 1, budget)
+        except Exception:  # noqa: BLE001 - a document that cannot be read is never a pass
+            is_document, reason = True, "it could not be read"
         if reason is None and not is_document:
             return []  # not a document, and no active document inside
         if reason is not None:
