@@ -2354,6 +2354,60 @@
    }
   },
   {
+   "id": "content_archive/renamed_lzma_huge_dictionary",
+   "description": "raw LZMA with a dictionary too large to try",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "5dfeffffffffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_not_inspected",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/cpio_magic_in_text_ok",
    "description": "text that starts with 070701",
    "policy": {

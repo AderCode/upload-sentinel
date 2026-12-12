@@ -133,6 +133,10 @@ _LZMA_DICT_SIZES = frozenset(
 
 _LZMA_TRIAL_INPUT = 1 << 16
 _LZMA_TRIAL_OUTPUT = 256
+# The trial decode reserves the stream's dictionary; past this it is not tried, and the
+# header alone decides (fail closed).
+_LZMA_TRIAL_DICT = 8 << 20
+_LZMA_TRIAL_MEMORY = 16 << 20
 
 
 def _is_lzma_alone(data: bytes) -> bool:
@@ -141,8 +145,8 @@ def _is_lzma_alone(data: bytes) -> bool:
     range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
     from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
     of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
-    if decoding its first 64 KiB gives 256 bytes, or a whole non-empty stream, without
-    error."""
+    if its dictionary is over 8 MiB (too large to try, so it fails closed), or if decoding its
+    first 64 KiB gives 256 bytes, or a whole non-empty stream, without error."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
@@ -155,9 +159,13 @@ def _is_lzma_alone(data: bytes) -> bool:
         return True
     if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
         return False  # a zero start code decodes zeros without error, so it proves nothing
-    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE)
+    if dict_size > _LZMA_TRIAL_DICT:
+        return True  # a decoder would reserve the whole dictionary to try it: fail closed
+    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE, memlimit=_LZMA_TRIAL_MEMORY)
     try:
         out = decoder.decompress(data[:_LZMA_TRIAL_INPUT], _LZMA_TRIAL_OUTPUT)
+    except MemoryError:
+        return True
     except lzma.LZMAError:
         return False
     return len(out) >= _LZMA_TRIAL_OUTPUT or (decoder.eof and len(out) > 0)
@@ -257,9 +265,12 @@ _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES
 _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
 _SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
 
-# An element that runs script or embeds another document, under any namespace prefix.
+# An element that runs script or embeds another document, under any namespace prefix (any
+# bytes but white space, "<", ">", "/", "=", quotes and ":", non-ASCII included).
 _SVG_ACTIVE_RE = re.compile(
-    rb"<(?:[a-z0-9_.-]+:)?("
+    rb"<(?:[^"
+    + _WS
+    + rb"<>/=\"':]+:)?("
     + b"|".join(re.escape(e.encode("ascii")) for e in _RULES["svg_active_elements"])
     + rb")(?=["
     + _WS
@@ -272,6 +283,32 @@ _SVG_EVENT_RUN_RE = re.compile(
 _SVG_NAME_START = frozenset(ASCII_WHITESPACE.encode("ascii") + b"/\"'")
 # Numeric character references (";" optional, as HTML parsers accept), decoded before URL checks.
 _CHAR_REF_RE = re.compile(rb"&#(x[0-9a-f]+|[0-9]+);?")
+# Markup declarations, which only an internal DTD subset holds: they can give elements default
+# attributes (an event handler) and define entities.
+_SVG_DECLARATION_RE = re.compile(rb"<!(?:entity|attlist|element|notation)")
+
+
+def _has_internal_subset(lowered: bytes) -> bool:
+    """True if a document type declaration has an internal subset ("[" before its ">").
+
+    Each "<!doctype" is judged by the next ">" and "["; every later one before that ">" has
+    the same answer, so the search resumes after it and the time stays linear."""
+    i = lowered.find(b"<!doctype")
+    while i != -1:
+        end = lowered.find(b">", i)
+        bracket = lowered.find(b"[", i, end if end != -1 else len(lowered))
+        if bracket != -1:
+            return True
+        if end == -1:
+            return False
+        i = lowered.find(b"<!doctype", end)
+    return False
+
+
+# XML defines only these five named references; any other is an error to an XML parser and a
+# character to an HTML one (&colon;), and a document type's public identifier can make a
+# browser load HTML's set, so the scan cannot tell what it means.
+_SVG_NAMED_REF_RE = re.compile(rb"&(?!(?:amp|lt|gt|quot|apos);)[a-z]")
 _XML_DECL_ENCODING_RE = re.compile(
     rb"<\?xml[^>]*?encoding[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']"
 )
@@ -1424,8 +1461,13 @@ class ContentValidator:
             _SVG_ENCODINGS
         ):
             unreadable("it declares an encoding the scan cannot read")
-        if b"<!entity" in lowered:
-            unreadable("it declares XML entities, which can rebuild text the scan cannot see")
+        if _SVG_DECLARATION_RE.search(lowered) or _has_internal_subset(lowered):
+            unreadable(
+                "it has an internal DTD subset, which can add attributes or entities the scan "
+                "cannot see"
+            )
+        if _SVG_NAMED_REF_RE.search(lowered):
+            unreadable("it uses a named character reference XML does not define")
 
         threats: list[str] = [
             f"<{name.decode('ascii')}> element"

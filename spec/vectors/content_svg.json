@@ -989,6 +989,11 @@
       "check": "svg_encoding",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
@@ -1331,6 +1336,378 @@
     "data": [
      {
       "text": "<svg onload=\"alert(1)\"/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": false,
+      "severity": "critical"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/attlist_default",
+   "description": "an ATTLIST default attribute fails closed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<!DOCTYPE svg [<!ATTLIST svg onload CDATA \"alert(1)\">]><svg/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/doctype_subset",
+   "description": "an internal DTD subset fails closed, even with only a comment",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<!DOCTYPE svg [ <!-- x --> ]><svg/>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/xhtml_doctype_named_ref",
+   "description": "an XHTML public identifier and an HTML named reference",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<!DOCTYPE svg PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"x.dtd\"><svg><set to=\"javascript&colon;alert(1)\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/html_named_ref",
+   "description": "a named reference XML does not define fails closed",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg><set to=\"javascript&colon;alert(1)\"/></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_encoding",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/xml_named_refs",
+   "description": "the five XML named references pass",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>&amp;&lt;&gt;&quot;&apos;</text></svg>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "svg_script",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_svg/non_ascii_prefix",
+   "description": "a script element under a non-ASCII prefix",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".svg",
+       ".html",
+       ".htm",
+       ".xhtml"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.svg",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<svg xmlns=\"http://www.w3.org/2000/svg\"><é:script>alert(1)</é:script></svg>"
      }
     ]
    },
