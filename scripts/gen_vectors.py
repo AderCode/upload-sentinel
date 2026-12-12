@@ -2195,6 +2195,23 @@ def build_cases() -> None:
         bmp_of(10, -11),
         PX,
     )
+
+    def png_chunk(kind: bytes, body: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        )
+
+    png_ihdr = [png_chunk(b"IHDR", struct.pack(">IIBBBBB", w, w, 8, 0, 0, 0, 0)) for w in (1, 20)]
+    jpeg_sof = [
+        b"\xff\xc0\x00\x0b\x08" + struct.pack(">HH", w, w) + b"\x01\x01\x11\x00" for w in (1, 20)
+    ]
+    for cid, desc, ext, data in [
+        ("png_second_ihdr", "a second IHDR before the image data is unreadable", "a.png",
+         b"\x89PNG\r\n\x1a\n" + png_ihdr[0] + png_ihdr[1] + png_chunk(b"IDAT", b"")),
+        ("jpeg_stuffed_marker", "FF 00 before the frame header is unreadable", "a.jpg",
+         b"\xff\xd8\xff\x00\x00\x06\xff\xe0\x00\x0f" + jpeg_sof[0] + jpeg_sof[1]),
+    ]:  # fmt: skip
+        case(s, cid, desc, ext, [h(data.hex())], PX)
     case(
         s,
         "tiff_largest_page",

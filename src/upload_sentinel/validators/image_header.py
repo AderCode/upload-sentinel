@@ -13,6 +13,10 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _JPEG_SOF = frozenset(
     (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
 )
+# Markers that carry a length before a frame header: the frame headers, DHT, JPG, DAC, the
+# table and restart-interval markers, APPn, JPGn and COM. Anything else there (00, a stuffed
+# byte decoders scan past; RSTn; TEM; reserved; a second SOI) is unreadable.
+_JPEG_WITH_LENGTH = frozenset(range(0xC0, 0xD0)) | frozenset(range(0xDB, 0xFF)) - {0xFF}
 _MAX_GIF_BLOCKS = 100_000
 _MAX_JPEG_SEGMENTS = 10_000
 _MAX_TIFF_IFDS = 1_000
@@ -32,9 +36,21 @@ def _u(data: bytes, offset: int, fmt: str) -> int:
 
 
 def _png(data: bytes) -> tuple[int, int]:
+    """IHDR first; then the chunks up to the first IDAT (or the end of the data) are walked,
+    since a decoder takes the size from a later IHDR: a second one makes it unreadable."""
     if data[:8] != _PNG_SIGNATURE or _u(data, 8, ">I") != 13 or data[12:16] != b"IHDR":
         raise _UnreadableError
-    return _u(data, 16, ">I"), _u(data, 20, ">I")
+    size = _u(data, 16, ">I"), _u(data, 20, ">I")
+    p = 8 + 12 + 13
+    while p + 8 <= len(data):
+        length = _u(data, p, ">I")
+        kind = data[p + 4 : p + 8]
+        if kind == b"IDAT":
+            break
+        if kind == b"IHDR":
+            raise _UnreadableError
+        p += 12 + length
+    return size
 
 
 def _gif_sub_blocks(data: bytes, p: int) -> int:
@@ -84,9 +100,7 @@ def _jpeg(data: bytes) -> tuple[int, int]:
             p += 1
         marker = _u(data, p, "B")
         p += 1
-        if 0xD0 <= marker <= 0xD7 or marker == 0x01:  # no length
-            continue
-        if marker in (0xD9, 0xDA):  # end of image or start of scan before a frame header
+        if marker not in _JPEG_WITH_LENGTH:
             raise _UnreadableError
         length = _u(data, p, ">H")
         if length < 2:
