@@ -133,10 +133,10 @@ _LZMA_DICT_SIZES = frozenset(
 
 _LZMA_TRIAL_INPUT = 1 << 16
 _LZMA_TRIAL_OUTPUT = 256
-# The trial decode reserves the stream's dictionary; past this it is not tried, and the
-# header alone decides (fail closed).
+# The trial decode uses a dictionary of at most this size, whatever the header declares: the
+# first 256 bytes of output can only refer back into themselves, so a larger dictionary
+# would decode them the same and only cost memory.
 _LZMA_TRIAL_DICT = 8 << 20
-_LZMA_TRIAL_MEMORY = 16 << 20
 
 
 def _is_lzma_alone(data: bytes) -> bool:
@@ -145,8 +145,8 @@ def _is_lzma_alone(data: bytes) -> bool:
     range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
     from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
     of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
-    if its dictionary is over 8 MiB (too large to try, so it fails closed), or if decoding its
-    first 64 KiB gives 256 bytes, or a whole non-empty stream, without error."""
+    if decoding its first 64 KiB gives 256 bytes (or all of a smaller declared size), or a whole
+    non-empty stream, without error. The trial never reserves a dictionary over 8 MiB."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
@@ -159,16 +159,24 @@ def _is_lzma_alone(data: bytes) -> bool:
         return True
     if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
         return False  # a zero start code decodes zeros without error, so it proves nothing
-    if dict_size > _LZMA_TRIAL_DICT:
-        return True  # a decoder would reserve the whole dictionary to try it: fail closed
-    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE, memlimit=_LZMA_TRIAL_MEMORY)
+    # Decode the stream body as raw LZMA1 with a small dictionary (see _LZMA_TRIAL_DICT), never
+    # reserving the declared one. With a known size, a decoder stops after that many bytes.
+    want = _LZMA_TRIAL_OUTPUT if usize == 2**64 - 1 else min(_LZMA_TRIAL_OUTPUT, usize)
+    lzma1 = {
+        "id": lzma.FILTER_LZMA1,
+        "dict_size": min(dict_size, _LZMA_TRIAL_DICT),
+        "lc": lc,
+        "lp": lp,
+        "pb": data[0] // 45,
+    }
+    decoder = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[lzma1])
     try:
-        out = decoder.decompress(data[:_LZMA_TRIAL_INPUT], _LZMA_TRIAL_OUTPUT)
+        out = decoder.decompress(data[13:_LZMA_TRIAL_INPUT], want)
     except MemoryError:
         return True
     except lzma.LZMAError:
         return False
-    return len(out) >= _LZMA_TRIAL_OUTPUT or (decoder.eof and len(out) > 0)
+    return len(out) >= want or (decoder.eof and len(out) > 0)
 
 
 def _octal_field(field: bytes) -> int | None:
