@@ -1,3 +1,5 @@
+<!-- Keep these four sections, in this order: CI checks them. Add your own sections after them if you like. -->
+
 ## What and why
 
 <!-- One logical change. What does it do, and why? Call out any behaviour change (a check now fails, a severity changed). -->
@@ -21,3 +23,5 @@
 <!-- Where to look hardest, anything you are unsure about, and what you checked by hand. -->
 
 <!-- If spec/vectors/ changed, paste `python scripts/review_vectors.py` here. -->
+
+<!-- Your own sections, if any, go here. -->

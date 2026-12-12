@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/AderCode/upload-sentinel/security/advisories/new
+    about: A file that gets past a check, a crash, or anything else an attacker could use. Never in a public issue; see SECURITY.md.

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something works differently from the README or the spec, and it is not a security problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problems go elsewhere.** If a file gets past a check it should fail, the library crashes or hangs on an input, or an attacker could use what you found, report it privately: **Security → Report a vulnerability** (see SECURITY.md). Please do not describe it here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Paste the output of `upload-sentinel scan --json` if you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest steps, policy and input that show it. Describe or generate the file rather than attaching anything sensitive.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Upload Sentinel version
+      placeholder: "upload-sentinel --version"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version and operating system
+      placeholder: "Python 3.13, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: This is not a security problem (those go to Security → Report a vulnerability)
+          required: true
+        - label: I searched the open and closed issues
+          required: true

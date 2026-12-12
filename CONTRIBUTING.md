@@ -226,6 +226,17 @@ A published tag is immutable, so a patch is always a new tag, never a moved one.
 
 `ruff` enforces formatting, import order and a set of lint rules (including the `flake8-bandit` security rules); `mypy` runs in strict mode. Line length is 100. Public functions need type annotations and short docstrings that say what they guarantee, not how they work.
 
+## Pull request descriptions
+
+Every description starts from [the template](.github/pull_request_template.md), so reviewers find the same things in the same place:
+
+1. **What and why:** the change and its reason; call out any behaviour change.
+2. **Checklist:** keep every item, and tick the ones that apply.
+3. **Abuse review:** what you tried and measured (below).
+4. **Notes for reviewers:** where to look hardest, what you checked by hand, and the `scripts/review_vectors.py` output if vectors changed.
+
+Add any sections of your own after these. CI checks that the four are there, in order, with the first and third filled in. GitHub fills in the template when you open a pull request on the website; with the API or another tool, copy it in.
+
 ## Abuse review
 
 Every pull request is reviewed as an attacker would use it before it is merged, by its author and by its reviewer. Fill in the **Abuse review** section of the pull request with what you tried and measured; CI fails a pull request whose section is empty. Questions to answer, with a measurement or a test rather than a guess:

@@ -1,0 +1,31 @@
+name: Feature request
+description: A check, format, option or integration you would like added.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it could work. Link the OWASP or ASVS guidance it relates to, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: If this is about a file that gets past a check, I reported it privately instead (Security → Report a vulnerability)
+          required: true
+        - label: I searched the open and closed issues
+          required: true
