@@ -888,7 +888,9 @@ class ContentValidator:
                     "block_active_content needs pikepdf to read PDFs: "
                     "pip install 'upload-sentinel[pdf]'"
                 ) from exc
-            set_qpdf_limits(self.max_decompress_size)
+            # Process-wide, so set from the default, not this validator's own limit: the total
+            # this validator allows is enforced by its own budget.
+            set_qpdf_limits(MAX_DECOMPRESS_SIZE)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.

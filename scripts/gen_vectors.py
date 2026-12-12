@@ -1127,6 +1127,30 @@ def build_cases() -> None:
             [t("%PDF-1.7\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n")],
         ),
         (
+            "pdf_lzw_escaped_name",
+            "an object stream filter spelled /LZW#44ecode is LZW",
+            pdf_doc(packed=(b"<<>>",), objstm_filter=b"/LZW#44ecode", encode=lambda b: b),
+        ),
+        (
+            "pdf_associated_file",
+            "a file specification with /EF reached through /AF",
+            pdf_doc(
+                b"<</Type/Filespec/F(a.txt)/EF<</F 4 0 R>>>>",
+                b"<</Length 1>>stream\nx\nendstream",
+                catalog=b"/AF[3 0 R]",
+            ),
+        ),
+        (
+            "pdf_submit_form",
+            "an action that submits form data",
+            pdf_doc(b"<</S/SubmitForm/F(https://example.invalid/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
+            "pdf_uri_link_ok",
+            "a link to a web address is not active content",
+            pdf_doc(b"<</S/URI/URI(https://example.com/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
             "pdf_lookalike_names",
             "/JSON and /Launcher are not active names",
             pdf_doc(catalog=b"/JSON 1/Launcher 2"),

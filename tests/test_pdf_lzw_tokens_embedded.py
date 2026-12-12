@@ -1,0 +1,85 @@
+"""PDF bounds that hold as QPDF reads the file: LZW is refused however its name is spelled,
+the values QPDF would parse are counted before it parses them, and every way of embedding a
+file counts as one."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from tests.pdfbuild import build_pdf
+from upload_sentinel import UploadSentinel
+from upload_sentinel.validators import pdf_active
+
+ON = UploadSentinel(allowed_extensions=[".pdf"], block_active_content=True)
+
+
+def _active(data: bytes):
+    return next(f for f in ON.validate_bytes(data, "a.pdf").findings if f.check == "active_content")
+
+
+@pytest.mark.parametrize("name", [b"/LZW#44ecode", b"/#4cZWDecode", b"/#4C#5A#57"])
+def test_lzw_spelled_with_escapes_is_refused(name):
+    data = build_pdf(packed=(b"<<>>",), objstm_filter=name, encode=lambda b: b)
+    finding = _active(data)
+    assert not finding.passed and "LZW" in finding.message
+
+
+def test_an_object_stream_whose_filter_is_lzw_through_a_reference_is_refused():
+    # Object 3 holds the name; the escaped spelling keeps it out of a plain byte search.
+    data = build_pdf(b"/LZW#44ecode", packed=(b"<<>>",), objstm_filter=b" 3 0 R", encode=bytes)
+    assert "LZW" in _active(data).message
+
+
+def test_too_many_values_fail_closed_before_qpdf_parses_them(monkeypatch):
+    monkeypatch.setattr(pdf_active, "MAX_TOKENS", 1000)
+    finding = _active(build_pdf(b"<</X [" + b"0 " * 2000 + b"]>>"))
+    assert not finding.passed and "values" in finding.message
+
+
+def test_values_inside_object_streams_count_too(monkeypatch):
+    monkeypatch.setattr(pdf_active, "MAX_TOKENS", 1000)
+    finding = _active(build_pdf(packed=(b"[" + b"0 " * 2000 + b"]",)))
+    assert not finding.passed and "values" in finding.message
+
+
+def test_a_huge_array_is_refused_quickly():
+    data = build_pdf(b"<</X [" + b"0 " * 1_100_000 + b"]>>")
+    start = time.process_time()
+    finding = _active(data)
+    assert not finding.passed
+    assert time.process_time() - start < 2
+
+
+EF = b"<</Type/Filespec/F(a.txt)/EF<</F 4 0 R>>>>"
+FILE = b"<</Length 1>>stream\nx\nendstream"
+
+
+@pytest.mark.parametrize(
+    "objs,catalog",
+    [
+        ((EF, FILE), b"/AF[3 0 R]"),  # associated file, no /Type /EmbeddedFile anywhere
+        (
+            (b"<</Type/Annot/Subtype/FileAttachment/FS 4 0 R>>", EF.replace(b"4 0", b"5 0"), FILE),
+            b"",
+        ),
+        ((b"<</S/SubmitForm/F(https://example.invalid/)>>",), b"/OpenAction 3 0 R"),
+        ((b"<</S/ImportData/F(x.fdf)>>",), b"/OpenAction 3 0 R"),
+    ],
+)
+def test_embedded_files_and_form_actions_fail(objs, catalog):
+    assert not _active(build_pdf(*objs, catalog=catalog)).passed
+
+
+@pytest.mark.parametrize("action", [b"/URI/URI(https://example.com/)", b"/GoTo/D[2 0 R/Fit]"])
+def test_links_and_navigation_pass(action):
+    assert _active(build_pdf(b"<</S" + action + b">>", catalog=b"/OpenAction 3 0 R")).passed
+
+
+def test_qpdf_flate_limit_stops_an_object_stream_bomb():
+    # 150 MB of spaces in about 150 KB: qpdf's per-stream limit (100 MB) stops decoding.
+    data = build_pdf(packed=(b"<<>>" + b" " * (150 << 20),))
+    start = time.process_time()
+    assert not _active(data).passed
+    assert time.process_time() - start < 3

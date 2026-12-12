@@ -4,8 +4,9 @@ Every object is read through QPDF, objects inside object streams included, with 
 QPDF decodes; a PDF that is encrypted, or that QPDF cannot open or read without a warning (a
 damaged file it would have to repair), fails closed, since another reader may see it
 differently. The work is bounded: QPDF's decoding memory limits are lowered to the archive
-budget, object streams are decoded at most to that budget in total, and the object count is
-capped.
+budget, object streams are decoded at most to that budget in total (never with LZW, which QPDF
+decodes without a memory limit), and the objects and the values QPDF would parse are counted
+before it parses them.
 """
 
 from __future__ import annotations
@@ -22,11 +23,23 @@ ACTIVE_NAMES = frozenset(n.encode("latin-1") for n in _RULES["pdf_names"])
 # name with its escapes already decoded.
 _STRING = re.compile(rb"\((?:[^\\()]|\\.)*\)|<[0-9A-Fa-f]*>", re.DOTALL)
 _NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]+)")
-MAX_OBJECTS = 250_000  # objects in the cross-reference data
-MAX_CONTAINER = 1_000_000  # items in one array or dictionary (qpdf's parser limit)
-# QPDF has no memory limit for LZW, so a PDF that names it anywhere outside its compressed
-# data (where a cross-reference or object stream would name it) is not decoded at all.
-_LZW = re.compile(rb"/LZW(?:Decode)?(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$)")
+MAX_OBJECTS = 100_000  # objects in the cross-reference data
+# Tokens QPDF may parse into objects, in the file outside stream data and in every object
+# stream: QPDF holds each as an object (about 200 bytes), so this bounds its memory.
+MAX_TOKENS = 1_000_000
+_RAW_NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]*)")
+_HEX_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
+# QPDF has no memory limit for LZW, so a PDF that names it (escapes decoded) where QPDF could
+# use it is not decoded at all.
+_LZW_NAMES = frozenset({b"LZWDecode", b"LZW"})
+# Stream data (skipped when counting tokens) and the tokens QPDF turns into objects. Strings
+# with unescaped nested parentheses, and comments, are over-counted, which is only stricter.
+_STREAM_DATA = re.compile(rb"(?<![A-Za-z])stream(?:\r\n|\r|\n).*?endstream", re.DOTALL)
+_TOKEN = re.compile(
+    rb"\((?:[^\\()]|\\.)*\)|<[0-9A-Fa-f\s]*>|<<|>>|[\[\]{}]"
+    rb"|/[^\x00\t\n\f\r ()<>\[\]{}/%]*|[^\x00\t\n\f\r ()<>\[\]{}/%]+",
+    re.DOTALL,
+)
 
 
 class _Unreadable(Exception):  # noqa: N818
@@ -34,9 +47,9 @@ class _Unreadable(Exception):  # noqa: N818
 
 
 def set_qpdf_limits(max_bytes: int) -> None:
-    """Lower qpdf's process-wide decoding limits to ``max_bytes`` per stream and its container
-    size limit, where they are unlimited or higher; never raise one that is lower. Raises
-    ImportError if this pikepdf cannot set them."""
+    """Lower qpdf's process-wide decoding memory limits to ``max_bytes`` per stream, where they
+    are unlimited or higher; never raise one that is lower. Raises ImportError if this pikepdf
+    cannot set them."""
     from pikepdf import settings
 
     if not hasattr(settings, "set_qpdf_limits"):
@@ -51,7 +64,6 @@ def set_qpdf_limits(max_bytes: int) -> None:
         "tiff_max_memory": max_bytes,
         "run_length_max_memory": max_bytes,
         "dct_max_memory": max_bytes,
-        "parser_max_container_size": MAX_CONTAINER,
     }
     lower: dict[str, Any] = {
         k: v for k, v in wanted.items() if current.get(k) in (0, None) or current[k] > v
@@ -71,18 +83,49 @@ def _names(obj: Any) -> set[bytes]:
     return set(_NAME.findall(_STRING.sub(b" ", text)))
 
 
+def _raw_names(data: bytes) -> set[bytes]:
+    """Every name in the raw bytes, ``#xx`` escapes decoded as QPDF decodes them."""
+    names = set(_RAW_NAME.findall(data))
+    escaped = {n for n in names if b"#" in n}
+    return (names - escaped) | {
+        _HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), n) for n in escaped
+    }
+
+
+def _tokens(data: bytes, limit: int = MAX_TOKENS) -> int:
+    """Tokens in ``data``, counted up to one past ``limit`` (no list of them is built)."""
+    n = 0
+    for _ in _TOKEN.finditer(data):
+        n += 1
+        if n > limit:
+            break
+    return n
+
+
+def _filters(stream: Any) -> set[str]:
+    """The filter names of a stream, as QPDF resolves them (a name or an array of names)."""
+    import pikepdf
+
+    value = stream.stream_dict.get("/Filter")
+    items = list(value) if isinstance(value, pikepdf.Array) else [value]
+    return {str(v) for v in items if isinstance(v, pikepdf.Name)}
+
+
 def pdf_active_content(data: bytes, budget: int) -> str | None:
     """Why this PDF counts as active (or cannot be checked), or None if nothing listed is in
     it. ``budget`` is the bytes object streams may decode to, in total."""
     import pikepdf
 
-    if _LZW.search(data):
+    if _LZW_NAMES & _raw_names(data):
         return "it uses LZW compression, which this check does not decode"
+    tokens = MAX_TOKENS - _tokens(_STREAM_DATA.sub(b" ", data))
+    if tokens < 0:
+        return f"it has more than {MAX_TOKENS:,} values to check"
     try:
         with pikepdf.open(
             io.BytesIO(data), attempt_recovery=False, inherit_page_attributes=False
         ) as pdf:
-            return _check(pdf, budget)
+            return _check(pdf, budget, tokens)
     except pikepdf.PasswordError:
         return "the PDF is encrypted, so its objects cannot be read"
     except _Unreadable as e:
@@ -91,7 +134,7 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
         return "the PDF cannot be read"
 
 
-def _check(pdf: Any, budget: int) -> str | None:
+def _check(pdf: Any, budget: int, tokens: int) -> str | None:
     import pikepdf
 
     if pdf.is_encrypted:
@@ -104,9 +147,15 @@ def _check(pdf: Any, budget: int) -> str | None:
         stream = pdf.get_object(num, 0)
         if not isinstance(stream, pikepdf.Stream):
             raise _Unreadable("an object stream cannot be read")
-        budget -= len(stream.read_bytes())
+        if _filters(stream) & {"/LZWDecode", "/LZW"}:
+            raise _Unreadable("it uses LZW compression, which this check does not decode")
+        decoded = stream.read_bytes()
+        budget -= len(decoded)
         if budget < 0:
             raise _Unreadable("its object streams are too large to read")
+        tokens -= _tokens(decoded, tokens)
+        if tokens < 0:
+            raise _Unreadable(f"it has more than {MAX_TOKENS:,} values to check")
     found: set[bytes] = _names(pdf.trailer)
     for (num, gen), entry in xref.items():
         if entry.type in (1, 2):
