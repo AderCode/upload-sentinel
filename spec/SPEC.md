@@ -83,7 +83,10 @@ dangerous list. Defaults:
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
 "all defaults". `file_size.max` is bytes or `<number><unit>` with unit `B|KB|MB|GB`
 (case-insensitive, binary multiples, decimal numbers allowed, value truncated toward zero; a bare
-number means bytes; ASCII digits only; surrounding ASCII whitespace allowed).
+number means bytes; ASCII digits only; surrounding ASCII whitespace allowed). `file_size.max` and
+`content.max_unpacked_size` must come to at least 1 byte and at most `limits.max_size_setting`
+(2^53 bytes, the largest integer every JSON reader holds exactly); a larger value is an invalid
+policy.
 
 Validators that are enabled, in this order (the pipeline):
 

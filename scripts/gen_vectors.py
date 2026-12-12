@@ -865,6 +865,15 @@ def build_cases() -> None:
         SZ,
         declared_size=5000,
     )
+    # The largest limit a policy may set (limits.max_size_setting, 2^53 bytes).
+    case(
+        s,
+        "largest_setting",
+        "file_size.max at limits.max_size_setting (8388608GB) is valid; a small file passes",
+        "a.bin",
+        [rep("41", 10)],
+        pol(size="8388608GB", magic=False, content=False, filename=False),
+    )
     # No file_size section: the 10 MB default applies.
     D = pol(magic=False, content=False, filename=False)
     ten_mb = 10 * 1024 * 1024
