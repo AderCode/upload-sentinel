@@ -1962,6 +1962,17 @@ def build_cases() -> None:
             [h(make_zip_unicode_path(stored, shown).hex())],
             C,
         )
+    raw_utf8 = make_zip([("photoXXXgnp.txt", b"hi")]).replace(
+        b"photoXXXgnp", b"photo\xe2\x80\xaegnp"
+    )
+    case(
+        s,
+        "raw_utf8_name_without_flag",
+        "a name whose raw bytes are UTF-8 for U+202E, without the UTF-8 flag",
+        "a.zip",
+        [h(raw_utf8.hex())],
+        C,
+    )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
     p = appended.rfind(b"PK\x05\x06")
     disk1 = appended[: p + 4] + struct.pack("<HH", 1, 1) + appended[p + 8 :]
