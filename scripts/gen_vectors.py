@@ -2210,6 +2210,17 @@ def build_cases() -> None:
         [h(raw_utf8.hex())],
         C,
     )
+    raw_utf8_stray = make_zip([("phXtoXXXgnp.txt", b"hi")]).replace(
+        b"phXtoXXXgnp", b"ph\xfftoXXXgnp".replace(b"XXX", b"\xe2\x80\xae")
+    )
+    case(
+        s,
+        "raw_utf8_name_with_a_stray_byte",
+        "a raw UTF-8 U+202E in a name that also has a byte that is not UTF-8",
+        "a.zip",
+        [h(raw_utf8_stray.hex())],
+        C,
+    )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
     p = appended.rfind(b"PK\x05\x06")
     disk1 = appended[: p + 4] + struct.pack("<HH", 1, 1) + appended[p + 8 :]

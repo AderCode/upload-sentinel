@@ -47,6 +47,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- A ZIP entry name stored without the UTF-8 flag is also checked as UTF-8 when it holds UTF-8, even if another byte in it is not (that byte reads as U+FFFD), so one stray byte no longer hides an invisible or direction-changing character.
 - With `block_active_content`, OpenDocument packages are recognised and checked whatever way their entry names are spelled (`./`, `//`, `\`), and a flat OpenDocument file (`.fodt` and friends, or XML in the OpenDocument namespace under any name) fails if it holds scripts or macro bindings.
 - `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
 - A raw-LZMA-shaped header is always tried by decoding, whatever its dictionary size (only an empty or cut-off stream is judged by its header alone), so Kotlin builtins files in a `.jar` are no longer refused; and a stream whose range coder starts with zeros is recognised when it decodes to more than one repeated byte within its first 1 MiB.
