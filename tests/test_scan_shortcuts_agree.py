@@ -34,3 +34,26 @@ def test_both_agree_on_random_inputs(seed):
         data = b"".join(rng.choices(PIECES, k=rng.randint(0, 30)))
         assert _decode_char_refs(data) == straightforward_decode(data), data
         assert _names(data) == straightforward_names(data), data
+
+
+def test_a_very_long_character_reference_does_not_crash():
+    from upload_sentinel import UploadSentinel
+
+    s = UploadSentinel(allowed_extensions=[".svg"])
+    for ref in (b"&#" + b"9" * 5000 + b";", b"&#x" + b"f" * 5000 + b";"):
+        result = s.validate_bytes(b"<svg><a href='" + ref + b"'/></svg>", "a.svg")
+        assert not result.passed  # a non-fragment href, as before
+
+
+def test_leading_zeros_of_any_length_still_decode():
+    assert _decode_char_refs(b"&#" + b"0" * 6000 + b"106;") == b"j"
+    assert _decode_char_refs(b"&#x" + b"0" * 6000 + b"6a;") == b"j"
+
+
+@pytest.mark.parametrize("escapes", [10, 5000])
+def test_names_agree_with_few_or_many_escapes(escapes):
+    rng = random.Random(escapes)  # noqa: S311
+    parts = [b"/J#61va", b"/#4%X" % rng.randrange(16), b"/Plain", b"/N%d" % rng.randrange(99)]
+    chunk = b"".join(rng.choice(parts[:2]) for _ in range(escapes))
+    chunk += b"".join(rng.choice(parts[2:]) for _ in range(5000))
+    assert _names(chunk) == straightforward_names(chunk)

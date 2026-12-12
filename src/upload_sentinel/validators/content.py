@@ -325,18 +325,37 @@ def _find_xml_decl_encoding(lowered: bytes) -> bytes | None:
 _SVG_ENCODINGS = frozenset(e.encode("ascii") for e in _RULES["svg_allowed_encodings"])
 
 
+def _char_ref_code(ref: bytes) -> int | None:
+    """The code point a numeric reference names (``x41`` or ``65``), or None if it is above
+    the ASCII range by its length alone. Leading zeros are allowed, any number of them, and a
+    long number is never converted (Python refuses very long ones)."""
+    hex_ref = ref.startswith(b"x")
+    digits = (ref[1:] if hex_ref else ref).lstrip(b"0") or b"0"
+    if len(digits) > 8:
+        return None
+    return int(digits, 16 if hex_ref else 10)
+
+
 def _decode_char_refs(lowered: bytes) -> bytes:
     """Replace ASCII numeric character references with their byte, lowercased; drop the tab,
     newline and carriage return that URL parsers ignore. Other references stay as they are."""
-
     if b"&#" not in lowered:
         return lowered.translate(None, b"\t\n\r")
-    # Work out each distinct reference once: a file can hold millions of the same few.
-    table: dict[bytes, bytes] = {}
-    for ref in set(_CHAR_REF_RE.findall(lowered)):
-        code = int(ref[1:], 16) if ref.startswith(b"x") else int(ref)
-        table[ref] = bytes([code]).lower() if code < 128 else b""
-    return _CHAR_REF_RE.sub(lambda m: table[m[1]] or m[0], lowered).translate(None, b"\t\n\r")
+    # Remember the first few distinct references: a file can repeat the same few millions of
+    # times, and a bounded memo keeps a file of millions of different ones from costing memory.
+    memo: dict[bytes, bytes] = {}
+
+    def one(m: re.Match[bytes]) -> bytes:
+        ref = m[1]
+        out = memo.get(ref)
+        if out is None:
+            code = _char_ref_code(ref)
+            out = bytes([code]).lower() if code is not None and code < 128 else b""
+            if len(memo) < 1024:
+                memo[ref] = out
+        return out or m[0]
+
+    return _CHAR_REF_RE.sub(one, lowered).translate(None, b"\t\n\r")
 
 
 _EOCD_SIGNATURE = b"PK\x05\x06"

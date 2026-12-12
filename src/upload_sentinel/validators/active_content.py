@@ -45,10 +45,21 @@ def is_pdf(data: bytes, ext: str) -> bool:
     return ext == ".pdf" or b"%PDF-" in data[:_PDF_HEADER_WINDOW]
 
 
+def _decode_name(name: bytes) -> bytes:
+    return _HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), name)
+
+
 def _names(chunk: bytes) -> set[bytes]:
     """Every name in ``chunk``, with ``#xx`` escapes decoded as a reader decodes them."""
-    raw = set(_NAME.findall(chunk))  # distinct names first: decoding is the slow part
-    return {_HEX_ESCAPE.sub(lambda m: bytes([int(m[1], 16)]), n) if b"#" in n else n for n in raw}
+    if chunk.count(b"#") > 1024:
+        return {_decode_name(m[1]) for m in _NAME.finditer(chunk)}
+    # Few escapes: collect the distinct names first, then decode only the escaped ones.
+    names = {m[1] for m in _NAME.finditer(chunk)}
+    escaped = [n for n in names if b"#" in n]
+    if escaped:
+        names.difference_update(escaped)
+        names.update(_decode_name(n) for n in escaped)
+    return names
 
 
 def _inflate(raw: bytes, budget: int) -> bytes | None:
