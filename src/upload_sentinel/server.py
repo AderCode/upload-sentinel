@@ -5,7 +5,9 @@
 
 ``/v1/validate`` answers 200 whether or not the file passed; look at ``passed`` in
 the body. 4xx/5xx mean the *request* was bad (no file, too large, bad API key).
-Nothing is stored: the bytes are validated in memory and discarded.
+With an API key, a request without it is refused before its body is read; ``/healthz`` stays
+open. The upload is parsed by Starlette's multipart parser, which may spool a large part to a
+temporary file while the request is read; the validation itself works on bytes in memory.
 """
 
 from __future__ import annotations
@@ -13,10 +15,12 @@ from __future__ import annotations
 import contextlib
 import hmac
 import os
+import re
 from typing import TYPE_CHECKING, Any
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.policy import Policy
@@ -107,6 +111,70 @@ class BodyLimitMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
+def _key_matches(headers: dict[bytes, bytes], api_key: str) -> bool:
+    """Whether a request carries the API key, as ``X-API-Key`` or ``Authorization: Bearer``."""
+    supplied = headers.get(b"x-api-key")
+    if supplied is None:
+        auth = headers.get(b"authorization", b"")
+        if auth[:7].lower() == b"bearer ":
+            supplied = auth[7:].strip()
+    return supplied is not None and hmac.compare_digest(supplied, api_key.encode())
+
+
+class ApiKeyMiddleware:
+    """Refuse a request without the API key before any of its body is read, so an
+    unauthenticated client cannot make the service receive and spool an upload. Only
+    ``/healthz`` is open."""
+
+    def __init__(self, app: Any, api_key: str) -> None:
+        self.app = app
+        self.api_key = api_key
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope.get("path") == "/healthz":
+            await self.app(scope, receive, send)
+            return
+        headers: dict[bytes, bytes] = {}
+        for name, value in scope["headers"]:
+            headers.setdefault(name.lower(), value)  # the first of repeated headers counts
+        if _key_matches(headers, self.api_key):
+            await self.app(scope, receive, send)
+            return
+        body = b'{"detail":"Invalid or missing API key"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 401,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                    (b"www-authenticate", b"Bearer"),
+                    (b"connection", b"close"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
+# The filename parameter of a part's Content-Disposition, as the client sent it: quoted (a
+# backslash escaping the next character) or bare. python-multipart cuts a Windows path down to
+# its last part, so the name it reports can be safer than the one the client sent.
+_FILENAME = re.compile(
+    r"""(?:^|;)\s*+filename\s*+=\s*+(?:"((?:[^"\\]++|\\.)*+)"|([^;\s]*+))""",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _sent_filename(file: UploadFile) -> str:
+    """The part's filename as the client sent it (escapes kept), else the parsed one."""
+    disposition = file.headers.get("content-disposition", "")
+    m = _FILENAME.search(disposition)
+    if m is None:
+        return file.filename or ""
+    raw = m[1] if m[1] is not None else m[2]
+    return raw if raw != (file.filename or "") else (file.filename or "")
+
+
 SERVE_POLICY_ENV = "UPLOAD_SENTINEL_SERVE_POLICY"
 SERVE_KEY_ENV_ENV = "UPLOAD_SENTINEL_SERVE_KEY_ENV"
 SERVE_CACHE_ENV = "UPLOAD_SENTINEL_SERVE_CACHE_SIZE"
@@ -149,33 +217,31 @@ def create_app(
         openapi_url=None,
     )
     app.add_middleware(BodyLimitMiddleware, max_body=max_upload_bytes + _MULTIPART_OVERHEAD)
-
-    def require_key(
-        authorization: str | None = Header(default=None),
-        x_api_key: str | None = Header(default=None),
-    ) -> None:
-        if api_key is None:
-            return
-        supplied = x_api_key
-        if supplied is None and authorization and authorization.lower().startswith("bearer "):
-            supplied = authorization[7:].strip()
-        if supplied is None or not hmac.compare_digest(supplied.encode(), api_key.encode()):
-            raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    if api_key is not None:
+        app.add_middleware(ApiKeyMiddleware, api_key=api_key)  # outermost: runs first
 
     @app.get("/healthz")
-    def healthz() -> dict[str, str]:
+    async def healthz() -> dict[str, str]:
+        # async: answered on the event loop, so busy validation threads cannot stall it
         return {"status": "ok"}
 
-    @app.post("/v1/validate", dependencies=[Depends(require_key)])
-    async def validate(file: UploadFile = File(...)) -> dict[str, Any]:  # noqa: B008
-        data = await file.read()
+    @app.post("/v1/validate")
+    async def validate(request: Request) -> dict[str, Any]:
+        async with request.form() as form:  # closes the spooled parts when done
+            files = form.getlist("file")
+            if len(files) != 1 or not isinstance(files[0], UploadFile):
+                raise HTTPException(status_code=422, detail="Send exactly one file, field 'file'")
+            file = files[0]
+            data = await file.read()
+            name = _sent_filename(file)
+            content_type = file.content_type
         if len(data) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="File too large")
         result = await run_in_threadpool(
             sentinel.validate_bytes,
             data,
-            file.filename if file.filename is not None else "",  # an empty name is reported
-            file.content_type,
+            name,  # an empty name is reported
+            content_type,
         )
         return result.to_dict()
 
