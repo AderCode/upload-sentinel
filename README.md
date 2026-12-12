@@ -629,13 +629,13 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **Active content in documents is opt-in** (`block_active_content`) and needs pikepdf (`pip install 'upload-sentinel[pdf]'`). Turning it on without pikepdf stops start-up rather than skipping the check.
 - By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
 - When on, it fails:
-  - **PDF:** JavaScript, launch actions, embedded files, XFA and additional actions, read with a PDF parser (pikepdf) through every object, object streams included. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
+  - **PDF:** JavaScript, launch actions, embedded files (any file specification with `/EF`, file attachment annotations), XFA, additional actions, and form submit and import actions, read with a PDF parser (pikepdf) through every object, object streams included. Links and navigation (`/URI`, `/GoTo`, `/GoToR`) are not flagged. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
   - **Office:** macros, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
   - **OpenDocument:** Basic and script folders. **RTF:** embedded objects.
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
 - It reads PDFs and Office XML with parsers, but it looks only for the items listed above, so a document sanitiser is still the stronger control.
-- With it on, upload-sentinel lowers qpdf's process-wide decoding limits (`pikepdf.settings`) to `max_unpacked_size` per stream and 1,000,000 items per array or dictionary, unless they are already lower. This also applies to other code in the same process that uses pikepdf.
+- With it on, upload-sentinel lowers qpdf's process-wide decoding memory limits (`pikepdf.settings`, Flate among them) to 100 MB per stream, unless they are already lower. This also applies to other code in the same process that uses pikepdf. A PDF with more than 100,000 objects or 1,000,000 values to parse fails rather than being read.
 
 **CSV formula injection is opt-in** (`block_csv_formulas`).
 - By default a `.csv` or `.tsv` whose cell starts with `=`, `+`, `-` or `@` passes. A spreadsheet opening it would run that cell as a formula, which can leak data or run commands through DDE.

@@ -10,6 +10,8 @@ import io
 from upload_sentinel import _spec
 
 MAX_IMAGE_PIXELS: int = _spec.rules()["limits"]["default_max_image_pixels"]
+# The formats the pixel limit reads a header for; nothing else is decoded.
+_FORMATS = ("PNG", "GIF", "JPEG", "BMP", "WEBP", "TIFF")
 
 
 def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
@@ -23,7 +25,7 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
     from PIL import Image
 
     try:
-        with Image.open(io.BytesIO(data)) as img:
+        with Image.open(io.BytesIO(data), formats=_FORMATS) as img:
             fmt = img.format
             if fmt is None:
                 raise ValueError("Unrecognised image format")
@@ -42,8 +44,18 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
                         f"{max_pixels:,} pixels"
                     )
             img.load()
+            # A new image from the pixels alone: no comment, EXIF, XMP, ICC profile or other
+            # block of the original can reach the output. The palette and a transparency key are
+            # part of the pixels, so they are kept.
+            clean = Image.frombytes(img.mode, img.size, img.tobytes())
+            palette = img.getpalette() if img.mode in ("P", "PA") else None
+            if palette is not None:
+                clean.putpalette(palette)
+            transparency = img.info.get("transparency")
+            if isinstance(transparency, (int, tuple)):
+                clean.info["transparency"] = transparency
             out = io.BytesIO()
-            img.save(out, format=fmt)
+            clean.save(out, format=fmt)
     except ValueError:
         raise
     except Exception as e:
