@@ -1854,6 +1854,37 @@ def build_cases() -> None:
         "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
         "0000000000"
     )
+
+    def with_field(header: bytes, at: int, value: bytes) -> bytes:
+        """``header`` with bytes ``at`` set to ``value`` and its checksum recomputed."""
+        block = bytearray(header[:512])
+        block[at : at + len(value)] = value
+        block[148:156] = b" " * 8
+        block[148:156] = b"%06o\0 " % sum(block)
+        return bytes(block)
+
+    lenient_tars = (
+        (
+            "renamed_tar_mode_nul",
+            "a tar whose mode field is all NUL",
+            with_field(v7, 100, b"\0" * 8),
+        ),
+        (
+            "renamed_tar_mode_base256",
+            "a tar whose mode is base-256",
+            with_field(v7, 100, b"\x80\0\0\0\0\0\x01\xed"),
+        ),
+        (
+            "renamed_tar_size_junk",
+            "a tar whose size has junk after a NUL",
+            with_field(v7, 124, b"16\0zzzzzzzz\0"),
+        ),
+        (
+            "renamed_tar_after_text",
+            "a 512-byte text block, then a tar",
+            (b"meeting notes\n" * 40)[:512] + bytes(v7),
+        ),
+    )
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
@@ -1871,6 +1902,8 @@ def build_cases() -> None:
         ("lzma_shaped_kotlin_builtins_ok", "a Kotlin builtins file whose header looks like LZMA",
          bytes.fromhex("000000030000000100000000000000070a660a066b6f746c696e0a09436c6f6e6561626c65")
          + b"kotlin.Any\nkotlin.String\n" * 20),
+        *((cid, desc, data + b"x" * 512) for cid, desc, data in lenient_tars),
+        ("text_ok", "an ordinary text file of several blocks", b"meeting notes, line\n" * 600),
         ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",
          struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
          + b"A" * 8 + b"x" * 100),
@@ -2427,6 +2460,27 @@ def build_cases() -> None:
         tif_pages((5, 5), (20, 20)),
         PX,
     )
+    # Sizes a decoder may use that are not the first one read: a frame header after the first
+    # scan, a bitstream larger than the WebP canvas, a SubIFD larger than its parent.
+    sof_after = jpg_of(4, 4)[0]["hex"][: -len(JPG_SOS)] + JPG_SOS[: -len("ffd9")]
+    sof_after += "ffc0000b08" + struct.pack(">HH", 20, 20).hex() + "01011100ffd9"
+    vp8l = b"\x2f" + struct.pack("<I", (20 - 1) | ((20 - 1) << 14)) + b"\0" * 5
+    canvas = b"VP8X" + struct.pack("<I", 10) + bytes(4) + (3).to_bytes(3, "little") * 2
+    webp_big = b"WEBP" + canvas + b"VP8L" + struct.pack("<I", len(vp8l)) + vp8l
+    subifd = bytearray(b"II*\x00" + struct.pack("<I", 8))
+    subifd += struct.pack("<H", 3) + struct.pack("<HHII", 256, 4, 1, 4)
+    subifd += struct.pack("<HHII", 257, 4, 1, 4) + struct.pack("<HHII", 330, 4, 1, 50)
+    subifd += struct.pack("<I", 0)
+    subifd += struct.pack("<H", 2) + struct.pack("<HHII", 256, 4, 1, 20)
+    subifd += struct.pack("<HHII", 257, 4, 1, 20) + struct.pack("<I", 0)
+    for cid, desc, name, data in (
+        ("jpeg_frame_after_scan", "a JPEG frame header after the first scan is unreadable",
+         "a.jpg", bytes.fromhex(sof_after)),
+        ("webp_bitstream_over_canvas", "a WebP bitstream larger than its canvas is unreadable",
+         "a.webp", b"RIFF" + struct.pack("<I", len(webp_big)) + webp_big),
+        ("tiff_subifd_counts", "a TIFF SubIFD is a page too", "a.tif", bytes(subifd)),
+    ):  # fmt: skip
+        case(s, cid, desc, name, [h(data.hex())], PX)
 
     def tif_ifd(*entries: tuple[int, int, int]) -> list[dict[str, Any]]:
         body = b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in entries)

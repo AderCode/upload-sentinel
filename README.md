@@ -211,6 +211,8 @@ with open("photo.jpg", "rb") as f:
 clean_bytes = rewrite_image(uploaded_bytes)  # store these instead of the original
 ```
 
+The output is rebuilt from the pixels alone, in the same format. It keeps the palette and transparency and is turned upright as the EXIF orientation says. It drops every piece of metadata, the ICC colour profile included, so colours stored in another profile may shift. Only the first frame or page is kept, so an animated GIF, PNG or WebP, or a multi-page TIFF, comes out as one still image. TIFFs are written deflate-compressed.
+
 ### Generate Safe Filenames
 
 ```python
@@ -623,7 +625,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - ZIPs inside, found by their bytes, are opened the same way down to three levels, sharing one size, ratio and entry-count budget. Deeper ZIPs, or another archive format inside, fail `archive_nesting`.
 - A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
 - Encrypted entries and compression other than stored or deflate fail.
-- **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (old V7 format included), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+- **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format, with a header at any 512-byte boundary in the first 8 KB), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
 
 **`validate_bytes` cannot cap what you already read.**
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.
