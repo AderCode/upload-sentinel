@@ -20,7 +20,7 @@ from upload_sentinel.validators.content import (
     check_limit,
     check_pixel_limit,
 )
-from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size
+from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size_setting
 
 _SECTION_KEYS: dict[str, set[str]] = {
     "extensions": {"mode", "allowed", "blocked", "check_double_extensions", "check_null_bytes"},
@@ -507,8 +507,7 @@ class Policy:
         if size is not None:
             if isinstance(size, bool) or not isinstance(size, (int, str)):
                 raise ValueError("Invalid policy: rules.file_size.max must be an integer or string")
-            if parse_size(size) <= 0:
-                raise ValueError("Invalid policy: rules.file_size.max must be greater than zero")
+            parse_size_setting(size, "Invalid policy: rules.file_size.max")
             policy.max_file_size = size
 
         # Filename
@@ -541,10 +540,11 @@ class Policy:
         content = sections["content"]
         if content.get("max_unpacked_size") is not None:
             size = content["max_unpacked_size"]
-            if isinstance(size, bool) or not isinstance(size, (int, str)) or parse_size(size) < 1:
+            if isinstance(size, bool) or not isinstance(size, (int, str)):
                 raise ValueError(
-                    "Invalid policy: rules.content.max_unpacked_size must be at least 1 byte"
+                    "Invalid policy: rules.content.max_unpacked_size must be an integer or string"
                 )
+            parse_size_setting(size, "Invalid policy: rules.content.max_unpacked_size")
             policy.max_unpacked_size = size
         for key in ("max_compression_ratio", "max_archive_entries", "max_archive_depth"):
             if content.get(key) is not None:
