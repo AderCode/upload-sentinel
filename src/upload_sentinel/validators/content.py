@@ -29,6 +29,8 @@ from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSev
 from upload_sentinel.textutil import ASCII_WHITESPACE, basename, type_ext
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
+    flat_odf_active_content,
+    is_flat_odf,
     is_pdf,
     is_rtf,
     name_views,
@@ -310,6 +312,7 @@ def _document_kinds(data: bytes, ext: str) -> list[str]:
         ("legacy Office (OLE)", data[:8] == CFB_SIGNATURE),
         ("RTF", is_rtf(data, ext)),
         ("ZIP", zipped),
+        ("flat OpenDocument", is_flat_odf(data, ext)),
     )
     return [kind for kind, hit in found if hit]
 
@@ -1155,6 +1158,8 @@ class ContentValidator:
             return True, "it is a legacy binary Office file (OLE), which cannot be checked"
         if kind == "RTF":
             return True, rtf_active_content(data)
+        if kind == "flat OpenDocument":
+            return flat_odf_active_content(data, ext)
         if kind != "ZIP":
             return False, None
         opened = self._open_zip(data)
