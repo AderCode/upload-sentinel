@@ -1118,6 +1118,14 @@ class ContentValidator:
         """Opt-in: a CSV cell a spreadsheet would run as a formula fails (OWASP CSV Injection).
         Positions are reported, never the cell's text, which is the attacker's payload."""
         cells = formula_cells(data)
+        if cells is None:
+            return _fail(
+                "csv_formula",
+                ValidationSeverity.HIGH,
+                "The first line is a sep= line that names no usable separator",
+                "A spreadsheet splits cells on the character a first line sep= names, so the "
+                "cells cannot be checked. Remove the line or name one separator character.",
+            )
         if cells:
             where = ", ".join(f"line {line} cell {cell}" for line, cell in cells)
             return _fail(
