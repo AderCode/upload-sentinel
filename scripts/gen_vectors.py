@@ -1820,6 +1820,37 @@ def build_cases() -> None:
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
     )
     newc = b"070701" + b"".join(b"%08X" % v for v in (1, 0o100644, 0, 0, 1, 0, 4, 0, 0, 0, 0, 2, 0))
+
+    def with_field(header: bytes, at: int, value: bytes) -> bytes:
+        """``header`` with bytes ``at`` set to ``value`` and its checksum recomputed."""
+        block = bytearray(header[:512])
+        block[at : at + len(value)] = value
+        block[148:156] = b" " * 8
+        block[148:156] = b"%06o\0 " % sum(block)
+        return bytes(block)
+
+    lenient_tars = (
+        (
+            "renamed_tar_mode_nul",
+            "a tar whose mode field is all NUL",
+            with_field(v7, 100, b"\0" * 8),
+        ),
+        (
+            "renamed_tar_mode_base256",
+            "a tar whose mode is base-256",
+            with_field(v7, 100, b"\x80\0\0\0\0\0\x01\xed"),
+        ),
+        (
+            "renamed_tar_size_junk",
+            "a tar whose size has junk after a NUL",
+            with_field(v7, 124, b"16\0zzzzzzzz\0"),
+        ),
+        (
+            "renamed_tar_after_text",
+            "a 512-byte text block, then a tar",
+            (b"meeting notes\n" * 40)[:512] + bytes(v7),
+        ),
+    )
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
@@ -1832,6 +1863,8 @@ def build_cases() -> None:
         ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
          odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+        *((cid, desc, data + b"x" * 512) for cid, desc, data in lenient_tars),
+        ("text_ok", "an ordinary text file of several blocks", b"meeting notes, line\n" * 600),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
     case(

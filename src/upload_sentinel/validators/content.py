@@ -179,37 +179,52 @@ def _is_lzma_alone(data: bytes) -> bool:
     return len(out) >= want or (decoder.eof and len(out) > 0)
 
 
-def _octal_field(field: bytes) -> int | None:
-    """A tar number: octal digits padded with spaces or NULs, or None if it is not one."""
-    digits = field.strip(b" \0")
-    if not digits or any(c not in b"01234567" for c in digits):
+_OCTAL_DIGITS = frozenset(b"01234567")
+
+
+def _tar_number(field: bytes) -> int | None:
+    """A tar header number as tar readers take it: base-256 if the first byte is 0x80 or 0xFF,
+    else octal digits after any leading spaces, ending at the first NUL or space (anything
+    after that is ignored), or None if what is there is not octal."""
+    if field[:1] in (b"\x80", b"\xff"):
+        value = int.from_bytes(field[1:], "big")
+        return value - (1 << (8 * len(field) - 8)) if field[:1] == b"\xff" else value
+    digits = field.lstrip(b" ")
+    for stop in (b"\0", b" "):
+        cut = digits.find(stop)
+        if cut != -1:
+            digits = digits[:cut]
+    if not digits or any(c not in _OCTAL_DIGITS for c in digits):
         return None
     return int(digits, 8)
 
 
-def _is_tar_header(data: bytes) -> bool:
-    """Any tar, old V7 format included: a 512-byte header with a name, an octal mode, a size
-    in octal or base-256, and a checksum equal to the sum of the header's bytes with the
-    checksum field counted as spaces (as unsigned or as signed bytes)."""
-    if len(data) < 512:  # an empty first name is allowed: a long-name record can supply it
+def _is_tar_header(block: bytes) -> bool:
+    """A tar header of any format: a 512-byte block whose checksum field (bytes 148-155, read
+    as tar readers read numbers) equals the sum of the block with that field counted as
+    spaces, as unsigned or as signed bytes. Readers accept almost anything in the other
+    fields, so the checksum alone decides."""
+    if len(block) < 512:
         return False
-    if _octal_field(data[100:108]) is None:
-        return False
-    if not data[124] & 0x80 and _octal_field(data[124:136]) is None:
-        return False
-    stored = _octal_field(data[148:156])
+    stored = _tar_number(block[148:156])
     if stored is None:
         return False
-    header = data[:148] + b" " * 8 + data[156:512]
-    signed = sum(b - 256 if b > 127 else b for b in header)
-    return stored in (sum(header), signed)
+    header = block[:148] + b" " * 8 + block[156:512]
+    unsigned = sum(header)
+    signed = unsigned - 256 * sum(1 for b in header if b > 127)
+    return stored in (unsigned, signed)
+
+
+def _is_tar(data: bytes) -> bool:
+    """A tar header at any 512-byte boundary in the first 8 KB: GNU tar skips blocks that are
+    not headers and extracts from the first one that is."""
+    return any(_is_tar_header(data[at : at + 512]) for at in range(0, min(len(data), 8192), 512))
 
 
 _CPIO_TYPES = frozenset(t << 12 for t in (0o01, 0o02, 0o04, 0o06, 0o10, 0o12, 0o14))
 
 
 _HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
-_OCTAL_DIGITS = frozenset(b"01234567")
 
 
 def _is_ascii_cpio(data: bytes) -> bool:
@@ -250,7 +265,7 @@ def uninspected_archive_format(data: bytes) -> str | None:
         return "ARJ"
     if _is_lzma_alone(data):
         return "LZMA"
-    if _is_tar_header(data):
+    if _is_tar(data):
         return "tar"
     if _is_ascii_cpio(data):
         return "cpio"
