@@ -42,15 +42,22 @@ def _default_char_class() -> str:
     return "[" + "".join(safe["ranges"]) + re.escape(str(safe["extra"])) + "]"
 
 
-def _dangerous_char(c: str) -> bool:
-    return c in DANGEROUS_CHARS or any(lo <= ord(c) <= hi for lo, hi in CONTROL_RANGES)
+# One character class for both: a name is scanned in one pass of compiled code, so an archive
+# full of long entry names costs time in proportion to its size at C speed, not per character
+# in Python.
+_DANGEROUS_RE = re.compile(
+    "["
+    + re.escape("".join(sorted(DANGEROUS_CHARS)))
+    + "".join(f"\\U{lo:08x}-\\U{hi:08x}" for lo, hi in CONTROL_RANGES)
+    + "]"
+)
 
 
 def unsafe_path_component(part: str) -> bool:
     """True if one component of a path (an archive entry's folder or file name) breaks the
     rules every uploaded name must meet: no dangerous or control characters, no Windows
     device name (by the text before its first dot, trailing spaces ignored)."""
-    if any(_dangerous_char(c) for c in part):
+    if _DANGEROUS_RE.search(part):
         return True
     return ascii_upper(part.split(".", 1)[0].rstrip(" ")) in RESERVED_NAMES
 
@@ -127,7 +134,7 @@ class FilenameValidator:
         )
 
     def _check_dangerous_chars(self, filename: str) -> ValidationFinding:
-        found = {c for c in filename if _dangerous_char(c)}
+        found = set(_DANGEROUS_RE.findall(filename))
         if found:
             return ValidationFinding(
                 check="dangerous_characters",
