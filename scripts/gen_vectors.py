@@ -1794,6 +1794,27 @@ def build_cases() -> None:
         [h("5d00008000" + "ff" * 8 + "00" + "00" * 8)],
         C,
     )
+    # An uncompressed TIFF laid out as ImageMagick writes it (header, pixels, then the IFD):
+    # its header also reads as an LZMA header with a 128 MiB dictionary, but is not LZMA.
+    tif_px = bytes([1, 2, 0, 0, 0, 0, 5, 6, 7, 8]) + bytes((i * 7) % 251 + 1 for i in range(246))
+    tif_tags = [(256, 3, 16), (257, 3, 16), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, 8),
+                (277, 3, 1), (278, 3, 16), (279, 4, len(tif_px))]  # fmt: skip
+    strip_first_tif = (
+        b"II*\x00"
+        + struct.pack("<I", 8 + len(tif_px))
+        + tif_px
+        + struct.pack("<H", len(tif_tags))
+        + b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in tif_tags)
+        + b"\0" * 4
+    )
+    case(
+        s,
+        "strip_first_tiff_ok",
+        "an uncompressed TIFF whose header looks like LZMA with a huge dictionary",
+        "a.tif",
+        [h(strip_first_tif.hex())],
+        C,
+    )
     arj_basic = bytes([30, 11, 1, 0, 0, 0, 2, 0]) + bytes(22) + b"a.arj\0\0"
     arj = (
         b"\x60\xea"
