@@ -47,6 +47,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 ### Security
 
 - `sanitize_filename` replaces the dot before any dangerous extension other than the final one it keeps from the original name (`payload.php.jpg` becomes `payload_php.jpg`), including one left by removing `%00` or a character or by cutting to length, so its result passes the double-extension and blocklist checks unless the original's own final extension is dangerous.
+- With `block_active_content`, OpenDocument packages are recognised and checked whatever way their entry names are spelled (`./`, `//`, `\`), and a flat OpenDocument file (`.fodt` and friends, or XML in the OpenDocument namespace under any name) fails if it holds scripts or macro bindings.
 - `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
 - A raw-LZMA-shaped header is always tried by decoding, whatever its dictionary size (only an empty or cut-off stream is judged by its header alone), so Kotlin builtins files in a `.jar` are no longer refused; and a stream whose range coder starts with zeros is recognised when it decodes to more than one repeated byte within its first 1 MiB.
 - The image size check reads every size a decoder may use: a JPEG frame header after the first scan (up to the end of the image) makes the header unreadable, as does a WebP bitstream or animation frame larger than the canvas, and TIFF SubIFDs count as pages.

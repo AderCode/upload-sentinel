@@ -1408,6 +1408,32 @@ def build_cases() -> None:
         AO,
     )
     case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
+    manifest_only = [("META-INF//manifest.xml", b"<manifest/>"), ("content.xml", b"<d/>")]
+    for cid, desc, entries in (
+        ("odt_dot_slash_basic", "an OpenDocument Basic folder spelled ./Basic/",
+         [*odt, ("./Basic/Standard/Module1.xml", b"<m/>")]),
+        ("odt_manifest_double_slash", "a manifest at META-INF//manifest.xml marks OpenDocument",
+         [*manifest_only, ("Basic/Standard/Module1.xml", b"<m/>")]),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.odt", [h(make_zip(entries).hex())], AO)
+    flat_ns = (
+        b'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        b'xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"'
+    )
+    flat_macro = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:scripts>"
+        b'<office:script script:language="ooo:Basic"/></office:scripts><office:body/>'
+        b"</office:document>"
+    )
+    flat_clean = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:body/></office:document>"
+    )
+    for cid, desc, data in (
+        ("flat_odf_scripts", "a flat OpenDocument file with Basic scripts, named .txt", flat_macro),
+        ("flat_odf_clean_ok", "a flat OpenDocument file without scripts, named .txt", flat_clean),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.txt", [h(data.hex())],
+             pol(allowed=[".txt"], magic=False, filename=False, active=True))  # fmt: skip
     case(
         s,
         "zip_not_a_document",

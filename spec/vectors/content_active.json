@@ -3448,6 +3448,274 @@
    }
   },
   {
+   "id": "content_active/odt_dot_slash_basic",
+   "description": "an OpenDocument Basic folder spelled ./Basic/",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.odt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000800000021505ec6320c2900000027000000080000006d696d65747970654b2c28c8c94c4e2cc9cccfd32fcb4bd1cb4f2cce2cd6cb2f48cd4bc94f2ecd4dcd2bd12b49ad280100504b0304140000000800000021503146ab6a1c0000001a0000000b000000636f6e74656e742e786d6cb3c94f4bcb4c4eb54ac94f2ecd4dcd2bd14dcecf2b49cd2bd1b70300504b030414000000080000002150b0e5cb0806000000040000001c0000002e2f42617369632f5374616e646172642f4d6f64756c65312e786d6cb3c9d5b70300504b01021403140000000800000021505ec6320c29000000270000000800000000000000000000008001000000006d696d6574797065504b01021403140000000800000021503146ab6a1c0000001a0000000b000000000000000000000080014f000000636f6e74656e742e786d6c504b0102140314000000080000002150b0e5cb0806000000040000001c00000000000000000000008001940000002e2f42617369632f5374616e646172642f4d6f64756c65312e786d6c504b05060000000003000300b9000000d40000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/odt_manifest_double_slash",
+   "description": "a manifest at META-INF//manifest.xml marks OpenDocument",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.odt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150ed37c98b0d0000000b000000160000004d4554412d494e462f2f6d616e69666573742e786d6cb3c94dcccb4c4b2d2ed1b70300504b0304140000000800000021503fde1a0706000000040000000b000000636f6e74656e742e786d6cb349d1b70300504b030414000000080000002150b0e5cb0806000000040000001a00000042617369632f5374616e646172642f4d6f64756c65312e786d6cb3c9d5b70300504b0102140314000000080000002150ed37c98b0d0000000b0000001600000000000000000000008001000000004d4554412d494e462f2f6d616e69666573742e786d6c504b01021403140000000800000021503fde1a0706000000040000000b0000000000000000000000800141000000636f6e74656e742e786d6c504b0102140314000000080000002150b0e5cb0806000000040000001a000000000000000000000080017000000042617369632f5374616e646172642f4d6f64756c65312e786d6c504b05060000000003000300c5000000ae0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/flat_odf_scripts",
+   "description": "a flat OpenDocument file with Basic scripts, named .txt",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "3c3f786d6c2076657273696f6e3d22312e30223f3e3c6f66666963653a646f63756d656e7420786d6c6e733a6f66666963653d2275726e3a6f617369733a6e616d65733a74633a6f70656e646f63756d656e743a786d6c6e733a6f66666963653a312e302220786d6c6e733a7363726970743d2275726e3a6f617369733a6e616d65733a74633a6f70656e646f63756d656e743a786d6c6e733a7363726970743a312e30223e3c6f66666963653a736372697074733e3c6f66666963653a736372697074207363726970743a6c616e67756167653d226f6f6f3a4261736963222f3e3c2f6f66666963653a736372697074733e3c6f66666963653a626f64792f3e3c2f6f66666963653a646f63756d656e743e"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/flat_odf_clean_ok",
+   "description": "a flat OpenDocument file without scripts, named .txt",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "3c3f786d6c2076657273696f6e3d22312e30223f3e3c6f66666963653a646f63756d656e7420786d6c6e733a6f66666963653d2275726e3a6f617369733a6e616d65733a74633a6f70656e646f63756d656e743a786d6c6e733a6f66666963653a312e302220786d6c6e733a7363726970743d2275726e3a6f617369733a6e616d65733a74633a6f70656e646f63756d656e743a786d6c6e733a7363726970743a312e30223e3c6f66666963653a626f64792f3e3c2f6f66666963653a646f63756d656e743e"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_active/zip_not_a_document",
    "description": "an ordinary zip with a Scripts folder gets no active_content",
    "policy": {

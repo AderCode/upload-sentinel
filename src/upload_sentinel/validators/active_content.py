@@ -85,12 +85,18 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     return views
 
 
+def _name_parts(name: str) -> list[str]:
+    """An entry name's parts as extractors resolve it: split on ``/`` and ``\\``, with empty
+    and ``.`` parts dropped (``./a//b`` is ``a/b``)."""
+    return [p for p in re.split(r"[/\\]", name) if p not in ("", ".")]
+
+
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
     """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
     "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
     application may open it, so both rule sets apply), else None. Every name an entry goes by
     counts."""
-    names = {ascii_lower(v.filename) for v in name_views(entries)}
+    names = {ascii_lower("/".join(_name_parts(v.filename))) for v in name_views(entries)}
     ooxml = "[content_types].xml" in names
     odf = "mimetype" in names or "meta-inf/manifest.xml" in names
     if ooxml and odf:
@@ -118,13 +124,13 @@ def zip_active_content(
     """
     if kind in ("odf", "both"):
         for e in entries:
-            parts = [p for p in re.split(r"[/\\]", e.filename) if p]
+            parts = _name_parts(e.filename)
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
         if kind == "odf":
             return None
     for e in entries:
-        parts = [p for p in re.split(r"[/\\]", e.filename) if p]
+        parts = _name_parts(e.filename)
         if not parts:
             continue
         base = ascii_lower(parts[-1])
@@ -155,3 +161,78 @@ def rtf_active_content(data: bytes) -> str | None:
     of RTF exploits; any control word starting \\obj counts, in any case."""
     m = _RTF_OBJECT.search(data)
     return f"it embeds an object ({m[0].decode('latin-1')})" if m else None
+
+
+# ---- Flat OpenDocument (one XML file) ---------------------------------------------------
+
+_FLAT_ODF_EXTENSIONS = frozenset({".fodt", ".fods", ".fodp", ".fodg"})
+_OFFICE_NS = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+_SCRIPT_NS = "urn:oasis:names:tc:opendocument:xmlns:script:1.0"
+_FLAT_ODF_MAX_ELEMENTS = 500_000
+_FLAT_ODF_PIECE = 1 << 20
+
+
+def is_flat_odf(data: bytes, ext: str) -> bool:
+    """A flat OpenDocument file (a whole document in one XML file), by its name, or by its
+    bytes: XML naming the OpenDocument office namespace near its start. LibreOffice opens one
+    by its content, whatever it is called."""
+    if ext in _FLAT_ODF_EXTENSIONS:
+        return True
+    head = data[:65536]
+    return head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] == b"<" and _OFFICE_NS.encode() in head
+
+
+class _FlatOdfStop(Exception):  # noqa: N818 - control flow
+    pass
+
+
+class _FlatOdfState:
+    def __init__(self) -> None:
+        self.root = ""
+        self.left = _FLAT_ODF_MAX_ELEMENTS
+        self.found = ""
+
+
+def flat_odf_active_content(data: bytes, ext: str) -> tuple[bool, str | None]:
+    """(whether it is a flat OpenDocument file, why it counts as active or None): active if
+    it has an ``office:scripts`` element or any element in the script namespace (macros and
+    event bindings). The XML is parsed with namespaces; one that is not well-formed, declares
+    a DTD or entities, or has too many elements fails, unless it turns out not to be a flat
+    OpenDocument file at all."""
+    from xml.parsers import expat
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    state = _FlatOdfState()
+
+    def start(name: str, _attrs: dict[str, str]) -> None:
+        if not state.root:
+            state.root = name
+            if name != f"{_OFFICE_NS} document" and ext not in _FLAT_ODF_EXTENSIONS:
+                raise _FlatOdfStop  # not a flat OpenDocument file
+        state.left -= 1
+        if state.left < 0:
+            state.found = f"it has more than {_FLAT_ODF_MAX_ELEMENTS:,} XML elements"
+            raise _FlatOdfStop
+        if name == f"{_OFFICE_NS} scripts" or name.startswith(f"{_SCRIPT_NS} "):
+            state.found = "it has OpenDocument scripts or macro bindings"
+            raise _FlatOdfStop
+
+    def refuse(*_: object) -> None:
+        raise expat.ExpatError("DTD or entity declaration")
+
+    parser.StartElementHandler = start
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    named = ext in _FLAT_ODF_EXTENSIONS
+    try:
+        for at in range(0, len(data), _FLAT_ODF_PIECE):
+            parser.Parse(data[at : at + _FLAT_ODF_PIECE], False)
+        parser.Parse(b"", True)
+    except _FlatOdfStop:
+        found = state.found or None
+        return named or found is not None, found
+    except (expat.ExpatError, ValueError, UnicodeError):
+        if not named and state.root and state.root != f"{_OFFICE_NS} document":
+            return False, None
+        return True, "it is a flat OpenDocument file that cannot be read as XML"
+    return named or state.root == f"{_OFFICE_NS} document", None
