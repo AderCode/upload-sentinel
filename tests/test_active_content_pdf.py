@@ -2,34 +2,15 @@
 
 from __future__ import annotations
 
-import zlib
-
 import pytest
 
+from tests.pdfbuild import build_pdf
 from upload_sentinel import UploadSentinel
 from upload_sentinel.policy import Policy
 
 ON = UploadSentinel(allowed_extensions=[".pdf"], block_active_content=True)
 OFF = UploadSentinel(allowed_extensions=[".pdf"])
-
-
-def pdf(*objects: bytes) -> bytes:
-    body = b"".join(b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n" for i, o in enumerate(objects))
-    return b"%PDF-1.7\n" + body + b"trailer\n<</Root 1 0 R>>\n%%EOF\n"
-
-
-CLEAN = pdf(b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[]/Count 0>>")
-
-
-def objstm(inner: bytes, filt: bytes = b"/FlateDecode") -> bytes:
-    data = zlib.compress(inner) if filt == b"/FlateDecode" else inner
-    return (
-        b"<</Type/ObjStm/N 1/First 4/Filter"
-        + filt
-        + b"/Length %d>>\nstream\n" % len(data)
-        + data
-        + b"\nendstream"
-    )
+CLEAN = build_pdf()
 
 
 def _active(result):
@@ -37,7 +18,7 @@ def _active(result):
 
 
 def test_off_by_default():
-    data = pdf(b"<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>")
+    data = build_pdf(catalog=b"/OpenAction<</S/JavaScript/JS(app.alert(1))>>")
     assert OFF.validate_bytes(data, "a.pdf").passed
     assert not _active(OFF.validate_bytes(data, "a.pdf"))
 
@@ -51,46 +32,46 @@ def test_clean_pdf_passes_with_an_info_finding():
 @pytest.mark.parametrize(
     "obj",
     [
-        b"<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>",
+        b"<</OpenAction<</S/JavaScript/JS(app.alert(1))>>>>",
         b"<</S/Launch/F(cmd.exe)>>",
         b"<</Type/EmbeddedFile/Length 3>>",
         b"<</Type/Annot/AA<</O 3 0 R>>>>",
         b"<</Type/RichMedia>>",
-        b"<</AcroForm<</XFA 5 0 R>>>>",
+        b"<</AcroForm<</XFA[]>>>>",
         b"<</S/J#61vaScript/JS 4 0 R>>",  # #xx escapes spell the same name
         b"<</S/#4A#53>>",
     ],
 )
 def test_active_pdf_fails(obj):
-    result = ON.validate_bytes(pdf(b"<</Type/Catalog>>", obj), "a.pdf")
+    result = ON.validate_bytes(build_pdf(obj), "a.pdf")
     assert not result.passed
     f = _active(result)[0]
     assert not f.passed and f.severity.value == "high"
 
 
 def test_javascript_hidden_in_a_compressed_object_stream_fails():
-    data = pdf(b"<</Type/Catalog>>", objstm(b"3 0 <</S/JavaScript/JS(x)>>"))
+    data = build_pdf(packed=(b"<</S/JavaScript/JS(x)>>",))
     assert not ON.validate_bytes(data, "a.pdf").passed
 
 
-def test_object_stream_with_a_filter_we_cannot_decode_fails_closed():
-    data = pdf(b"<</Type/Catalog>>", objstm(b"3 0 <</S/JS>>", b"/LZWDecode"))
+def test_object_stream_with_a_filter_we_do_not_decode_fails_closed():
+    data = build_pdf(packed=(b"<<>>",), objstm_filter=b"/LZWDecode", encode=lambda b: b)
     assert not ON.validate_bytes(data, "a.pdf").passed
 
 
 def test_encrypted_pdf_fails_closed():
-    data = CLEAN.replace(b"<</Root 1 0 R>>", b"<</Root 1 0 R/Encrypt 9 0 R>>")
+    data = build_pdf(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R")
     assert not ON.validate_bytes(data, "a.pdf").passed
 
 
 def test_names_that_only_start_alike_pass():
-    data = pdf(b"<</Type/Catalog/JSON 1/Javascripting 2/Launcher 3>>")
+    data = build_pdf(catalog=b"/JSON 1/Javascripting 2/Launcher 3")
     assert ON.validate_bytes(data, "a.pdf").passed
 
 
 def test_a_pdf_under_another_name_is_checked_by_its_bytes():
     s = UploadSentinel(allowed_extensions=[".txt"], block_active_content=True)
-    data = pdf(b"<</S/JavaScript/JS(x)>>")
+    data = build_pdf(b"<</S/JavaScript/JS(x)>>")
     assert not s.validate_bytes(data, "a.txt").passed
 
 
@@ -101,7 +82,7 @@ def test_policy_option(tmp_path):
     assert policy.block_active_content is True
     assert policy.to_dict()["rules"]["content"]["block_active_content"] is True
     s = UploadSentinel.from_policy(policy)
-    assert not s.validate_bytes(pdf(b"<</S/JavaScript>>"), "a.pdf").passed
+    assert not s.validate_bytes(build_pdf(b"<</S/JavaScript>>"), "a.pdf").passed
 
 
 def test_needs_content_checks(tmp_path):
@@ -110,7 +91,7 @@ def test_needs_content_checks(tmp_path):
 
 
 def test_an_object_stream_bomb_fails_closed_without_inflating_it_all():
-    bomb = pdf(b"<</Type/Catalog>>", objstm(b" " * 50_000_000))
+    bomb = build_pdf(packed=(b"<<>>" + b" " * 50_000_000,))
     assert len(bomb) < 100_000
     result = ON.validate_bytes(bomb, "a.pdf")
     assert not result.passed
