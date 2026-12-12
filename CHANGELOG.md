@@ -24,6 +24,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Changed
 
+- `upload-sentinel scan` refuses `-e`, `-s` or `--no-content` together with `-p` instead of ignoring them, refuses anything that is not a regular file (a FIFO or device is no longer read, so it cannot hang a scan), prints file names and errors with control characters escaped, and with `--json` lists a file it could not scan as `{"filename", "passed": false, "error"}`. `upload-sentinel init` refuses a size it cannot parse.
 - A built-in malware scanner (ClamAV, ICAP, HTTP, command, YARA) now runs while the other checks run, so its wait overlaps theirs instead of adding to it. Findings and their order are unchanged. Custom scanners still run last, on the calling thread.
 - **Breaking:** Python 3.10 is no longer supported (it reached end of life); 0.3.0 needs Python 3.11 or newer.
 - The Docker image runs on Python 3.15 (was 3.12).
@@ -45,6 +46,10 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 ### Security
 
 - The built-in list of dangerous extensions also covers `.svc`, `.soap`, `.rem`, `.axd`, `.xamlx`, `.master`, `.mht`, `.mhtml`, `.url`, `.chm`, `.hlp`, `.sct`, `.jnlp`, `.application`, `.appref-ms`, `.msp`, `.mst`, `.gadget`, `.ws`, `.ade` and `.adp`, and `CONIN$`, `CONOUT$`, `COM0` and `LPT0` count as reserved names.
+- With `block_active_content`, an Office package also fails if it holds a VBA project under any part name (found by its relationship or content type) or an Excel 4.0 macro sheet (by relationship, content type or a `macrosheets` folder).
+- The raw LZMA trial decode uses a dictionary of at most 8 MiB, whatever the header declares, instead of counting any header with a larger one as LZMA, so uncompressed TIFFs whose header happens to look like one are no longer refused as uninspectable archives.
+- JPEG headers are read up to the start of scan and must hold exactly one frame header; the markers JPG (C8), DHP (DE) and JPG0–JPG13 (F0–FD), on which decoders disagree, make the header unreadable.
+- With a Content-Type allowlist (`content_types.allowed`), a request that sends no Content-Type fails `content_type_allowlist` (high) instead of passing with a LOW note. From the CLI, pass `--content-type`.
 - A name that is only a dot and a word, such as `.php` or `.html`, is treated as having that extension by the blocklist, archive entry checks, magic bytes and content checks (it used to count as having none). The allowlist still never accepts such a name.
 - ZIP entries flagged as encrypted, patched or strongly encrypted fail `archive_integrity` before anything reads them, whatever the archive's sizes, and the local header must agree with the directory on those flags. With `block_active_content`, a document that cannot be read fails instead of raising an error.
 - Archive entry names are judged both as stored and as named by an Info-ZIP Unicode Path extra field, since extractors differ on which one they write. Findings show both names.

@@ -260,7 +260,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080001000101011100"
+      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080001000101011100ffda0008010100003f00ffd9"
      },
      {
       "text": "javascript:alert(1)"
@@ -1008,7 +1008,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080006001401011100"
+      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080006001401011100ffda0008010100003f00ffd9"
      }
     ]
    },
@@ -1180,6 +1180,1032 @@
     "data": [
      {
       "hex": "ffd8ff000006ffe0000fffc0000b080001000101011100ffc0000b080014001401011100"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_c8",
+   "description": "JPEG marker C8 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffc8000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_de",
+   "description": "JPEG marker DE before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffde000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f0",
+   "description": "JPEG marker F0 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff0000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f1",
+   "description": "JPEG marker F1 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff1000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f2",
+   "description": "JPEG marker F2 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff2000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f3",
+   "description": "JPEG marker F3 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff3000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f4",
+   "description": "JPEG marker F4 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff4000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f5",
+   "description": "JPEG marker F5 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff5000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f6",
+   "description": "JPEG marker F6 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff6000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f7",
+   "description": "JPEG marker F7 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff7000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f8",
+   "description": "JPEG marker F8 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff8000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_f9",
+   "description": "JPEG marker F9 before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fff9000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_fa",
+   "description": "JPEG marker FA before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fffa000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_fb",
+   "description": "JPEG marker FB before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fffb000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_fc",
+   "description": "JPEG marker FC before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fffc000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_marker_fd",
+   "description": "JPEG marker FD before the frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8fffd000fffc0000b080014001401011100ffc0000b080001000101011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_second_frame_header",
+   "description": "a second JPEG frame header is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffc0000b080001000101011100ffc0000b080014001401011100ffda0008010100003f00ffd9"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/jpeg_no_start_of_scan",
+   "description": "a JPEG header with no start of scan is unreadable",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "max_image_pixels": 100
+     }
+    }
+   },
+   "input": {
+    "filename": "a.jpg",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "ffd8ffc0000b080001000101011100"
      }
     ]
    },
@@ -1641,7 +2667,7 @@
     "content_type": null,
     "data": [
      {
-      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080000000a01011100"
+      "hex": "ffd8ffe000104a46494600010100000100010000ffc0000b080000000a01011100ffda0008010100003f00ffd9"
      }
     ]
    },

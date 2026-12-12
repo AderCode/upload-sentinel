@@ -133,10 +133,10 @@ _LZMA_DICT_SIZES = frozenset(
 
 _LZMA_TRIAL_INPUT = 1 << 16
 _LZMA_TRIAL_OUTPUT = 256
-# The trial decode reserves the stream's dictionary; past this it is not tried, and the
-# header alone decides (fail closed).
+# The trial decode uses a dictionary of at most this size, whatever the header declares: the
+# first 256 bytes of output can only refer back into themselves, so a larger dictionary
+# would decode them the same and only cost memory.
 _LZMA_TRIAL_DICT = 8 << 20
-_LZMA_TRIAL_MEMORY = 16 << 20
 
 
 def _is_lzma_alone(data: bytes) -> bool:
@@ -145,8 +145,8 @@ def _is_lzma_alone(data: bytes) -> bool:
     range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
     from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
     of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
-    if its dictionary is over 8 MiB (too large to try, so it fails closed), or if decoding its
-    first 64 KiB gives 256 bytes, or a whole non-empty stream, without error."""
+    if decoding its first 64 KiB gives 256 bytes (or all of a smaller declared size), or a whole
+    non-empty stream, without error. The trial never reserves a dictionary over 8 MiB."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
@@ -159,16 +159,24 @@ def _is_lzma_alone(data: bytes) -> bool:
         return True
     if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
         return False  # a zero start code decodes zeros without error, so it proves nothing
-    if dict_size > _LZMA_TRIAL_DICT:
-        return True  # a decoder would reserve the whole dictionary to try it: fail closed
-    decoder = lzma.LZMADecompressor(lzma.FORMAT_ALONE, memlimit=_LZMA_TRIAL_MEMORY)
+    # Decode the stream body as raw LZMA1 with a small dictionary (see _LZMA_TRIAL_DICT), never
+    # reserving the declared one. With a known size, a decoder stops after that many bytes.
+    want = _LZMA_TRIAL_OUTPUT if usize == 2**64 - 1 else min(_LZMA_TRIAL_OUTPUT, usize)
+    lzma1 = {
+        "id": lzma.FILTER_LZMA1,
+        "dict_size": min(dict_size, _LZMA_TRIAL_DICT),
+        "lc": lc,
+        "lp": lp,
+        "pb": data[0] // 45,
+    }
+    decoder = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[lzma1])
     try:
-        out = decoder.decompress(data[:_LZMA_TRIAL_INPUT], _LZMA_TRIAL_OUTPUT)
+        out = decoder.decompress(data[13:_LZMA_TRIAL_INPUT], want)
     except MemoryError:
         return True
     except lzma.LZMAError:
         return False
-    return len(out) >= _LZMA_TRIAL_OUTPUT or (decoder.eof and len(out) > 0)
+    return len(out) >= want or (decoder.eof and len(out) > 0)
 
 
 def _octal_field(field: bytes) -> int | None:
@@ -263,7 +271,22 @@ _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES
 # href / xlink:href in SVG. Only in-document fragment refs ("#id") are harmless. The
 # whitespace class is spelled out so every regex dialect agrees on it.
 _WS = re.escape(ASCII_WHITESPACE).encode("ascii")
-_SVG_HREF_RE = re.compile(rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*[\"']([^\"']*)[\"']")
+# The value is read in a look-ahead, so the search resumes right after "=": every "href=" is
+# checked, even one inside another quoted value (a decoy quote cannot swallow the real one).
+_SVG_HREF_RE = re.compile(
+    rb"(?:xlink:)?href[" + _WS + rb"]*=[" + _WS + rb"]*(?=[\"']([^\"']*)[\"'])"
+)
+# An animation that changes an href, and the values it can set.
+_SVG_ANIMATES_HREF_RE = re.compile(
+    rb"attributename[" + _WS + rb"]*=[" + _WS + rb"]*[\"'](?:xlink:)?href[\"']"
+)
+_SVG_ANIMATION_VALUE_RE = re.compile(
+    rb"(?<![a-z0-9_.:-])(?:to|from|by|values)["
+    + _WS
+    + rb"]*=["
+    + _WS
+    + rb"]*(?=[\"']([^\"']*)[\"'])"
+)
 
 # An element that runs script or embeds another document, under any namespace prefix (any
 # bytes but white space, "<", ">", "/", "=", quotes and ":", non-ASCII included).
@@ -1481,10 +1504,14 @@ class ContentValidator:
         threats.extend(desc for pattern, desc in _SVG_THREATS if pattern in decoded)
         if b"<?xml-stylesheet" in lowered:
             threats.append("xml-stylesheet processing instruction")
-        for match in _SVG_HREF_RE.finditer(lowered):
-            if not match.group(1).strip(ASCII_WHITESPACE.encode("ascii")).startswith(b"#"):
-                threats.append("href to external or non-fragment resource")
-                break
+        ws = ASCII_WHITESPACE.encode("ascii")
+        values = [m.group(1) for m in _SVG_HREF_RE.finditer(lowered)]
+        if _SVG_ANIMATES_HREF_RE.search(lowered):
+            values += [
+                v for m in _SVG_ANIMATION_VALUE_RE.finditer(lowered) for v in m.group(1).split(b";")
+            ]
+        if any(not v.strip(ws).startswith(b"#") for v in values):
+            threats.append("href to external or non-fragment resource")
 
         for desc in threats:
             findings.append(

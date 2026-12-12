@@ -62,9 +62,13 @@ def png_of(w: int, h_: int) -> list[dict[str, Any]]:
     return [h("89504e470d0a1a0a" + tail.hex())]
 
 
+# Start of scan for one component, then end of image: the header ends here.
+JPG_SOS = "ffda000801010000" + "3f00" + "ffd9"
+
+
 def jpg_of(w: int, h_: int) -> list[dict[str, Any]]:
     sof = "ffc0000b08" + struct.pack(">HH", h_, w).hex() + "01011100"
-    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof)]
+    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof + JPG_SOS)]
 
 
 def gif_frame(sw: int, sh: int, left: int, top: int, fw: int, fh: int) -> list[dict[str, Any]]:
@@ -99,7 +103,7 @@ PNG = [
         + (struct.pack(">I", 13) + _IHDR + struct.pack(">I", zlib.crc32(_IHDR))).hex()
     )
 ]
-JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100")]
+JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100" + JPG_SOS)]
 GIF = [h(b"GIF89a".hex() + struct.pack("<HHBBB", 1, 1, 0, 0, 0).hex() + "3b")]
 BMP = [
     h(
@@ -996,7 +1000,14 @@ def build_cases() -> None:
     # ---------------- content_type ----------------
     CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
     s = "content_type"
-    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s,
+        "none_given",
+        "no header with an allowlist: cannot be in it, fails HIGH",
+        "a.pdf",
+        PDF,
+        CT,
+    )
     case(
         s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
     )
@@ -1231,6 +1242,25 @@ def build_cases() -> None:
         ooxml(("word/vbaProject.bin", b"x"), ("pad.xml", b" " * 200_000)),
         AO,
     )
+    ms_rels = b"http://schemas.microsoft.com/office/2006/relationships/"
+    for kind in (b"vbaProject", b"wordVbaData", b"xlMacrosheet", b"xlIntlMacrosheet"):
+        rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + kind
+        case(s, f"macro_relationship_{kind.decode().lower()}", f"a {kind.decode()} relationship, "
+             "whatever the part is called", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    for cid, ctype in (
+        ("vba_content_type", b"application/vnd.ms-office.vbaProject"),
+        ("macrosheet_content_type", b"application/vnd.ms-excel.macrosheet+xml"),
+        ("intlmacrosheet_content_type", b"application/vnd.ms-excel.intlmacrosheet+xml"),
+    ):
+        typed = ctypes.replace(
+            b"</Types>", b'<Default Extension="bin" ContentType="' + ctype + b'"/></Types>'
+        )
+        case(s, cid, f"content type {ctype.decode()}, whatever the part is called", "a.docx",
+             ooxml(("word/m/x.bin", b"<m/>"), types=typed), AO)  # fmt: skip
+    case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
+         ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
         s,
         "docx_macro_content_type",
@@ -1789,6 +1819,27 @@ def build_cases() -> None:
         [h("5d00008000" + "ff" * 8 + "00" + "00" * 8)],
         C,
     )
+    # An uncompressed TIFF laid out as ImageMagick writes it (header, pixels, then the IFD):
+    # its header also reads as an LZMA header with a 128 MiB dictionary, but is not LZMA.
+    tif_px = bytes([1, 2, 0, 0, 0, 0, 5, 6, 7, 8]) + bytes((i * 7) % 251 + 1 for i in range(246))
+    tif_tags = [(256, 3, 16), (257, 3, 16), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, 8),
+                (277, 3, 1), (278, 3, 16), (279, 4, len(tif_px))]  # fmt: skip
+    strip_first_tif = (
+        b"II*\x00"
+        + struct.pack("<I", 8 + len(tif_px))
+        + tif_px
+        + struct.pack("<H", len(tif_tags))
+        + b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in tif_tags)
+        + b"\0" * 4
+    )
+    case(
+        s,
+        "strip_first_tiff_ok",
+        "an uncompressed TIFF whose header looks like LZMA with a huge dictionary",
+        "a.tif",
+        [h(strip_first_tif.hex())],
+        C,
+    )
     arj_basic = bytes([30, 11, 1, 0, 0, 0, 2, 0]) + bytes(22) + b"a.arj\0\0"
     arj = (
         b"\x60\xea"
@@ -2291,6 +2342,18 @@ def build_cases() -> None:
          b"\xff\xd8\xff\x00\x00\x06\xff\xe0\x00\x0f" + jpeg_sof[0] + jpeg_sof[1]),
     ]:  # fmt: skip
         case(s, cid, desc, ext, [h(data.hex())], PX)
+    jpeg_scan = bytes.fromhex(JPG_SOS)
+    for marker in [0xC8, 0xDE, *range(0xF0, 0xFE)]:
+        hidden = b"\xff" + bytes((marker,)) + b"\x00\x0f" + jpeg_sof[1]
+        case(s, f"jpeg_marker_{marker:02x}", f"JPEG marker {marker:02X} before the frame header is "
+             "unreadable", "a.jpg", [h((b"\xff\xd8" + hidden + jpeg_sof[0] + jpeg_scan).hex())], PX)  # fmt: skip
+    for cid, desc, data in [
+        ("jpeg_second_frame_header", "a second JPEG frame header is unreadable",
+         b"\xff\xd8" + jpeg_sof[0] + jpeg_sof[1] + jpeg_scan),
+        ("jpeg_no_start_of_scan", "a JPEG header with no start of scan is unreadable",
+         b"\xff\xd8" + jpeg_sof[0]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.jpg", [h(data.hex())], PX)
     case(
         s,
         "tiff_largest_page",
@@ -2524,6 +2587,10 @@ def build_cases() -> None:
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
         ("html_named_ref", "a named reference XML does not define fails closed",
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("href_after_decoy_quote", "an external href after a decoy quote in text",
+         SV.format('<text>href="#</text><a href="http://evil.example/"><text>x</text></a>')),
+        ("animated_href", "an animation that sets an external href",
+         SV.format('<a href="#"><animate attributeName="href" to="http://evil.example/"/></a>')),
         ("xml_named_refs", "the five XML named references pass",
          SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
         ("non_ascii_prefix", "a script element under a non-ASCII prefix",
