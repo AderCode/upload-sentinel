@@ -46,6 +46,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
 - The image size check reads every size a decoder may use: a JPEG frame header after the first scan (up to the end of the image) makes the header unreadable, as does a WebP bitstream or animation frame larger than the canvas, and TIFF SubIFDs count as pages.
 - A tar archive is recognised under any name by its header checksum alone, with numbers read as tar readers read them, at any 512-byte boundary in its first 8 KB: lenient headers (an empty or base-256 mode, junk after a NUL) and a tar after a block of text are caught.
 - The HTTP service refuses a request without the API key before reading any of its body (only `/healthz` stays open), answers `/healthz` on the event loop so busy validation threads cannot stall it, answers 422 unless the request holds exactly one `file` part, and validates the filename as the client sent it rather than the shortened one the multipart parser reports for a Windows path.
