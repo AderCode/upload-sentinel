@@ -16,7 +16,7 @@ Status: draft. The Python reference is published on PyPI, but the project is pre
 | `filename` | Client-supplied, untrusted string, used verbatim. It is **never** turned into a filesystem path; implementations must not write the upload to disk under this name. |
 | `data` | The file's bytes (possibly only a prefix, see `size`). |
 | `content_type` | Optional client-supplied header value. |
-| `size` | The file's true size in bytes. If `len(data) < size` the input is *truncated*. Defaults to `len(data)`. |
+| `size` | The file's true size in bytes. If `len(data) < size` the input is *truncated*. Defaults to `len(data)`, and is never taken as less than it. An input whose `size` is over `file_size.max` is judged as truncated to its first `file_size.max` bytes: it fails `file_size` anyway, and its content is neither inspected nor scanned. |
 
 **Result** — an ordered list of *findings* plus a verdict:
 

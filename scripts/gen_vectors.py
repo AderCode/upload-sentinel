@@ -2659,6 +2659,14 @@ def build_cases() -> None:
         ct=["application/pdf", "image/png", "image/jpeg"],
     )
     case(s, "good_pdf", "everything passes", "resume.pdf", PDF, FULL, ct="application/pdf")
+    case(
+        s,
+        "oversized_not_inspected",
+        "an SVG over file_size.max is judged as cut off: no content findings",
+        "a.svg",
+        [t("<svg onload='alert(1)'>" + " " * 40 + "</svg>")],
+        pol(allowed=[".svg"], size=32, magic=False),
+    )
     case(s, "good_png", "everything passes (png)", "pic.png", PNG, FULL, ct="image/png")
     case(
         s,
