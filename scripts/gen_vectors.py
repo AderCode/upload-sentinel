@@ -1725,6 +1725,8 @@ def build_cases() -> None:
         ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
         ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
         ("renamed_lzma_odd_dictionary", "raw LZMA with a 70,000-byte dictionary named .txt", bytes(odd_lzma)),
+        ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
+         odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
