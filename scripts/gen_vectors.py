@@ -461,6 +461,9 @@ def build_cases() -> None:
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
     D = pol(magic=False, content=False, filename=False)  # no extension rules at all
     case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
+    for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp"):
+        case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
+             f"x{ext}", [t("x")], D)  # fmt: skip
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
     case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
     case(s, "double_semicolon", "an inner segment is cut at ';'", "shell.asp;.txt", [t("x")], D)
@@ -748,6 +751,9 @@ def build_cases() -> None:
     )
     case(s, "reserved_not", "console is not reserved", "console.txt", [t("x")], F)
     case(s, "reserved_lpt9", "LPT9", "LPT9.pdf", PDF, F)
+    for name in ("CONIN$", "conout$.txt", "COM0.txt", "lpt0"):
+        case(s, f"reserved_{name.split('.')[0].lower().rstrip('$')}", f"{name} is reserved", name,
+             [t("x")], F)  # fmt: skip
     case(
         s, "reserved_superscript", "COM with superscript one is a port too", "com\u00b9.pdf", PDF, F
     )

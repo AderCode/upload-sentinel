@@ -607,6 +607,9 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - It errs towards failing, but it is not a parser. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
+**The built-in blocklist is a backstop, not a policy.**
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, Windows-launchable files and HTML-like types. It does not block XML-family files (`.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml`, `.kml`), because Office and OpenDocument packages are made of them; a browser that opens one served from your origin as XML can run script in it. Set an allowlist, and serve uploads as downloads or from another origin.
+
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
 - Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) passes with a LOW "cannot verify" finding. Allow only extensions you can verify, inspect the content yourself, or set `require_signature` to fail them.
