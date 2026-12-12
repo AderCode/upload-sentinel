@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ASCII_WHITESPACE, basename, split_ext
+from upload_sentinel.textutil import ASCII_WHITESPACE, basename, type_ext
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
     is_pdf,
@@ -874,7 +874,7 @@ class ContentValidator:
             ]
 
         findings: list[ValidationFinding] = []
-        _, ext = split_ext(basename(upload.filename))
+        ext = type_ext(basename(upload.filename))
         data = upload.data
 
         if ext in _UNINSPECTED_EXTS:
@@ -1025,7 +1025,7 @@ class ContentValidator:
             if e.is_dir():
                 continue
             head, tail = _peek_entry(zf, e)
-            inner_exts = [split_ext(basename(v.filename))[1] for v in name_views([e])]
+            inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
                 scannable
@@ -1141,7 +1141,7 @@ class ContentValidator:
                 # The entry must be what its name says, like an upload (signatures only cover
                 # the start of a file, and the head read here is longer than any of them).
                 for view in name_views([e]):
-                    _, entry_ext = split_ext(basename(view.filename))
+                    entry_ext = type_ext(basename(view.filename))
                     if (
                         entry_ext in SIGNATURES
                         and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
@@ -1227,7 +1227,7 @@ class ContentValidator:
         def dangerous_entry(name: str) -> bool:
             base = basename(name).replace("\x00", "").replace("%00", "")
             return (
-                cut_at_separator(split_ext(base)[1]) in DANGEROUS_EXTENSIONS
+                cut_at_separator(type_ext(base)) in DANGEROUS_EXTENSIONS
                 or is_dangerous_name(base)
                 or bool(dangerous_inner_extensions(base))
             )
