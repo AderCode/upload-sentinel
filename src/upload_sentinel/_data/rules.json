@@ -155,74 +155,11 @@
       ]
     },
     {
-      "description": "Unix compress, 9-bit codes",
+      "description": "Unix compress (any flags: readers ignore the bits they do not use)",
       "parts": [
         {
           "offset": 0,
-          "hex": "1f9d89"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 10-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8a"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 11-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8b"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 12-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8c"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 13-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8d"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 14-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8e"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 15-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d8f"
-        }
-      ]
-    },
-    {
-      "description": "Unix compress, 16-bit codes",
-      "parts": [
-        {
-          "offset": 0,
-          "hex": "1f9d90"
+          "hex": "1f9d"
         }
       ]
     },
@@ -396,12 +333,12 @@
       "description": "PHP code"
     },
     {
-      "pattern": "<%",
-      "description": "ASP/JSP code"
-    },
-    {
       "pattern": "<html",
       "description": "HTML content"
+    },
+    {
+      "pattern": "<!--#exec",
+      "description": "Server-side include command"
     }
   ],
   "svg_threats": [

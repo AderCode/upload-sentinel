@@ -990,7 +990,14 @@ def build_cases() -> None:
     # ---------------- content_type ----------------
     CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
     s = "content_type"
-    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s,
+        "none_given",
+        "no header with an allowlist: cannot be in it, fails HIGH",
+        "a.pdf",
+        PDF,
+        CT,
+    )
     case(
         s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
     )
@@ -1306,6 +1313,20 @@ def build_cases() -> None:
         ),
     ]:
         case(s, cid, desc, "a.docx", data, AO)
+    case(
+        s,
+        "odt_with_office_marker",
+        "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+        "a.odt",
+        [
+            h(
+                make_zip(
+                    [*odt, ("[Content_Types].xml", ctypes), ("Basic/Standard/Module1.xml", b"<m/>")]
+                ).hex()
+            )
+        ],
+        AO,
+    )
     case(
         s,
         "odt_basic_macro",
@@ -1737,6 +1758,11 @@ def build_cases() -> None:
     v7[148:156] = b" " * 8
     v7[156] = ord("0")
     v7[148:156] = b"%06o\0 " % sum(v7)
+    empty_v7 = bytearray(v7)
+    empty_v7[0:100] = b"\0" * 100
+    empty_v7[148:156] = b"        "
+    empty_v7[148:156] = b"%06o\0 " % sum(empty_v7[:512])
+    empty_v7 = bytes(empty_v7) + b"x" * 512
     # "hello " * 400 compressed by liblzma, then given a 70,000-byte dictionary size.
     odd_lzma = bytes.fromhex(
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
@@ -1745,6 +1771,8 @@ def build_cases() -> None:
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
+        ("renamed_v7_tar_empty_name", "an old V7 tar whose first header has an empty name", empty_v7),
+        ("renamed_compress_flags_0c", "Unix compress with block mode off", b"\x1f\x9d\x0c" + b"\0" * 16),
         ("renamed_cpio_newc", "a new-format cpio archive named .txt", newc + b"x\0"),
         ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
         ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
@@ -2183,7 +2211,22 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
-    case(s, "asp", "ASP/JSP marker", "a.png", PNG + [t("<% eval %>")], C)
+    case(
+        s,
+        "asp",
+        "<% is not a pattern: two bytes occur by chance in compressed data",
+        "a.png",
+        PNG + [t("<% eval %>")],
+        C,
+    )
+    case(
+        s,
+        "ssi_exec",
+        "a server-side include command",
+        "a.png",
+        PNG + [t('<!--#exec cmd="id" -->')],
+        C,
+    )
     case(s, "html_in_gif", "html tag", "a.gif", GIF + [t("<html><body>")], C)
     case(
         s,
@@ -2482,6 +2525,10 @@ def build_cases() -> None:
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
         ("html_named_ref", "a named reference XML does not define fails closed",
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("href_after_decoy_quote", "an external href after a decoy quote in text",
+         SV.format('<text>href="#</text><a href="http://evil.example/"><text>x</text></a>')),
+        ("animated_href", "an animation that sets an external href",
+         SV.format('<a href="#"><animate attributeName="href" to="http://evil.example/"/></a>')),
         ("xml_named_refs", "the five XML named references pass",
          SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
         ("non_ascii_prefix", "a script element under a non-ASCII prefix",
@@ -2659,6 +2706,14 @@ def build_cases() -> None:
         ct=["application/pdf", "image/png", "image/jpeg"],
     )
     case(s, "good_pdf", "everything passes", "resume.pdf", PDF, FULL, ct="application/pdf")
+    case(
+        s,
+        "oversized_not_inspected",
+        "an SVG over file_size.max is judged as cut off: no content findings",
+        "a.svg",
+        [t("<svg onload='alert(1)'>" + " " * 40 + "</svg>")],
+        pol(allowed=[".svg"], size=32, magic=False),
+    )
     case(s, "good_png", "everything passes (png)", "pic.png", PNG, FULL, ct="image/png")
     case(
         s,
