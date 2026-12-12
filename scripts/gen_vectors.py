@@ -2203,6 +2203,21 @@ def build_cases() -> None:
         tif_pages((5, 5), (20, 20)),
         PX,
     )
+
+    def tif_ifd(*entries: tuple[int, int, int]) -> list[dict[str, Any]]:
+        body = b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in entries)
+        return [h((b"II*\x00" + struct.pack("<IH", 8, len(entries)) + body + b"\0" * 4).hex())]
+
+    for cid, desc, data in [
+        ("tiff_repeated_width", "a repeated ImageWidth is unreadable",
+         tif_ifd((256, 3, 5), (257, 3, 5), (256, 3, 20))),
+        ("tiff_tile_over", "a tile over the limit counts",
+         tif_ifd((256, 3, 1), (257, 3, 1), (322, 4, 11), (323, 4, 10))),
+        ("tiff_ifd_overlap", "an IFD that points into itself is unreadable",
+         [h((b"II*\x00" + struct.pack("<IH", 8, 2) + struct.pack("<HHII", 256, 3, 1, 5)
+             + struct.pack("<HHII", 257, 3, 1, 5) + struct.pack("<I", 14)).hex())]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.tif", data, PX)
     case(
         s,
         "webp_vp8x_over",

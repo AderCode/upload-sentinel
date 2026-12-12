@@ -32,6 +32,15 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
                 raise ValueError(
                     f"Image is {width} x {height} pixels, over the limit of {max_pixels:,} pixels"
                 )
+            # A tiled TIFF is decoded a whole tile at a time, however small the image says it is.
+            tags = getattr(img, "tag_v2", None)
+            if fmt == "TIFF" and tags is not None:
+                tile_w, tile_h = int(tags.get(322, 0)), int(tags.get(323, 0))
+                if tile_w * tile_h > max_pixels:
+                    raise ValueError(
+                        f"Image has {tile_w} x {tile_h} pixel tiles, over the limit of "
+                        f"{max_pixels:,} pixels"
+                    )
             img.load()
             out = io.BytesIO()
             img.save(out, format=fmt)
