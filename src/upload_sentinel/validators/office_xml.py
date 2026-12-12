@@ -1,0 +1,229 @@
+"""Office Open XML parts read with an XML parser, for ``block_active_content``.
+
+Every part a reader would parse as XML (by its name or by its content type) is parsed with
+Python's expat, so character references are decoded and elements are matched by namespace,
+whatever prefix a document uses. A part with a DTD or an entity declaration, or that is not
+well-formed, cannot be judged and fails. Parts are fed to the parser in pieces, never more than
+their declared size, so memory does not grow with a part's size.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING
+from urllib.parse import unquote
+from xml.parsers import expat
+
+from upload_sentinel import _spec
+from upload_sentinel.textutil import ascii_lower, split_ext
+
+if TYPE_CHECKING:
+    import zipfile
+
+_RULES = _spec.rules()["active_content"]
+_PIECE = 1 << 20
+# Namespaces a reader honours (transitional and strict), plus none: an element without one
+# is matched too, which can only make the check stricter.
+_T, _S = "http://schemas.openxmlformats.org/", "http://purl.oclc.org/ooxml/"
+_RELS_NS = frozenset({_T + "package/2006/relationships", ""})
+_TYPES_NS = frozenset({_T + "package/2006/content-types", ""})
+_WORD_NS = frozenset({_T + "wordprocessingml/2006/main", _S + "wordprocessingml/main", ""})
+_SHEET_NS = frozenset({_T + "spreadsheetml/2006/main", _S + "spreadsheetml/main", ""})
+_REMOTE_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["external_relationship_types"])
+
+
+def _names(namespaces: frozenset[str], local: str) -> frozenset[str]:
+    """``local`` in each namespace, as expat reports it ("uri local", or "local" for none)."""
+    return frozenset(f"{ns} {local}" if ns else local for ns in namespaces)
+
+
+_RELATIONSHIP = _names(_RELS_NS, "Relationship")
+_INSTR_TEXT = _names(_WORD_NS, "instrText")
+_INSTR = _names(_WORD_NS, "instr")
+_DDE_LINK = _names(_SHEET_NS, "ddeLink")
+_WATCHED = _RELATIONSHIP | _INSTR_TEXT | _DDE_LINK
+_DEFAULT = _names(_TYPES_NS, "Default")
+_OVERRIDE = _names(_TYPES_NS, "Override")
+# Element and attribute names are never written with character references, and entities are
+# refused, so in a UTF-8 part no element above can exist unless its local name is in the bytes.
+_TRIGGERS = (b"Relationship", b"instr", b"ddeLink")
+_DECLARED_ENCODING = re.compile(rb"""^<\?xml[^>]*?encoding\s*=\s*["']([^"']*)["']""")
+_PLAIN_ENCODINGS = frozenset({"utf-8", "utf8", "us-ascii", "ascii"})
+# A DDE field: the word DDE or DDEAUTO at the start of the field code, or after white space
+# or "{". Field codes are split across runs, so the text of all instrText elements is joined;
+# a space stands for the start, and a match at the very end of the text seen so far waits for
+# the next character.
+_DDE = re.compile(r"[\s{]DDE(?:AUTO)?(?![A-Za-z0-9_])", re.IGNORECASE)
+_CARRY = 16  # longer than any trigger or match
+
+
+class _Found(Exception):  # noqa: N818 - control flow: stop parsing at the first finding
+    pass
+
+
+class _Refused(Exception):  # noqa: N818
+    pass
+
+
+def _part_key(name: str) -> str:
+    """A part name as readers compare them: percent-decoded, ASCII-lowercased, no leading /."""
+    return ascii_lower(unquote(name)).lstrip("/")
+
+
+def _plain_utf8(head: bytes) -> bool:
+    """True if a part starting with ``head`` is UTF-8 (or ASCII) by expat's rules."""
+    head = head.removeprefix(b"\xef\xbb\xbf")
+    if head[:1] != b"<" or b"\0" in head[:4]:
+        return False
+    m = _DECLARED_ENCODING.match(head[:512])
+    if head.startswith(b"<?xml") and m is None and b"encoding" in head[: head.find(b">") + 1]:
+        return False  # a declaration this cannot read
+    return m is None or ascii_lower(m[1].decode("latin-1").strip()) in _PLAIN_ENCODINGS
+
+
+class _Scan:
+    """Handlers for one part. Raise ``_Found`` with the reason at the first active item."""
+
+    def __init__(self, parser: expat.XMLParserType, shown: str, content_types: bool) -> None:
+        self.parser = parser
+        self.shown = shown
+        self.content_types = content_types
+        self.instr_depth = 0
+        self.instr = ""  # the last few characters of instrText seen so far
+        self.defaults: dict[str, str | None] = {}
+        self.overrides: dict[str, str | None] = {}
+
+    def start(self, name: str, attrs: dict[str, str]) -> None:
+        # Called for every element of a part that may hold one that matters: the common case
+        # (no such name, no attributes) is two set lookups.
+        if name in _WATCHED:
+            self._watched(name, attrs)
+        if (
+            attrs
+            and not _INSTR.isdisjoint(attrs)
+            and any(_DDE.search(" " + attrs[key]) for key in _INSTR.intersection(attrs))
+        ):
+            raise _Found(f"it has a DDE field ({self.shown})")
+
+    def _watched(self, name: str, attrs: dict[str, str]) -> None:
+        if name in _RELATIONSHIP:
+            mode = ascii_lower(attrs.get("TargetMode", "").strip())
+            kind = ascii_lower(attrs.get("Type", "").strip())
+            if mode == "external" and kind.endswith(_REMOTE_TYPES):
+                raise _Found(f"it loads a template or object from elsewhere ({self.shown})")
+        elif name in _INSTR_TEXT:
+            self.instr_depth += 1
+            self.parser.CharacterDataHandler = self.text
+            self.parser.EndElementHandler = self.end
+        elif name in _DDE_LINK:
+            raise _Found("it has a DDE link")
+
+    def start_types(self, name: str, attrs: dict[str, str]) -> None:
+        """For ``[Content_Types].xml``: no macro-enabled type, and the map of content types."""
+        if any("macroenabled" in ascii_lower(v) for v in attrs.values()):
+            raise _Found("its content type is macro-enabled")
+        if name in _DEFAULT:
+            self.defaults[ascii_lower(attrs.get("Extension", ""))] = attrs.get("ContentType")
+        elif name in _OVERRIDE:
+            self.overrides[_part_key(attrs.get("PartName", ""))] = attrs.get("ContentType")
+        self.start(name, attrs)
+
+    def end(self, name: str) -> None:
+        if name in _INSTR_TEXT:
+            self.instr_depth -= 1
+            if self.instr_depth == 0:
+                self.parser.CharacterDataHandler = None
+                self.parser.EndElementHandler = None
+
+    def text(self, data: str) -> None:
+        joined = (self.instr or " ") + data
+        if any(m.end() < len(joined) for m in _DDE.finditer(joined)):
+            raise _Found(f"it has a DDE field ({self.shown})")
+        self.instr = joined[-_CARRY:]
+
+    def finish(self) -> None:
+        if _DDE.search(self.instr):
+            raise _Found(f"it has a DDE field ({self.shown})")
+
+
+def _refuse(*_: object) -> None:
+    raise _Refused
+
+
+def _parse(zf: zipfile.ZipFile, e: zipfile.ZipInfo, shown: str, content_types: bool) -> _Scan:
+    """Feed one part to a namespace-aware parser in pieces, at most its declared size.
+
+    Element handlers are attached only once a piece could hold an element that matters (from
+    the first piece if the part is not plain UTF-8), so an ordinary part costs no Python call
+    per element. Raises ``_Found`` at the first active item."""
+    parser = expat.ParserCreate(namespace_separator=" ")
+    scan = _Scan(parser, shown, content_types)
+    parser.StartDoctypeDeclHandler = _refuse
+    parser.EntityDeclHandler = _refuse
+    parser.buffer_text = True
+    # Without reparse deferral (expat before 2.6) a large token fed in pieces is re-scanned on
+    # every piece: such a parser gets the part in one piece instead.
+    deferred = getattr(parser, "GetReparseDeferralEnabled", lambda: False)()
+    piece = _PIECE if deferred else e.file_size + 1
+    read, carry, watching = 0, b"", False
+    with zf.open(e) as f:
+        while chunk := f.read(piece):
+            if not watching:
+                seen = carry + chunk
+                if (
+                    content_types
+                    or (read == 0 and not _plain_utf8(chunk))
+                    or any(t in seen for t in _TRIGGERS)
+                ):
+                    parser.StartElementHandler = scan.start_types if content_types else scan.start
+                    watching = True
+                carry = seen[-_CARRY:]
+            read += len(chunk)
+            if read > e.file_size:
+                raise _Refused
+            parser.Parse(chunk, False)
+    parser.Parse(b"", True)
+    scan.finish()
+    return scan
+
+
+def _is_xml_type(content_type: str | None) -> bool:
+    return content_type is not None and ascii_lower(content_type.split(";")[0].strip()).endswith(
+        "xml"
+    )
+
+
+def ooxml_parts_active(zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> str | None:
+    """Why this Office package's XML parts make it active, or None.
+
+    ``entries`` holds each entry under every name it goes by. The content types part is read
+    first; then every part named ``.xml`` or ``.rels``, or given an XML content type, is
+    parsed once. A part that cannot be parsed gives a reason too: it cannot be judged.
+    """
+    types = [e for e in entries if ascii_lower(e.filename) == "[content_types].xml"]
+    defaults: dict[str, str | None] = {}
+    overrides: dict[str, str | None] = {}
+    try:
+        for e in types:
+            scan = _parse(zf, e, "[Content_Types].xml", content_types=True)
+            defaults.update(scan.defaults)
+            overrides.update(scan.overrides)
+        done = {e.header_offset for e in types}
+        for e in entries:
+            if e.is_dir() or e.header_offset in done:
+                continue
+            key = _part_key(e.filename)
+            ext = split_ext(key)[1].lstrip(".")
+            if not (
+                key.endswith((".xml", ".rels"))
+                or _is_xml_type(overrides.get(key))
+                or (key not in overrides and _is_xml_type(defaults.get(ext)))
+            ):
+                continue
+            done.add(e.header_offset)
+            _parse(zf, e, repr(e.filename[:200]), content_types=False)
+    except _Found as found:
+        return str(found)
+    except (_Refused, expat.ExpatError, ValueError, UnicodeError):
+        return "an XML part cannot be read (not well-formed, or it declares a DTD or entities)"
+    return None

@@ -1176,7 +1176,8 @@ def build_cases() -> None:
         b'<Types><Override PartName="/word/document.xml" ContentType="application/'
         b'vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
     )
-    body = b"<w:document><w:body><w:p/></w:body></w:document>"
+    wns = b' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    body = b"<w:document" + wns + b"><w:body><w:p/></w:body></w:document>"
 
     def ooxml(
         *extra: tuple[str, bytes], types: bytes = ctypes, doc: bytes = body
@@ -1191,7 +1192,7 @@ def build_cases() -> None:
         b"officeDocument/2006/relationships/attachedTemplate'/></Relationships>"
     )
     dde_doc = (
-        b"<w:document><w:body><w:p><w:r><w:instrText> DD</w:instrText></w:r><w:r>"
+        b"<w:document" + wns + b"><w:body><w:p><w:r><w:instrText> DD</w:instrText></w:r><w:r>"
         b'<w:instrText>EAUTO c:\\x.exe "a"</w:instrText></w:r></w:p></w:body></w:document>'
     )
     odt = [
@@ -1244,6 +1245,40 @@ def build_cases() -> None:
         AO,
     )
     case(s, "docx_dde_split", "a DDE field split across runs", "a.docx", ooxml(doc=dde_doc), AO)
+    xns = wns.replace(b"xmlns:w", b"xmlns:x")
+    wdoc = b"<w:document" + wns + b"><w:r><w:instrText>%s</w:instrText></w:r></w:document>"
+    xdoc = (
+        b"<x:document" + xns + b"><x:r><x:instrText>DDE c:\\x.exe</x:instrText></x:r></x:document>"
+    )
+    remote_ref = template_rel.replace(b"External", b"Extern&#97;l")
+    for cid, desc, data in [
+        ("docx_dde_char_ref", "DDE spelled with a reference", ooxml(doc=wdoc % b"D&#68;E x")),
+        ("docx_dde_other_prefix", "DDE under another prefix", ooxml(doc=xdoc)),
+        (
+            "docx_dde_main_part_elsewhere",
+            "DDE in a main part found by its content type, outside word/",
+            ooxml(
+                ("doc/main.dat", xdoc),
+                types=ctypes.replace(b"/word/document.xml", b"/doc/main.dat"),
+            ),
+        ),
+        (
+            "docx_remote_template_char_ref",
+            "TargetMode spelled with a reference",
+            ooxml(("word/_rels/settings.xml.rels", remote_ref)),
+        ),
+        (
+            "docx_part_with_dtd",
+            "a part with a DTD fails",
+            ooxml(doc=b'<!DOCTYPE d [<!ENTITY e "x">]><d>&e;</d>'),
+        ),
+        (
+            "docx_dde_lookalike",
+            "DDE plus more letters is not a field",
+            ooxml(doc=wdoc % b" DDEXPORT"),
+        ),
+    ]:
+        case(s, cid, desc, "a.docx", data, AO)
     case(
         s,
         "odt_basic_macro",
