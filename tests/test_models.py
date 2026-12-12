@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 from types import SimpleNamespace
 
 from upload_sentinel.models import UploadInput
@@ -28,7 +29,7 @@ def test_a_stale_size_cannot_hide_that_the_file_was_cut_off(tmp_path, monkeypatc
     p = tmp_path / "grew.bin"
     p.write_bytes(b"x" * 100)
     real_fstat = os.fstat
-    stale = SimpleNamespace(st_size=5)
+    stale = SimpleNamespace(st_size=5, st_mode=stat.S_IFREG)
 
     def fake_fstat(fd):
         real_fstat(fd)  # still validates the descriptor
@@ -44,8 +45,14 @@ def test_a_file_that_grew_but_still_fits_reports_its_real_size(tmp_path, monkeyp
     p = tmp_path / "grew_small.bin"
     p.write_bytes(b"x" * 8)
     real_fstat = os.fstat
-    monkeypatch.setattr(os, "fstat", lambda fd: (real_fstat(fd), SimpleNamespace(st_size=3))[1])
-    monkeypatch.setattr(type(p), "stat", lambda self, **kw: SimpleNamespace(st_size=3))
+    monkeypatch.setattr(
+        os,
+        "fstat",
+        lambda fd: (real_fstat(fd), SimpleNamespace(st_size=3, st_mode=stat.S_IFREG))[1],
+    )
+    monkeypatch.setattr(
+        type(p), "stat", lambda self, **kw: SimpleNamespace(st_size=3, st_mode=stat.S_IFREG)
+    )
     upload = UploadInput.from_path(p, max_bytes=10)
     assert upload.size == 8 and len(upload.data) == 8 and not upload.truncated
 
