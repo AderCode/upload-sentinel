@@ -132,7 +132,7 @@ def zip_active_content(
         if base in _MACRO_FILES:
             return f"it has a macro project ({e.filename!r})"
         if folders & _ACTIVE_FOLDERS:
-            return f"it has ActiveX controls ({e.filename!r})"
+            return f"it has ActiveX controls or Excel 4.0 macro sheets ({e.filename!r})"
         if base.startswith(_OLE_PREFIX) and base.endswith(".bin"):
             return f"it embeds an OLE object ({e.filename!r})"
         if split_ext(base)[1] in _MACRO_PACKAGES:

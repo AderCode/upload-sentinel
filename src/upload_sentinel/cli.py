@@ -12,6 +12,7 @@ from upload_sentinel import _spec
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationResult, ValidationSeverity
 from upload_sentinel.policy import Policy
+from upload_sentinel.validators.file_size import parse_size
 
 try:
     from rich.console import Console
@@ -188,7 +189,7 @@ def main() -> None:
     "--max-size",
     default="10MB",
     show_default=True,
-    help="Maximum file size (e.g., 10MB, 500KB). Ignored when --policy is given.",
+    help="Maximum file size (e.g., 10MB, 500KB). Cannot be combined with --policy.",
 )
 @click.option(
     "--content-type",
@@ -209,7 +210,10 @@ def main() -> None:
 @click.option(
     "--no-content",
     is_flag=True,
-    help="Skip deep content checks (archives, SVG, image polyglots) when no policy is given.",
+    help=(
+        "Skip deep content checks (archives, SVG, image polyglots). "
+        "Cannot be combined with --policy."
+    ),
 )
 @click.option(
     "--strict",
@@ -229,6 +233,16 @@ def scan(
 ) -> None:
     """Scan file(s) against OWASP File Upload Cheat Sheet controls."""
     # Build sentinel from policy or CLI args
+    ctx = click.get_current_context()
+    given = [
+        f"--{name.replace('_', '-')}"
+        for name in ("extensions", "max_size", "no_content")
+        if ctx.get_parameter_source(name) == click.core.ParameterSource.COMMANDLINE
+    ]
+    if policy and given:
+        raise click.UsageError(
+            f"{', '.join(given)} cannot be combined with --policy; set it in the policy instead"
+        )
     if policy:
         sentinel = _from_policy(policy)
     else:
@@ -249,6 +263,7 @@ def scan(
 
     all_passed = True
     results = []
+    errors: list[dict[str, Any]] = []
 
     for file_path in files:
         try:
@@ -262,16 +277,19 @@ def scan(
                 _render_result(result, verbose=verbose)
 
         except FileNotFoundError as e:
-            click.echo(f"Error: {e}", err=True)
+            # Names and messages can hold escape sequences: never print them raw.
+            click.echo(f"Error: {_term(str(e))}", err=True)
+            errors.append({"filename": file_path, "passed": False, "error": str(e)})
             all_passed = False
         except Exception as e:
-            click.echo(f"Error validating {file_path}: {e}", err=True)
+            click.echo(f"Error validating {_term(file_path)}: {_term(str(e))}", err=True)
+            errors.append({"filename": file_path, "passed": False, "error": str(e)})
             all_passed = False
 
     if json_output:
         import json
 
-        output = [r.to_dict(strict=strict) for r in results]
+        output = [r.to_dict(strict=strict) for r in results] + errors
         click.echo(json.dumps(output, indent=2))
 
     sys.exit(0 if all_passed else 1)
@@ -299,6 +317,10 @@ def scan(
 )
 def init(output: str, extensions: str, max_size: str) -> None:
     """Generate a starter policy file."""
+    try:
+        parse_size(max_size)
+    except ValueError as e:
+        raise click.BadParameter(str(e), param_hint="--max-size") from e
     allowed_ext = [
         e.strip() if e.strip().startswith(".") else f".{e.strip()}" for e in extensions.split(",")
     ]
