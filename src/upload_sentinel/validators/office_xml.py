@@ -41,7 +41,9 @@ _RELATIONSHIP = _names(_RELS_NS, "Relationship")
 _INSTR_TEXT = _names(_WORD_NS, "instrText")
 _INSTR = _names(_WORD_NS, "instr")
 _DDE_LINK = _names(_SHEET_NS, "ddeLink")
-_WATCHED = _RELATIONSHIP | _INSTR_TEXT | _DDE_LINK
+_FLD_CHAR = _names(_WORD_NS, "fldChar")
+_FLD_CHAR_TYPE = _names(_WORD_NS, "fldCharType")
+_WATCHED = _RELATIONSHIP | _INSTR_TEXT | _DDE_LINK | _FLD_CHAR
 _DEFAULT = _names(_TYPES_NS, "Default")
 _OVERRIDE = _names(_TYPES_NS, "Override")
 # Element and attribute names are never written with character references, and entities are
@@ -49,7 +51,7 @@ _OVERRIDE = _names(_TYPES_NS, "Override")
 # Where such a name can start a tag ("<" or a prefix's ":" before it, white space, "/" or ">"
 # after) or be an attribute name (white space or ":" before it, "=" after).
 _TRIGGER = re.compile(
-    rb"(?<=[<:])(?:Relationship|instrText|ddeLink)(?=[\s/>])|(?<=[\s:])instr(?=\s*=)"
+    rb"(?<=[<:])(?:Relationship|instrText|ddeLink|fldChar)(?=[\s/>])|(?<=[\s:])instr(?=\s*=)"
 )
 # Elements handed to Python per package, at most: far more fields and relationships than a
 # real document has, and a bound on the work a crafted one can cause. Past it the package
@@ -104,7 +106,9 @@ class _Scan:
         self.shown = shown
         self.content_types = content_types
         self.instr_depth = 0
-        self.instr = ""  # the last few characters of instrText seen so far
+        # The last few characters of instrText seen so far in each open field (fldChar begin
+        # to end), innermost last; the first holds instrText outside any field.
+        self.fields = [""]
         # Offset of the end of the last name that matters in the bytes fed so far: an element
         # that starts after it cannot be one that matters, so the handler detaches itself there.
         self.watch_until = -1
@@ -139,6 +143,12 @@ class _Scan:
             self.parser.EndElementHandler = self.end
         elif name in _DDE_LINK:
             raise _Found("it has a DDE link")
+        elif name in _FLD_CHAR:
+            kind = next((attrs[k] for k in _FLD_CHAR_TYPE.intersection(attrs)), "")
+            if kind == "begin":
+                self.fields.append("")
+            elif kind == "end" and len(self.fields) > 1:
+                self._finish_field(self.fields.pop())
 
     def start_types(self, name: str, attrs: dict[str, str]) -> None:
         """For ``[Content_Types].xml``: no macro-enabled type, and the map of content types."""
@@ -158,14 +168,20 @@ class _Scan:
                 self.parser.EndElementHandler = None
 
     def text(self, data: str) -> None:
-        joined = (self.instr or " ") + data
+        """Field code text, joined within its field (Word splits it across runs); a space stands
+        for the field's start, and a match at the very end waits for the next character."""
+        joined = (self.fields[-1] or " ") + data
         if any(m.end() < len(joined) for m in _DDE.finditer(joined)):
             raise _Found(f"it has a DDE field ({self.shown})")
-        self.instr = joined[-_CARRY:]
+        self.fields[-1] = joined[-_CARRY:]
+
+    def _finish_field(self, tail: str) -> None:
+        if _DDE.search(tail):
+            raise _Found(f"it has a DDE field ({self.shown})")
 
     def finish(self) -> None:
-        if _DDE.search(self.instr):
-            raise _Found(f"it has a DDE field ({self.shown})")
+        for tail in self.fields:
+            self._finish_field(tail)
 
 
 def _refuse(*_: object) -> None:
@@ -183,11 +199,15 @@ def _feed_watching(
     seen = carry + chunk
     shift = base - len(carry)  # offset of seen[0]
     fed = base
+    last_lt, searched = -1, 0  # each byte is searched for "<" once, however many names
     for m in _TRIGGER.finditer(seen):
         scan.left[0] -= 1
         if scan.left[0] < 0:
             raise _TooMany
-        lt = seen.rfind(b"<", 0, m.start()) + shift
+        found = seen.rfind(b"<", searched, m.start())
+        last_lt = found if found != -1 else last_lt
+        searched = m.start()
+        lt = last_lt + shift
         if lt > fed:
             parser.Parse(chunk[fed - base : lt - base], False)
             fed = lt
