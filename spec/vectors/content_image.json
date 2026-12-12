@@ -305,7 +305,7 @@
   },
   {
    "id": "content_image/asp",
-   "description": "ASP/JSP marker",
+   "description": "<% is not a pattern: two bytes occur by chance in compressed data",
    "policy": {
     "version": "1",
     "rules": {
@@ -326,6 +326,63 @@
      },
      {
       "text": "<% eval %>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "image_dimensions",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_image/ssi_exec",
+   "description": "a server-side include command",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.png",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+     },
+     {
+      "text": "<!--#exec cmd=\"id\" -->"
      }
     ]
    },

@@ -994,7 +994,14 @@ def build_cases() -> None:
     # ---------------- content_type ----------------
     CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
     s = "content_type"
-    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s,
+        "none_given",
+        "no header with an allowlist: cannot be in it, fails HIGH",
+        "a.pdf",
+        PDF,
+        CT,
+    )
     case(
         s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
     )
@@ -1310,6 +1317,20 @@ def build_cases() -> None:
         ),
     ]:
         case(s, cid, desc, "a.docx", data, AO)
+    case(
+        s,
+        "odt_with_office_marker",
+        "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+        "a.odt",
+        [
+            h(
+                make_zip(
+                    [*odt, ("[Content_Types].xml", ctypes), ("Basic/Standard/Module1.xml", b"<m/>")]
+                ).hex()
+            )
+        ],
+        AO,
+    )
     case(
         s,
         "odt_basic_macro",
@@ -2194,7 +2215,22 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
-    case(s, "asp", "ASP/JSP marker", "a.png", PNG + [t("<% eval %>")], C)
+    case(
+        s,
+        "asp",
+        "<% is not a pattern: two bytes occur by chance in compressed data",
+        "a.png",
+        PNG + [t("<% eval %>")],
+        C,
+    )
+    case(
+        s,
+        "ssi_exec",
+        "a server-side include command",
+        "a.png",
+        PNG + [t('<!--#exec cmd="id" -->')],
+        C,
+    )
     case(s, "html_in_gif", "html tag", "a.gif", GIF + [t("<html><body>")], C)
     case(
         s,
@@ -2505,6 +2541,10 @@ def build_cases() -> None:
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
         ("html_named_ref", "a named reference XML does not define fails closed",
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("href_after_decoy_quote", "an external href after a decoy quote in text",
+         SV.format('<text>href="#</text><a href="http://evil.example/"><text>x</text></a>')),
+        ("animated_href", "an animation that sets an external href",
+         SV.format('<a href="#"><animate attributeName="href" to="http://evil.example/"/></a>')),
         ("xml_named_refs", "the five XML named references pass",
          SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
         ("non_ascii_prefix", "a script element under a non-ASCII prefix",

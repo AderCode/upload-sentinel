@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import enum
 import os
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,7 +54,17 @@ class UploadInput:
         p = Path(path)
         if max_bytes is None:
             max_bytes = int(_spec.rules()["limits"]["default_max_file_size"])
-        with open(p, "rb") as f:
+        # Opened without blocking and checked before reading: a FIFO or device would block or
+        # never end, and is not an uploaded file.
+        fd = os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError(f"Not a regular file: {p}")
+            f = os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
+        with f:
             size = os.fstat(f.fileno()).st_size
             data = f.read(max_bytes)
             # If we stopped at the cap, look for more. A file that grew after its size was

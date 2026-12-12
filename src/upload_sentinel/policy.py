@@ -6,6 +6,7 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -297,6 +298,35 @@ def _parse_malware(mal: dict, policy: Policy) -> None:  # type: ignore[type-arg]
         policy.malware_options = _plugin_options(mal["options"])
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """A safe loader that refuses a key repeated in one mapping: YAML would keep the last one
+    silently, so a policy could say two things and mean the second."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        seen: set[Any] = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            try:
+                repeated = key in seen
+            except TypeError:  # an unhashable key: the base loader reports it
+                break
+            if repeated:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key {key!r}", key_node.start_mark
+                )
+            seen.add(key)
+        mapping: dict[Any, Any] = super().construct_mapping(node, deep=deep)
+        return mapping
+
+
+def _load_yaml(text: str, what: str) -> Any:
+    """Parse YAML safely; a syntax error or a duplicate key is a clean ValueError."""
+    try:
+        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - a SafeLoader subclass
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{what}: {exc}") from exc
+
+
 @dataclass
 class Policy:
     """Parsed upload validation policy.
@@ -375,7 +405,7 @@ class Policy:
             raise FileNotFoundError(f"Policy file not found: {path}")
 
         with open(path) as f:
-            data = yaml.safe_load(f)
+            data = _load_yaml(f.read(), f"Invalid policy file {path}")
 
         if not isinstance(data, dict):
             raise ValueError(f"Invalid policy file: expected a mapping, got {type(data).__name__}")
@@ -391,7 +421,7 @@ class Policy:
     @classmethod
     def from_yaml(cls, yaml_string: str) -> Policy:
         """Parse a policy from a YAML string."""
-        data = yaml.safe_load(yaml_string)
+        data = _load_yaml(yaml_string, "Invalid policy")
         if not isinstance(data, dict):
             raise ValueError(f"Invalid policy: expected a mapping, got {type(data).__name__}")
         return cls._from_dict(data)
