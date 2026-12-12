@@ -214,6 +214,15 @@ def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
     return None
 
 
+def read_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> bytes:
+    """An entry's data, never more than its declared size: an entry that holds more raises."""
+    with zf.open(e) as f:
+        data = f.read(e.file_size + 1)
+    if len(data) != e.file_size:
+        raise ValueError("entry does not hold its declared size")
+    return data
+
+
 def zip_active_content(
     zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo], kind: str
 ) -> str | None:
@@ -246,16 +255,16 @@ def zip_active_content(
     for e in entries:
         name = ascii_lower(e.filename)
         if name == "[content_types].xml":
-            if b"macroenabled" in zf.read(e).lower():
+            if b"macroenabled" in read_entry(zf, e).lower():
                 return "its content type is macro-enabled"
         elif name.endswith(".rels"):
-            for rel in _RELATIONSHIP.finditer(zf.read(e)):
+            for rel in _RELATIONSHIP.finditer(read_entry(zf, e)):
                 if _EXTERNAL.search(rel[0]) and _REMOTE_TYPE.search(rel[0]):
                     return f"it loads a template or object from elsewhere ({e.filename!r})"
-        elif name.startswith("xl/externallinks/") and b"<ddelink" in zf.read(e).lower():
+        elif name.startswith("xl/externallinks/") and b"<ddelink" in read_entry(zf, e).lower():
             return "it has a DDE link"
         elif name.startswith("word/") and name.endswith(".xml"):
-            body = zf.read(e)
+            body = read_entry(zf, e)
             # Word splits a field's code across runs, so join the pieces before matching.
             code = b"".join(_instr_texts(body))
             if _DDE.search(code) or any(_DDE.search(a) for a in _INSTR_ATTR.findall(body)):

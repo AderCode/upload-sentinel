@@ -1209,6 +1209,14 @@ def build_cases() -> None:
     )
     case(
         s,
+        "docx_over_ratio_not_read",
+        "a package over the ratio limit is not read: archive_bomb fails it, not active_content",
+        "a.docx",
+        ooxml(("word/vbaProject.bin", b"x"), ("pad.xml", b" " * 200_000)),
+        AO,
+    )
+    case(
+        s,
         "docx_macro_content_type",
         "macro-enabled content type",
         "a.docx",
