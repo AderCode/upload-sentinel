@@ -31,7 +31,7 @@ _WORD_NS = frozenset({_T + "wordprocessingml/2006/main", _S + "wordprocessingml/
 _SHEET_NS = frozenset({_T + "spreadsheetml/2006/main", _S + "spreadsheetml/main", ""})
 _REMOTE_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["external_relationship_types"])
 _MACRO_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["macro_relationship_types"])
-_MACRO_TYPE_WORDS = tuple(_RULES["macro_content_type_words"])
+_MACRO_TYPE_WORDS = re.compile("|".join(map(re.escape, _RULES["macro_content_type_words"])))
 
 
 def _names(namespaces: frozenset[str], local: str) -> frozenset[str]:
@@ -156,7 +156,7 @@ class _Scan:
 
     def start_types(self, name: str, attrs: dict[str, str]) -> None:
         """For ``[Content_Types].xml``: no macro type, and the map of content types."""
-        if any(w in ascii_lower(v) for v in attrs.values() for w in _MACRO_TYPE_WORDS):
+        if any(_MACRO_TYPE_WORDS.search(ascii_lower(v)) for v in attrs.values()):
             raise _Found("it declares a macro-enabled, VBA project or macro sheet content type")
         if name in _DEFAULT:
             self.defaults[ascii_lower(attrs.get("Extension", ""))] = attrs.get("ContentType")
