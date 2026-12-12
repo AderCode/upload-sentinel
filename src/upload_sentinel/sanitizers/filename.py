@@ -37,6 +37,23 @@ def _plain_ext(name: str) -> str:
     return ext if _PLAIN_EXT.fullmatch(ext) else ""
 
 
+# How many times the clean-up steps may repeat before a name is given up on
+_ROUNDS = 8
+
+
+def _drop_null_markers(text: str) -> str:
+    """``text`` with every ``%00`` removed, including any that a removal creates
+    (``%0%000`` has none left), in one pass."""
+    if "%00" not in text:
+        return text
+    out: list[str] = []
+    for ch in text:
+        out.append(ch)
+        if ch == "0" and len(out) >= 3 and out[-2] == "0" and out[-3] == "%":
+            del out[-3:]
+    return "".join(out)
+
+
 def _truncate_utf8(text: str, max_bytes: int) -> str:
     """The longest prefix of ``text`` that fits in ``max_bytes`` UTF-8 bytes (never splits a
     character)."""
@@ -55,9 +72,10 @@ def sanitize_filename(
     This is the "keep the original name but clean it" approach.
     For maximum security, use generate_filename() instead.
 
-    The result has no path, separators or control characters, no ``..``, does not start with
-    a dot, space or hyphen, does not end with a dot or space, is not a Windows device name, and
-    is at most ``max_length`` UTF-8 bytes. A name with nothing left becomes a random one.
+    The result has no path, separators or control characters, no ``..`` and no ``%00``, does
+    not start with a dot, space or hyphen, does not end with a dot or space, is not a Windows
+    device name, and is at most ``max_length`` UTF-8 bytes. A name with nothing left becomes a
+    random one.
 
     Args:
         filename: The original filename to sanitize.
@@ -82,13 +100,20 @@ def sanitize_filename(
     # Only the first max_length characters can survive, plus a margin for what is removed
     # below; cutting first keeps every step linear in what is kept, not in the input.
     stem = stem[: 4 * max(max_length, 0) + 64]
-    stem = _UNSAFE.sub(replacement, stem)
-    # No part of the name may end in a space (split rather than a lookahead pattern, which is
-    # quadratic on a long run of spaces).
-    stem = ".".join(part.rstrip(" ") for part in stem.split("."))
-    stem = re.sub(r"\.{2,}", replacement, stem)  # then no ".." anywhere
-    if replacement:
-        stem = re.sub(re.escape(replacement) + "+", replacement, stem)
+    # Each step can bring back what an earlier one removed (dropping a character or a ".."
+    # can join "%0" and "0"), so they repeat until nothing changes. A name that still has
+    # not settled after a few rounds is not worth keeping and gets a random name below.
+    for _ in range(_ROUNDS):
+        before = stem
+        stem = _drop_null_markers(_UNSAFE.sub(replacement, stem))
+        # No part of the name may end in a space (split rather than a lookahead pattern,
+        # which is quadratic on a long run of spaces).
+        stem = ".".join(part.rstrip(" ") for part in stem.split("."))
+        stem = re.sub(r"\.{2,}", replacement, stem)  # then no ".." anywhere
+        if replacement:
+            stem = re.sub(re.escape(replacement) + "+", replacement, stem)
+        if stem == before:
+            break
     # The guarantees are checked on the final stem, after it is cut to length: cutting can
     # expose a device name ("COM1" + spaces + "x") or a trailing dot or space, and a
     # replacement such as "-" or " " can lead the name.
@@ -98,7 +123,7 @@ def sanitize_filename(
         if ascii_upper(stem.split(".", 1)[0].rstrip(" ")) not in _RESERVED:
             break
         stem = f"_{stem}"  # "CON" is a device on Windows, "_CON" is not
-    if not stem or ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED:
+    if not stem or "%00" in stem or ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED:
         return _truncate_utf8(generate_filename(ext), max_length).rstrip(".")
     return f"{stem}{ext}"
 
