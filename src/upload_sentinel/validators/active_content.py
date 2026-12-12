@@ -57,15 +57,26 @@ def _unicode_path_names(extra: bytes) -> list[str]:
     return names
 
 
+def _raw_utf8_name(e: zipfile.ZipInfo) -> list[str]:
+    """The stored name read as UTF-8 when the entry does not say it is UTF-8 (flag bit 11 clear)
+    but its bytes are valid UTF-8: Info-ZIP on Linux writes and extracts names as raw bytes."""
+    if e.flag_bits & 0x800:
+        return []
+    try:
+        return [e.orig_filename.encode("cp437").decode("utf-8")]
+    except UnicodeError:
+        return []
+
+
 def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     """Each entry, plus a copy of it under every other name an extractor could give it: the
-    name stored in the archive and any Info-ZIP Unicode Path name. Extractors differ on which
-    one they write, so every name check runs on all of them."""
+    name stored in the archive, its bytes read as UTF-8, and any Info-ZIP Unicode Path name.
+    Extractors differ on which one they write, so every name check runs on all of them."""
     views = []
     for e in entries:
         views.append(e)
         seen = {e.filename}
-        for name in [e.orig_filename, *_unicode_path_names(e.extra)]:
+        for name in [e.orig_filename, *_raw_utf8_name(e), *_unicode_path_names(e.extra)]:
             if name not in seen:
                 seen.add(name)
                 other = copy.copy(e)
