@@ -4500,6 +4500,60 @@
    }
   },
   {
+   "id": "content_archive/patched_entry",
+   "description": "an entry flagged as patched data (bit 5)",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400200008000000215086a61036070000000500000005000000612e747874cb48cdc9c90700504b010214031400200008000000215086a610360700000005000000050000000000000000000000800100000000612e747874504b05060000000001000100330000002a0000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/extra_timestamp_ok",
    "description": "an ordinary timestamp extra field",
    "policy": {
