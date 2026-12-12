@@ -28,6 +28,7 @@ TEST_LIBRARIES = [
     "openpyxl",
     "pptx",
     "odf",
+    "flask",
 ]
 
 
