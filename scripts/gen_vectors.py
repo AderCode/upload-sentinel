@@ -1408,6 +1408,32 @@ def build_cases() -> None:
         AO,
     )
     case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
+    manifest_only = [("META-INF//manifest.xml", b"<manifest/>"), ("content.xml", b"<d/>")]
+    for cid, desc, entries in (
+        ("odt_dot_slash_basic", "an OpenDocument Basic folder spelled ./Basic/",
+         [*odt, ("./Basic/Standard/Module1.xml", b"<m/>")]),
+        ("odt_manifest_double_slash", "a manifest at META-INF//manifest.xml marks OpenDocument",
+         [*manifest_only, ("Basic/Standard/Module1.xml", b"<m/>")]),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.odt", [h(make_zip(entries).hex())], AO)
+    flat_ns = (
+        b'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        b'xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"'
+    )
+    flat_macro = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:scripts>"
+        b'<office:script script:language="ooo:Basic"/></office:scripts><office:body/>'
+        b"</office:document>"
+    )
+    flat_clean = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:body/></office:document>"
+    )
+    for cid, desc, data in (
+        ("flat_odf_scripts", "a flat OpenDocument file with Basic scripts, named .txt", flat_macro),
+        ("flat_odf_clean_ok", "a flat OpenDocument file without scripts, named .txt", flat_clean),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.txt", [h(data.hex())],
+             pol(allowed=[".txt"], magic=False, filename=False, active=True))  # fmt: skip
     case(
         s,
         "zip_not_a_document",
@@ -1854,6 +1880,20 @@ def build_cases() -> None:
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
     )
     newc = b"070701" + b"".join(b"%08X" % v for v in (1, 0o100644, 0, 0, 1, 0, 4, 0, 0, 0, 0, 2, 0))
+    # A tar behind 300 zero bytes, coded as LZMA literals by a minimal encoder: its range coder
+    # starts with four zero bytes, and its dictionary size is not one xz recognises.
+    zero_start_lzma = bytes.fromhex(
+        "5d010001002c2900000000000000000000000000000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000080fe79348fb5318fd91ba514794700e60b705846f495d3fd922f6520912a"
+        "357434e7e72d6b00e6a5b02953e65e00fd49ffb140c72d332d3b04e972a11c091ce5dbf08f80000000292876"
+        "c0b2967b79b5cfaafb899b72f939095e5f6716faae63592c250bdd2b00000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000"
+    )
 
     def with_field(header: bytes, at: int, value: bytes) -> bytes:
         """``header`` with bytes ``at`` set to ``value`` and its checksum recomputed."""
@@ -1897,6 +1937,11 @@ def build_cases() -> None:
         ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
          odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+        ("renamed_lzma_zero_start_code", "raw LZMA whose range coder starts with zeros",
+         zero_start_lzma),
+        ("lzma_shaped_kotlin_builtins_ok", "a Kotlin builtins file whose header looks like LZMA",
+         bytes.fromhex("000000030000000100000000000000070a660a066b6f746c696e0a09436c6f6e6561626c65")
+         + b"kotlin.Any\nkotlin.String\n" * 20),
         *((cid, desc, data + b"x" * 512) for cid, desc, data in lenient_tars),
         ("text_ok", "an ordinary text file of several blocks", b"meeting notes, line\n" * 600),
         ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",

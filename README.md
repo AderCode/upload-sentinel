@@ -636,7 +636,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - When on, it fails:
   - **PDF:** JavaScript, launch actions, embedded files (any file specification with `/EF`, file attachment annotations), XFA, additional actions, and form submit and import actions, read with a PDF parser (pikepdf) through every object, object streams included. Links and navigation (`/URI`, `/GoTo`, `/GoToR`) are not flagged. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
   - **Office:** VBA macro projects (found by part name, relationship or content type), Excel 4.0 macro sheets, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
-  - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package. **RTF:** embedded objects.
+  - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file. **RTF:** embedded objects.
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
 - It reads PDFs and Office XML with parsers, but it looks only for the items listed above, so a document sanitiser is still the stronger control.
