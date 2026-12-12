@@ -69,6 +69,9 @@ rich = [
 image = [
     "Pillow>=10.0",
 ]
+pdf = [
+    "pikepdf>=8.0",
+]
 yara = [
     "yara-python>=4.5",
 ]

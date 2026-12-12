@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install ".[serve,image]" \
+RUN pip install ".[serve,image,pdf]" \
     && useradd --system --no-create-home --shell /usr/sbin/nologin sentinel
 
 # Default policy; mount your own over it:

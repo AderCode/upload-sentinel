@@ -841,6 +841,14 @@ class ContentValidator:
                     "rewrite_images needs Pillow: pip install 'upload-sentinel[image]'"
                 ) from exc
         self.rewrite_images = rewrite_images
+        if block_active_content:
+            try:
+                import pikepdf  # noqa: F401
+            except ImportError as exc:
+                raise ImportError(
+                    "block_active_content needs pikepdf to read PDFs: "
+                    "pip install 'upload-sentinel[pdf]'"
+                ) from exc
         self.max_decompress_size = check_limit("max_unpacked_size", max_decompress_size)
         self.max_decompress_ratio = check_limit("max_compression_ratio", max_decompress_ratio)
         self.max_archive_entries = check_limit("max_archive_entries", max_archive_entries)
