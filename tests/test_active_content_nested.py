@@ -7,12 +7,13 @@ import zipfile
 
 import pytest
 
+from tests.pdfbuild import build_pdf
 from upload_sentinel import UploadSentinel
 
 ON = UploadSentinel(allowed_extensions=[".docx", ".zip", ".odt"], block_active_content=True)
 
 CT = b'<Types><Default Extension="xml" ContentType="application/xml"/></Types>'
-PDF_JS = b"%PDF-1.7\n1 0 obj\n<</S/JavaScript/JS(app.alert(1))>>\nendobj\n%%EOF\n"
+PDF_JS = build_pdf(b"<</S/JavaScript/JS(app.alert(1))>>")
 RTF_OBJ = b"{\\rtf1{\\object\\objemb{\\*\\objdata 01}}}"
 
 
@@ -73,7 +74,7 @@ def test_active_documents_inside_an_ordinary_zip_fail(inner_name, inner):
 
 def test_clean_documents_inside_pass():
     assert [f.passed for f in _active(docx(("word/embeddings/w.xlsx", xlsx())), "a.docx")] == [True]
-    clean_zip = z(("a.docx", docx()), ("b.pdf", b"%PDF-1.4\n%%EOF\n"))
+    clean_zip = z(("a.docx", docx()), ("b.pdf", build_pdf()))
     assert ON.validate_bytes(clean_zip, "a.zip").passed
 
 

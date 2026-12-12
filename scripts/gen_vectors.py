@@ -27,6 +27,9 @@ from upload_sentinel.core import UploadSentinel  # noqa: E402
 from upload_sentinel.models import UploadInput  # noqa: E402
 from upload_sentinel.policy import Policy  # noqa: E402
 
+sys.path.insert(0, str(ROOT))
+from tests.pdfbuild import build_pdf  # noqa: E402
+
 OUT = ROOT / "spec" / "vectors"
 FILES = OUT / "files"
 
@@ -1062,98 +1065,67 @@ def build_cases() -> None:
     s = "content_active"
     AC = pol(allowed=[".pdf", ".txt"], magic=False, filename=False, active=True)
 
-    def pdf_doc(*objs: bytes, trailer: bytes = b"<</Root 1 0 R>>") -> list[dict[str, Any]]:
-        body = b"".join(b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n" for i, o in enumerate(objs))
-        return [h((b"%PDF-1.7\n" + body + b"trailer\n" + trailer + b"\n%%EOF\n").hex())]
+    def pdf_doc(*objs: bytes, **kw: Any) -> list[dict[str, Any]]:
+        return [h(build_pdf(*objs, **kw).hex())]
 
-    def objstm_obj(inner: bytes, filt: bytes = b"/FlateDecode") -> bytes:
-        data = zlib.compress(inner, 9) if filt == b"/FlateDecode" else inner
-        head = b"<</Type/ObjStm/N 1/First 4/Filter" + filt + b"/Length %d>>\nstream\n" % len(data)
-        return head + data + b"\nendstream"
-
-    case(
-        s, "pdf_clean", "a plain PDF passes", "a.pdf", pdf_doc(b"<</Type/Catalog/Pages 2 0 R>>"), AC
-    )
-    case(
-        s,
-        "pdf_javascript",
-        "OpenAction running JavaScript",
-        "a.pdf",
-        pdf_doc(b"<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert(1))>>>>"),
-        AC,
-    )
-    case(s, "pdf_launch", "a launch action", "a.pdf", pdf_doc(b"<</S/Launch/F(cmd.exe)>>"), AC)
-    case(
-        s,
-        "pdf_embedded_file",
-        "an embedded file",
-        "a.pdf",
-        pdf_doc(b"<</Type/EmbeddedFile/Length 3>>"),
-        AC,
-    )
-    case(
-        s,
-        "pdf_hex_escaped_name",
-        "/J#61vaScript is /JavaScript",
-        "a.pdf",
-        pdf_doc(b"<</S/J#61vaScript>>"),
-        AC,
-    )
-    objstm_js = zlib.compress(b"3 0 <</S/JavaScript/JS(x)>>", 9)
-    for cid, desc, head, eol in (
-        ("pdf_objstm_bare_cr", "object stream after 'stream' and a lone CR",
-         b"<</Type/ObjStm/N 1/First 4/Filter/FlateDecode>>", b"\r"),
-        ("pdf_objstm_untyped", "object stream without /Type /ObjStm",
-         b"<</N 1/First 4/Filter/FlateDecode>>", b"\n"),
-        ("pdf_objstm_filter_reference", "object stream whose /Filter is an indirect reference",
-         b"<</Type/ObjStm/N 1/First 4/Filter 9 0 R>>", b"\n"),
-    ):  # fmt: skip
-        case(
-            s,
-            cid,
-            desc,
-            "a.pdf",
-            pdf_doc(b"<</Type/Catalog>>", head + b"\nstream" + eol + objstm_js + b"\nendstream"),
-            AC,
-        )
-    case(
-        s,
-        "pdf_objstm_javascript",
-        "JavaScript only inside a compressed object stream",
-        "a.pdf",
-        pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JavaScript/JS(x)>>")),
-        AC,
-    )
-    case(
-        s,
-        "pdf_objstm_unreadable",
-        "an object stream in an encoding the check cannot read",
-        "a.pdf",
-        pdf_doc(b"<</Type/Catalog>>", objstm_obj(b"3 0 <</S/JS>>", b"/LZWDecode")),
-        AC,
-    )
-    case(
-        s,
-        "pdf_encrypted",
-        "an encrypted PDF fails closed",
-        "a.pdf",
-        pdf_doc(b"<</Type/Catalog>>", trailer=b"<</Root 1 0 R/Encrypt 2 0 R>>"),
-        AC,
-    )
-    case(
-        s,
-        "pdf_lookalike_names",
-        "/JSON and /Launcher are not active names",
-        "a.pdf",
-        pdf_doc(b"<</Type/Catalog/JSON 1/Launcher 2>>"),
-        AC,
-    )
+    js = b"<</S/JavaScript/JS(app.alert(1))>>"
+    for cid, desc, data in [
+        ("pdf_clean", "a plain PDF passes", pdf_doc()),
+        (
+            "pdf_javascript",
+            "OpenAction running JavaScript",
+            pdf_doc(js, catalog=b"/OpenAction 3 0 R"),
+        ),
+        ("pdf_launch", "a launch action", pdf_doc(b"<</S/Launch/F(cmd.exe)>>")),
+        (
+            "pdf_embedded_file",
+            "an embedded file",
+            pdf_doc(b"<</Type/EmbeddedFile/Length 0>>stream\n\nendstream"),
+        ),
+        ("pdf_hex_escaped_name", "/J#61vaScript is /JavaScript", pdf_doc(b"<</S/J#61vaScript>>")),
+        (
+            "pdf_objstm_javascript",
+            "JavaScript only inside a compressed object stream",
+            pdf_doc(packed=(js,)),
+        ),
+        (
+            "pdf_objstm_filter_reference",
+            "an object stream whose /Filter is another object",
+            pdf_doc(b"/FlateDecode", packed=(js,), objstm_filter=b" 3 0 R"),
+        ),
+        (
+            "pdf_objstm_bare_cr",
+            "an object stream after 'stream' and a lone CR (damaged)",
+            [h(build_pdf(packed=(js,)).replace(b">>stream\n", b">>stream\r", 1).hex())],
+        ),
+        (
+            "pdf_objstm_unreadable",
+            "LZW, which the check does not decode, fails closed",
+            pdf_doc(packed=(b"<<>>",), objstm_filter=b"/LZWDecode", encode=lambda b: b),
+        ),
+        (
+            "pdf_objstm_untyped",
+            "JavaScript in an object stream without /Type /ObjStm",
+            [h(build_pdf(packed=(js,)).replace(b"/Type/ObjStm", b"", 1).hex())],
+        ),
+        (
+            "pdf_encrypted",
+            "an encrypted PDF fails closed",
+            pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
+        ),
+        (
+            "pdf_lookalike_names",
+            "/JSON and /Launcher are not active names",
+            pdf_doc(catalog=b"/JSON 1/Launcher 2"),
+        ),
+    ]:
+        case(s, cid, desc, "a.pdf", data, AC)
     case(
         s,
         "pdf_named_txt",
         "a PDF named .txt is found by its header",
         "a.txt",
-        pdf_doc(b"<</S/JavaScript>>"),
+        pdf_doc(js),
         AC,
     )
     case(
@@ -1161,7 +1133,7 @@ def build_cases() -> None:
         "off_by_default",
         "without the option nothing is reported",
         "a.pdf",
-        pdf_doc(b"<</S/JavaScript>>"),
+        pdf_doc(js),
         pol(allowed=[".pdf"], magic=False, filename=False),
     )
 
@@ -1305,7 +1277,7 @@ def build_cases() -> None:
         AO,
     )
     case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
-    pdf_js = b"%PDF-1.7\n1 0 obj\n<</S/JavaScript/JS(x)>>\nendobj\n%%EOF\n"
+    pdf_js = build_pdf(b"<</S/JavaScript/JS(x)>>")
     case(
         s,
         "docx_embedded_pdf_js",
