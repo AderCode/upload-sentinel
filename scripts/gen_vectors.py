@@ -2357,6 +2357,22 @@ def build_cases() -> None:
         SVGC,
     )
     case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], SVGC)
+    for cid, desc, text in [
+        ("attlist_default", "an ATTLIST default attribute fails closed",
+         '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg/>'),
+        ("doctype_subset", "an internal DTD subset fails closed, even with only a comment",
+         '<!DOCTYPE svg [ <!-- x --> ]><svg/>'),
+        ("xhtml_doctype_named_ref", "an XHTML public identifier and an HTML named reference",
+         '<!DOCTYPE svg PUBLIC "-//W3C//DTD XHTML 1.1//EN" "x.dtd">'
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("html_named_ref", "a named reference XML does not define fails closed",
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("xml_named_refs", "the five XML named references pass",
+         SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
+        ("non_ascii_prefix", "a script element under a non-ASCII prefix",
+         SV.format("<\u00e9:script>alert(1)</\u00e9:script>")),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.svg", [t(text)], SVGC)
     case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], SVGC)
     case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], SVGC)
     case(
