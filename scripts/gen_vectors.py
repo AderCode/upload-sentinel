@@ -1900,6 +1900,18 @@ def build_cases() -> None:
         [h(stray.hex())],
         C,
     )
+    patched = bytearray(make_zip([("a.txt", b"hello")]))
+    for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        pos = patched.index(sig)
+        patched[pos + at] |= 0x20
+    case(
+        s,
+        "patched_entry",
+        "an entry flagged as patched data (bit 5)",
+        "a.zip",
+        [h(bytes(patched).hex())],
+        C,
+    )
     ut = struct.pack("<HHBI", 0x5455, 5, 1, 0)
     case(
         s,
