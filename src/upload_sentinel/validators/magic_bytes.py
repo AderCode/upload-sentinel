@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import basename, split_ext
+from upload_sentinel.textutil import basename, type_ext
 
 OWASP_REF = "File Signature Validation"
 
@@ -58,7 +58,7 @@ class MagicBytesValidator:
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
-        _, ext = split_ext(basename(upload.filename))
+        ext = type_ext(basename(upload.filename))
 
         if ext not in self.signatures:
             if self.require_signature:

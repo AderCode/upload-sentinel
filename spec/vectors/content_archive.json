@@ -2887,6 +2887,65 @@
    }
   },
   {
+   "id": "content_archive/dangerous_dot_only_entry",
+   "description": "an entry named uploads/.php",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.zip",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215046acc6810a000000080000000c00000075706c6f6164732f2e706870b3b12fc82850b0b70300504b010214031400000008000000215046acc6810a000000080000000c000000000000000000000080010000000075706c6f6164732f2e706870504b050600000000010001003a000000340000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/slip_nested",
    "description": "a/../../ entry",
    "policy": {

@@ -642,6 +642,14 @@ def build_cases() -> None:
     case(s, "with_space", "space is allowed", "my report.pdf", PDF, F)
     case(s, "traversal_unix", "../ prefix", "../a.pdf", PDF, F)
     case(s, "traversal_windows", "..\\ prefix", "..\\a.pdf", PDF, F)
+    for name in (".php", ".html", ".phtml"):
+        case(
+            s,
+            f"dot_only{name.replace('.', '_')}",
+            f"{name} is a {name} file",
+            name,
+            [t("<?php ?>")],
+        )
     case(s, "traversal_deep", "nested traversal", "a/../../b.pdf", PDF, F)
     case(s, "traversal_encoded", "percent-encoded traversal", "%2e%2e/a.pdf", PDF, F)
     case(
@@ -1759,6 +1767,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "slip_dotdot", "../ entry", "a.zip", [fl("zip_slip_dotdot.zip")], C)
+    case(
+        s,
+        "dangerous_dot_only_entry",
+        "an entry named uploads/.php",
+        "a.zip",
+        [h(make_zip([("uploads/.php", b"<?php ?>")]).hex())],
+        C,
+    )
     case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
     case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
     case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
