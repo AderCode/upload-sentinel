@@ -11,7 +11,7 @@ import click
 from upload_sentinel import _spec
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationResult, ValidationSeverity
-from upload_sentinel.policy import Policy
+from upload_sentinel.policy import Policy, normalize_extensions
 from upload_sentinel.validators.file_size import parse_size
 
 try:
@@ -156,6 +156,18 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
     console.print()
 
 
+def _extensions(value: str) -> list[str]:
+    """A comma-separated --extensions value as a list; an empty or unmatchable entry is a usage
+    error, never an empty list that would turn the allowlist off."""
+    entries = [e.strip() for e in value.split(",")]
+    if "" in entries:
+        raise click.BadParameter("empty extension in the list", param_hint="--extensions")
+    try:
+        return normalize_extensions("invalid entry", entries)
+    except ValueError as e:
+        raise click.BadParameter(_term(str(e)), param_hint="--extensions") from e
+
+
 def _from_policy(path: str) -> UploadSentinel:
     """Load a policy; a bad policy or engine is a clean error, not a traceback."""
     try:
@@ -246,13 +258,7 @@ def scan(
     if policy:
         sentinel = _from_policy(policy)
     else:
-        allowed_ext = None
-        if extensions:
-            allowed_ext = [
-                e.strip() if e.strip().startswith(".") else f".{e.strip()}"
-                for e in extensions.split(",")
-            ]
-
+        allowed_ext = None if extensions is None else _extensions(extensions)
         sentinel = UploadSentinel(
             allowed_extensions=allowed_ext,
             max_file_size=max_size,
@@ -321,9 +327,7 @@ def init(output: str, extensions: str, max_size: str) -> None:
         parse_size(max_size)
     except ValueError as e:
         raise click.BadParameter(str(e), param_hint="--max-size") from e
-    allowed_ext = [
-        e.strip() if e.strip().startswith(".") else f".{e.strip()}" for e in extensions.split(",")
-    ]
+    allowed_ext = _extensions(extensions)
 
     policy = Policy(
         allowed_extensions=allowed_ext,
