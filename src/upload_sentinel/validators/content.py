@@ -241,6 +241,46 @@ def _is_binary_cpio(data: bytes) -> bool:
     return False
 
 
+_PDF_TAIL_WINDOW = 1024
+_STARTXREF = re.compile(rb"[\x00\t\n\f\r ]*+([0-9]{1,20})")
+_XREF_START = re.compile(
+    rb"[\x00\t\n\f\r ]{0,64}+(?:xref|[0-9]{1,10}[\x00\t\n\f\r ]++[0-9]{1,5}[\x00\t\n\f\r ]++obj)"
+)
+
+
+def _pdf_reader_finds_xref(data: bytes) -> bool:
+    """Whether a PDF reader would find cross-reference data in ``data``: the last ``startxref``
+    in its last 1024 bytes gives an offset at which ``xref`` or an object header starts,
+    counted from the start of the data or (as readers also do) from the ``%PDF-`` header."""
+    tail_at = max(0, len(data) - _PDF_TAIL_WINDOW)
+    at = data.rfind(b"startxref", tail_at)
+    m = _STARTXREF.match(data, at + len(b"startxref")) if at != -1 else None
+    if m is None:
+        return False
+    offset = int(m[1][:12])
+    header = data.find(b"%PDF-", 0, 1024)
+    return any(
+        _XREF_START.match(data, base + offset) is not None
+        for base in {0, max(header, 0)}
+        if base + offset < len(data)
+    )
+
+
+def _document_kinds(data: bytes, ext: str) -> list[str]:
+    """The kinds of document ``data`` reads as, by its name or its bytes. A ZIP whose first
+    stored entry is a PDF has the PDF header near its start, so for a ZIP not named ``.pdf``
+    the bytes make it a PDF too only if a PDF reader would find cross-reference data in it."""
+    zipped = looks_like_zip(data)
+    pdf = is_pdf(data, ext) and (ext == ".pdf" or not zipped or _pdf_reader_finds_xref(data))
+    found = (
+        ("PDF", pdf),
+        ("legacy Office (OLE)", data[:8] == CFB_SIGNATURE),
+        ("RTF", is_rtf(data, ext)),
+        ("ZIP", zipped),
+    )
+    return [kind for kind, hit in found if hit]
+
+
 def uninspected_archive_format(data: bytes) -> str | None:
     """Name of an archive format nothing here parses, recognised by its bytes, or None."""
     for description, parts in _UNINSPECTED_SIGNATURES:
@@ -1055,14 +1095,19 @@ class ContentValidator:
         it, and every read of an entry is capped at its declared size, so the work is a small
         multiple of the archive limits. A level that breaks them is not read at all (the archive
         findings fail it), and the budget is then spent, so nothing more is read anywhere."""
-        if is_pdf(data, ext):
+        kinds = _document_kinds(data, ext)
+        if len(kinds) > 1:
+            # Each reader opens it as the kind it expects, so it is checked as none of them.
+            return True, f"it reads as more than one kind of document ({', '.join(kinds)})"
+        kind = kinds[0] if kinds else None
+        if kind == "PDF":
             limit = min(self.max_decompress_ratio * len(data), budget[0])
             return True, pdf_active_content(data, limit)
-        if data[:8] == CFB_SIGNATURE:
+        if kind == "legacy Office (OLE)":
             return True, "it is a legacy binary Office file (OLE), which cannot be checked"
-        if is_rtf(data, ext):
+        if kind == "RTF":
             return True, rtf_active_content(data)
-        if not looks_like_zip(data):
+        if kind != "ZIP":
             return False, None
         opened = self._open_zip(data)
         if isinstance(opened, _Untrusted):
