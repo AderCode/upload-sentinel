@@ -1284,6 +1284,20 @@ def build_cases() -> None:
         case(s, cid, desc, "a.docx", data, AO)
     case(
         s,
+        "odt_with_office_marker",
+        "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+        "a.odt",
+        [
+            h(
+                make_zip(
+                    [*odt, ("[Content_Types].xml", ctypes), ("Basic/Standard/Module1.xml", b"<m/>")]
+                ).hex()
+            )
+        ],
+        AO,
+    )
+    case(
+        s,
         "odt_basic_macro",
         "OpenDocument Basic macro",
         "a.odt",
