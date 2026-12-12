@@ -75,16 +75,26 @@ def sanitize_filename(
     stem, _ = split_ext(basename(filename).replace("\x00", "").replace("%00", ""))
     if not preserve_extension or not ext:
         stem = basename(filename).replace("\x00", "").replace("%00", "").rstrip(". ")
+    # Only the first max_length characters can survive, plus a margin for what is removed
+    # below; cutting first keeps every step linear in what is kept, not in the input.
+    stem = stem[: 4 * max(max_length, 0) + 64]
     stem = _UNSAFE.sub(replacement, stem)
-    stem = re.sub(r" +(?=\.)", "", stem)  # no part of the name may end in a space
+    # No part of the name may end in a space (split rather than a lookahead pattern, which is
+    # quadratic on a long run of spaces).
+    stem = ".".join(part.rstrip(" ") for part in stem.split("."))
     stem = re.sub(r"\.{2,}", replacement, stem)  # then no ".." anywhere
     if replacement:
         stem = re.sub(re.escape(replacement) + "+", replacement, stem)
-    stem = stem.lstrip(". -").rstrip(". ")
-    if ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED:
-        stem = f"{replacement or '_'}{stem}"  # "CON" is a device on Windows, "_CON" is not
-    stem = _truncate_utf8(stem, max_length - utf8_len(ext)).rstrip(". ")
-    if not stem:
+    # The guarantees are checked on the final stem, after it is cut to length: cutting can
+    # expose a device name ("COM1" + spaces + "x") or a trailing dot or space, and a
+    # replacement such as "-" or " " can lead the name.
+    budget = max_length - utf8_len(ext)
+    for _ in range(3):
+        stem = _truncate_utf8(stem, budget).lstrip(". -").rstrip(". ")
+        if ascii_upper(stem.split(".", 1)[0].rstrip(" ")) not in _RESERVED:
+            break
+        stem = f"_{stem}"  # "CON" is a device on Windows, "_CON" is not
+    if not stem or ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED:
         return _truncate_utf8(generate_filename(ext), max_length).rstrip(".")
     return f"{stem}{ext}"
 
