@@ -149,7 +149,7 @@ def test_many_small_elements_cost_time_in_proportion():
     small = padded(("word/document.xml", document(field("x") + "<w:r/>" * 1_000_000)))
     large = padded(("word/document.xml", document(field("x") + "<w:r/>" * 2_000_000)))
     assert "archive_bomb" not in {f.check for f in ON.validate_bytes(large, "a.docx").failed_checks}
-    assert _cpu(large) < 3 * max(_cpu(small), 0.05)
+    assert _cpu(large) < 3 * max(_cpu(small), 0.1)  # Windows counts CPU in 15.6 ms steps
 
 
 def test_only_elements_near_a_name_that_matters_reach_python(monkeypatch):
@@ -210,4 +210,4 @@ def test_names_far_from_any_tag_cost_time_in_proportion():
 
     small = padded(("word/document.xml", part(70_000)))
     large = padded(("word/document.xml", part(140_000)))
-    assert _cpu(large) < 3 * max(_cpu(small), 0.02)
+    assert _cpu(large) < 3 * max(_cpu(small), 0.1)  # Windows counts CPU in 15.6 ms steps

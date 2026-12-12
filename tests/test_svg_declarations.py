@@ -57,4 +57,4 @@ def test_crafted_inputs_take_time_in_proportion(unit):
         return time.process_time() - start
 
     small, large = cpu(200_000 // len(unit) * 4), cpu(400_000 // len(unit) * 4)
-    assert large < 3 * max(small, 0.02)
+    assert large < 3 * max(small, 0.1)  # 0.1 s: Windows counts CPU in 15.6 ms steps
