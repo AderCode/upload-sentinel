@@ -172,3 +172,42 @@ def test_too_many_elements_to_check_fails_closed(monkeypatch):
     finding = _active(padded(("word/document.xml", document(field(" PAGE ") * 2000))))
     assert not finding.passed
     assert "more than 1,000 XML elements" in finding.message
+
+
+def fld(code: str) -> str:
+    """One complete field: begin, its code in one run, end."""
+    return (
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        + field(code)
+        + '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+    )
+
+
+def test_a_field_after_another_is_judged_on_its_own():
+    assert not _active(package(("word/document.xml", document(fld("PAGE") + fld(DDE))))).passed
+
+
+def test_a_field_code_split_by_a_nested_field_is_joined():
+    runs = (
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        + field(" DD")
+        + fld("PAGE")
+        + field("EAUTO c:\\x.exe")
+        + '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+    )
+    assert not _active(package(("word/document.xml", document(runs)))).passed
+
+
+def test_ordinary_fields_in_a_row_pass():
+    runs = fld(" PAGE ") + fld("NUMPAGES") + fld(" DATE ")
+    assert _active(package(("word/document.xml", document(runs)))).passed
+
+
+def test_names_far_from_any_tag_cost_time_in_proportion():
+    # A text run full of names that can start a tag, with no "<" for a long way back.
+    def part(n: int) -> bytes:
+        return document("<w:r><w:t>" + " instr=" * n + "</w:t></w:r>")
+
+    small = padded(("word/document.xml", part(70_000)))
+    large = padded(("word/document.xml", part(140_000)))
+    assert _cpu(large) < 3 * max(_cpu(small), 0.02)

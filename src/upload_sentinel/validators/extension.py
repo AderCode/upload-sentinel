@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ascii_lower, basename, split_ext
+from upload_sentinel.textutil import ascii_lower, basename, split_ext, type_ext
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -83,7 +83,7 @@ class ExtensionValidator:
             findings.append(self._check_double_extensions(clean_name))
 
         # Check extension against allowlist/blocklist
-        _, ext = split_ext(clean_name)
+        _, ext = split_ext(clean_name)  # the allowlist's; the blocklist uses type_ext
 
         dangerous_name = is_dangerous_name(clean_name)
         if self.allowed is not None:
@@ -106,6 +106,7 @@ class ExtensionValidator:
             )
         else:
             # Blocklist mode (weaker, but better than nothing)
+            ext = type_ext(clean_name)
             passed = cut_at_separator(ext) not in self.blocked and not dangerous_name
             findings.append(
                 ValidationFinding(

@@ -318,6 +318,239 @@
    }
   },
   {
+   "id": "filename/dot_only_php",
+   "description": ".php is a .php file",
+   "policy": {
+    "version": "1"
+   },
+   "input": {
+    "filename": ".php",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dot_only_html",
+   "description": ".html is a .html file",
+   "policy": {
+    "version": "1"
+   },
+   "input": {
+    "filename": ".html",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "html_upload",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/dot_only_phtml",
+   "description": ".phtml is a .phtml file",
+   "policy": {
+    "version": "1"
+   },
+   "input": {
+    "filename": ".phtml",
+    "content_type": null,
+    "data": [
+     {
+      "text": "<?php ?>"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "magic_bytes",
+      "passed": true,
+      "severity": "low"
+     }
+    ]
+   }
+  },
+  {
    "id": "filename/traversal_deep",
    "description": "nested traversal",
    "policy": {

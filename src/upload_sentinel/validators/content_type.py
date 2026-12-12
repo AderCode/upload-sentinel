@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ascii_lower, basename, split_ext
+from upload_sentinel.textutil import ascii_lower, basename, type_ext
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -38,7 +38,7 @@ class ContentTypeValidator:
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
-        _, ext = split_ext(basename(upload.filename))
+        ext = type_ext(basename(upload.filename))
         content_type = upload.content_type
 
         if content_type is None:
