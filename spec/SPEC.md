@@ -76,7 +76,7 @@ dangerous list. Defaults:
 | `content.max_archive_entries` | `limits.max_archive_entries` (10,000). Used wherever this spec says `max_archive_entries` |
 | `content.max_archive_depth` | `limits.max_archive_depth` (3). Used wherever this spec says `max_archive_depth` |
 | `content.block_csv_formulas` | `false` (optional capability; `true` with `check: false` is an invalid policy) |
-| `content.block_active_content` | `false` (optional capability; `true` with `check: false` is an invalid policy) |
+| `content.block_active_content` | `false` (optional capability; `true` with `check: false` is an invalid policy; it needs a full PDF parser, and an implementation without one stops start-up when it is on) |
 | `malware` | absent or `null`: no scanning |
 
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means

@@ -92,6 +92,7 @@ Optional extras (the quotes keep shells like zsh from reading the brackets):
 ```bash
 pip install 'upload-sentinel[rich]'    # Rich terminal output with colors/tables
 pip install 'upload-sentinel[image]'   # Image rewriting support (Pillow)
+pip install 'upload-sentinel[pdf]'     # Needed by block_active_content (pikepdf reads PDFs)
 pip install 'upload-sentinel[yara]'    # YARA rules for the optional malware check
 pip install 'upload-sentinel[serve]'   # The HTTP service (FastAPI + uvicorn)
 ```
@@ -624,7 +625,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.
 - `validate_bytes` is given the whole buffer, so cap the request size yourself before reading an upload into memory.
 
-**Active content in documents is opt-in** (`block_active_content`).
+**Active content in documents is opt-in** (`block_active_content`) and needs pikepdf (`pip install 'upload-sentinel[pdf]'`). Turning it on without pikepdf stops start-up rather than skipping the check.
 - By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
 - When on, it fails:
   - **PDF:** JavaScript, launch actions, embedded files, XFA and additional actions, also inside compressed object streams. An encrypted PDF, or an object stream it cannot decode, fails too.
