@@ -87,13 +87,15 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
 
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
     """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
-    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, else None."""
-    names = {ascii_lower(e.filename) for e in entries}
-    if "[content_types].xml" in names:
-        return "ooxml"
-    if "mimetype" in names or "meta-inf/manifest.xml" in names:
-        return "odf"
-    return None
+    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
+    application may open it, so both rule sets apply), else None. Every name an entry goes by
+    counts."""
+    names = {ascii_lower(v.filename) for v in name_views(entries)}
+    ooxml = "[content_types].xml" in names
+    odf = "mimetype" in names or "meta-inf/manifest.xml" in names
+    if ooxml and odf:
+        return "both"
+    return "ooxml" if ooxml else "odf" if odf else None
 
 
 def read_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> bytes:
@@ -114,12 +116,13 @@ def zip_active_content(
     macro-enabled packages, a macro-enabled content type, relationships that fetch a template
     or object from elsewhere, DDE fields and links. OpenDocument: Basic or script folders.
     """
-    if kind == "odf":
+    if kind in ("odf", "both"):
         for e in entries:
             parts = [p for p in re.split(r"[/\\]", e.filename) if p]
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
-        return None
+        if kind == "odf":
+            return None
     for e in entries:
         parts = [p for p in re.split(r"[/\\]", e.filename) if p]
         if not parts:

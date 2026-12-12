@@ -62,9 +62,13 @@ def png_of(w: int, h_: int) -> list[dict[str, Any]]:
     return [h("89504e470d0a1a0a" + tail.hex())]
 
 
+# Start of scan for one component, then end of image: the header ends here.
+JPG_SOS = "ffda000801010000" + "3f00" + "ffd9"
+
+
 def jpg_of(w: int, h_: int) -> list[dict[str, Any]]:
     sof = "ffc0000b08" + struct.pack(">HH", h_, w).hex() + "01011100"
-    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof)]
+    return [h("ffd8" + "ffe000104a46494600010100000100010000" + sof + JPG_SOS)]
 
 
 def gif_frame(sw: int, sh: int, left: int, top: int, fw: int, fh: int) -> list[dict[str, Any]]:
@@ -99,7 +103,7 @@ PNG = [
         + (struct.pack(">I", 13) + _IHDR + struct.pack(">I", zlib.crc32(_IHDR))).hex()
     )
 ]
-JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100")]
+JPG = [h("ffd8" + "ffe000104a46494600010100000100010000" + "ffc0000b080001000101011100" + JPG_SOS)]
 GIF = [h(b"GIF89a".hex() + struct.pack("<HHBBB", 1, 1, 0, 0, 0).hex() + "3b")]
 BMP = [
     h(
@@ -990,7 +994,14 @@ def build_cases() -> None:
     # ---------------- content_type ----------------
     CT = pol(ct=["application/pdf", "image/png"], magic=False, content=False, filename=False)
     s = "content_type"
-    case(s, "none_given", "no header: LOW note, passes", "a.pdf", PDF, CT)
+    case(
+        s,
+        "none_given",
+        "no header with an allowlist: cannot be in it, fails HIGH",
+        "a.pdf",
+        PDF,
+        CT,
+    )
     case(
         s, "allowed_match", "allowed and matches extension", "a.pdf", PDF, CT, ct="application/pdf"
     )
@@ -1306,6 +1317,20 @@ def build_cases() -> None:
         ),
     ]:
         case(s, cid, desc, "a.docx", data, AO)
+    case(
+        s,
+        "odt_with_office_marker",
+        "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+        "a.odt",
+        [
+            h(
+                make_zip(
+                    [*odt, ("[Content_Types].xml", ctypes), ("Basic/Standard/Module1.xml", b"<m/>")]
+                ).hex()
+            )
+        ],
+        AO,
+    )
     case(
         s,
         "odt_basic_macro",
@@ -2211,7 +2236,22 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
-    case(s, "asp", "ASP/JSP marker", "a.png", PNG + [t("<% eval %>")], C)
+    case(
+        s,
+        "asp",
+        "<% is not a pattern: two bytes occur by chance in compressed data",
+        "a.png",
+        PNG + [t("<% eval %>")],
+        C,
+    )
+    case(
+        s,
+        "ssi_exec",
+        "a server-side include command",
+        "a.png",
+        PNG + [t('<!--#exec cmd="id" -->')],
+        C,
+    )
     case(s, "html_in_gif", "html tag", "a.gif", GIF + [t("<html><body>")], C)
     case(
         s,
@@ -2277,6 +2317,18 @@ def build_cases() -> None:
          b"\xff\xd8\xff\x00\x00\x06\xff\xe0\x00\x0f" + jpeg_sof[0] + jpeg_sof[1]),
     ]:  # fmt: skip
         case(s, cid, desc, ext, [h(data.hex())], PX)
+    jpeg_scan = bytes.fromhex(JPG_SOS)
+    for marker in [0xC8, 0xDE, *range(0xF0, 0xFE)]:
+        hidden = b"\xff" + bytes((marker,)) + b"\x00\x0f" + jpeg_sof[1]
+        case(s, f"jpeg_marker_{marker:02x}", f"JPEG marker {marker:02X} before the frame header is "
+             "unreadable", "a.jpg", [h((b"\xff\xd8" + hidden + jpeg_sof[0] + jpeg_scan).hex())], PX)  # fmt: skip
+    for cid, desc, data in [
+        ("jpeg_second_frame_header", "a second JPEG frame header is unreadable",
+         b"\xff\xd8" + jpeg_sof[0] + jpeg_sof[1] + jpeg_scan),
+        ("jpeg_no_start_of_scan", "a JPEG header with no start of scan is unreadable",
+         b"\xff\xd8" + jpeg_sof[0]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.jpg", [h(data.hex())], PX)
     case(
         s,
         "tiff_largest_page",
@@ -2510,6 +2562,10 @@ def build_cases() -> None:
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
         ("html_named_ref", "a named reference XML does not define fails closed",
          '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("href_after_decoy_quote", "an external href after a decoy quote in text",
+         SV.format('<text>href="#</text><a href="http://evil.example/"><text>x</text></a>')),
+        ("animated_href", "an animation that sets an external href",
+         SV.format('<a href="#"><animate attributeName="href" to="http://evil.example/"/></a>')),
         ("xml_named_refs", "the five XML named references pass",
          SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
         ("non_ascii_prefix", "a script element under a non-ASCII prefix",
