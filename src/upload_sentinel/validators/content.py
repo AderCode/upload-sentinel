@@ -33,7 +33,6 @@ from upload_sentinel.validators.active_content import (
     is_rtf,
     name_views,
     package_kind,
-    pdf_active_content,
     read_entry,
     rtf_active_content,
     zip_active_content,
@@ -48,6 +47,7 @@ from upload_sentinel.validators.extension import (
 from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
+from upload_sentinel.validators.pdf_active import pdf_active_content, set_qpdf_limits
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -841,6 +841,10 @@ class ContentValidator:
                     "rewrite_images needs Pillow: pip install 'upload-sentinel[image]'"
                 ) from exc
         self.rewrite_images = rewrite_images
+        self.max_decompress_size = check_limit("max_unpacked_size", max_decompress_size)
+        self.max_decompress_ratio = check_limit("max_compression_ratio", max_decompress_ratio)
+        self.max_archive_entries = check_limit("max_archive_entries", max_archive_entries)
+        self.max_archive_depth = check_limit("max_archive_depth", max_archive_depth)
         if block_active_content:
             try:
                 import pikepdf  # noqa: F401
@@ -849,10 +853,7 @@ class ContentValidator:
                     "block_active_content needs pikepdf to read PDFs: "
                     "pip install 'upload-sentinel[pdf]'"
                 ) from exc
-        self.max_decompress_size = check_limit("max_unpacked_size", max_decompress_size)
-        self.max_decompress_ratio = check_limit("max_compression_ratio", max_decompress_ratio)
-        self.max_archive_entries = check_limit("max_archive_entries", max_archive_entries)
-        self.max_archive_depth = check_limit("max_archive_depth", max_archive_depth)
+            set_qpdf_limits(self.max_decompress_size)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.
@@ -987,9 +988,8 @@ class ContentValidator:
         multiple of the archive limits. A level that breaks them is not read at all (the archive
         findings fail it), and the budget is then spent, so nothing more is read anywhere."""
         if is_pdf(data, ext):
-            return True, pdf_active_content(
-                data, self.max_decompress_size, self.max_decompress_ratio
-            )
+            limit = min(self.max_decompress_ratio * len(data), budget[0])
+            return True, pdf_active_content(data, limit)
         if data[:8] == CFB_SIGNATURE:
             return True, "it is a legacy binary Office file (OLE), which cannot be checked"
         if is_rtf(data, ext):
