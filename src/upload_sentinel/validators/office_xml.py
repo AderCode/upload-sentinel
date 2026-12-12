@@ -30,6 +30,8 @@ _TYPES_NS = frozenset({_T + "package/2006/content-types", ""})
 _WORD_NS = frozenset({_T + "wordprocessingml/2006/main", _S + "wordprocessingml/main", ""})
 _SHEET_NS = frozenset({_T + "spreadsheetml/2006/main", _S + "spreadsheetml/main", ""})
 _REMOTE_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["external_relationship_types"])
+_MACRO_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["macro_relationship_types"])
+_MACRO_TYPE_WORDS = tuple(_RULES["macro_content_type_words"])
 
 
 def _names(namespaces: frozenset[str], local: str) -> frozenset[str]:
@@ -137,6 +139,8 @@ class _Scan:
             kind = ascii_lower(attrs.get("Type", "").strip())
             if mode == "external" and kind.endswith(_REMOTE_TYPES):
                 raise _Found(f"it loads a template or object from elsewhere ({self.shown})")
+            if kind.endswith(_MACRO_TYPES):
+                raise _Found(f"it has a macro project or macro sheet ({self.shown})")
         elif name in _INSTR_TEXT:
             self.instr_depth += 1
             self.parser.CharacterDataHandler = self.text
@@ -151,9 +155,9 @@ class _Scan:
                 self._finish_field(self.fields.pop())
 
     def start_types(self, name: str, attrs: dict[str, str]) -> None:
-        """For ``[Content_Types].xml``: no macro-enabled type, and the map of content types."""
-        if any("macroenabled" in ascii_lower(v) for v in attrs.values()):
-            raise _Found("its content type is macro-enabled")
+        """For ``[Content_Types].xml``: no macro type, and the map of content types."""
+        if any(w in ascii_lower(v) for v in attrs.values() for w in _MACRO_TYPE_WORDS):
+            raise _Found("it declares a macro-enabled, VBA project or macro sheet content type")
         if name in _DEFAULT:
             self.defaults[ascii_lower(attrs.get("Extension", ""))] = attrs.get("ContentType")
         elif name in _OVERRIDE:
