@@ -100,7 +100,7 @@ def test_a_clean_office_file_still_passes():
     data = z(
         [
             ("[Content_Types].xml", b"<Types/>"),
-            ("word/document.xml", b"<w:document/>"),
+            ("word/document.xml", b"<document/>"),
         ]
     )
     result = ON.validate_bytes(data, "a.docx")

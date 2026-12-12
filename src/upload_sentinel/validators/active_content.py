@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.textutil import ascii_lower, split_ext
+from upload_sentinel.validators.office_xml import ooxml_parts_active
 
 if TYPE_CHECKING:
     import zipfile
@@ -125,49 +126,6 @@ _ACTIVE_FOLDERS = frozenset(_RULES["zip_active_folders"])
 _OLE_PREFIX = _RULES["zip_ole_object_prefix"]
 _MACRO_PACKAGES = frozenset(_RULES["macro_package_extensions"])
 _ODF_SCRIPT_FOLDERS = frozenset(_RULES["odf_script_folders"])
-_RELATIONSHIP = re.compile(rb"<(?:\w+:)?Relationship\b[^>]*>", re.IGNORECASE)
-_EXTERNAL = re.compile(rb"""\bTargetMode\s*=\s*["']External["']""")
-_REMOTE_TYPE = re.compile(
-    rb"""\bType\s*=\s*["'][^"']*/("""
-    + b"|".join(re.escape(t.encode()) for t in _RULES["external_relationship_types"])
-    + rb""")["']"""
-)
-_INSTR_OPEN = b"<w:instrText"
-_INSTR_CLOSE = b"</w:instrText>"
-_WORD_CHARS = frozenset(b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
-
-
-def _instr_texts(xml: bytes) -> list[bytes]:
-    """The text of every ``w:instrText`` element, as the regular expression
-    ``<w:instrText\\b[^>]*>(.*?)</w:instrText>`` (DOTALL) finds it with ``findall``.
-
-    A scan with ``find`` rather than that expression, which backtracks quadratically on many
-    opening tags without a closing one. Once an opening tag has no ``>`` or no closing tag after
-    it, no later one can have one either, so the scan stops there.
-    """
-    texts: list[bytes] = []
-    find = xml.find
-    n = len(xml)
-    open_len, close_len = len(_INSTR_OPEN), len(_INSTR_CLOSE)
-    start = find(_INSTR_OPEN)
-    while start != -1:
-        after = start + open_len
-        if after < n and xml[after] in _WORD_CHARS:
-            start = find(_INSTR_OPEN, start + 1)  # a longer name such as w:instrTextX
-            continue
-        tag_end = find(b">", after)
-        if tag_end == -1:
-            break
-        close = find(_INSTR_CLOSE, tag_end + 1)
-        if close == -1:
-            break
-        texts.append(xml[tag_end + 1 : close])
-        start = find(_INSTR_OPEN, close + close_len)
-    return texts
-
-
-_INSTR_ATTR = re.compile(rb"""\bw:instr\s*=\s*["']([^"']*)["']""")
-_DDE = re.compile(rb"(?:^|[\s{])DDE(?:AUTO)?\b", re.IGNORECASE)
 
 
 def _unicode_path_names(extra: bytes) -> list[str]:
@@ -252,24 +210,7 @@ def zip_active_content(
             return f"it embeds an OLE object ({e.filename!r})"
         if split_ext(base)[1] in _MACRO_PACKAGES:
             return f"it embeds a macro-enabled document ({e.filename!r})"
-    for e in entries:
-        name = ascii_lower(e.filename)
-        if name == "[content_types].xml":
-            if b"macroenabled" in read_entry(zf, e).lower():
-                return "its content type is macro-enabled"
-        elif name.endswith(".rels"):
-            for rel in _RELATIONSHIP.finditer(read_entry(zf, e)):
-                if _EXTERNAL.search(rel[0]) and _REMOTE_TYPE.search(rel[0]):
-                    return f"it loads a template or object from elsewhere ({e.filename!r})"
-        elif name.startswith("xl/externallinks/") and b"<ddelink" in read_entry(zf, e).lower():
-            return "it has a DDE link"
-        elif name.startswith("word/") and name.endswith(".xml"):
-            body = read_entry(zf, e)
-            # Word splits a field's code across runs, so join the pieces before matching.
-            code = b"".join(_instr_texts(body))
-            if _DDE.search(code) or any(_DDE.search(a) for a in _INSTR_ATTR.findall(body)):
-                return f"it has a DDE field ({e.filename!r})"
-    return None
+    return ooxml_parts_active(zf, entries)
 
 
 # ---- RTF and legacy binary Office ------------------------------------------------------

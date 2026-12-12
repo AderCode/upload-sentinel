@@ -25,7 +25,7 @@ def z(*entries: tuple[str, bytes]) -> bytes:
 
 
 def docx(*extra: tuple[str, bytes]) -> bytes:
-    return z(("[Content_Types].xml", CT), ("word/document.xml", b"<w:document/>"), *extra)
+    return z(("[Content_Types].xml", CT), ("word/document.xml", b"<document/>"), *extra)
 
 
 def xlsx(*extra: tuple[str, bytes]) -> bytes:

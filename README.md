@@ -628,7 +628,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
 - When on, it fails:
   - **PDF:** JavaScript, launch actions, embedded files, XFA and additional actions, also inside compressed object streams. An encrypted PDF, or an object stream it cannot decode, fails too.
-  - **Office:** macros, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links.
+  - **Office:** macros, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
   - **OpenDocument:** Basic and script folders. **RTF:** embedded objects.
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
