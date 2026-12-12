@@ -137,16 +137,19 @@ _LZMA_TRIAL_OUTPUT = 256
 # first 256 bytes of output can only refer back into themselves, so a larger dictionary
 # would decode them the same and only cost memory.
 _LZMA_TRIAL_DICT = 8 << 20
+_LZMA_ZERO_START_OUTPUT = 1 << 20  # how far a stream with a zero start code is decoded
 
 
 def _is_lzma_alone(data: bytes) -> bool:
     """A raw LZMA (.lzma) stream: a properties byte below 225 with lc + lp at most 4, an
     uncompressed size that is unknown or at most 256 GiB, and a first data byte of 0 (the
-    range coder starts with it). With a dictionary size xz recognises (2^n or 2^n + 2^(n-1),
-    from 4 KiB) that is enough. Other decoders accept any size, so a stream with another size
-    of at least 4 KiB, a nonzero uncompressed size and a nonzero range-coder start code counts
-    if decoding its first 64 KiB gives 256 bytes (or all of a smaller declared size), or a whole
-    non-empty stream, without error. The trial never reserves a dictionary over 8 MiB."""
+    range coder starts with it), and a dictionary size of at least 4 KiB. An empty stream counts
+    if its dictionary size is one xz recognises (2^n or 2^n + 2^(n-1)); any other counts if
+    decoding its first 64 KiB gives 256 bytes (or all of a smaller declared size), or a whole
+    non-empty stream, without error; with a zero range-coder start code, a byte that differs
+    from the rest must come within the first 1 MiB of output, else the header decides. Data
+    that ends before the trial decides counts by its header, as above.
+    The trial never reserves a dictionary over 8 MiB."""
     if len(data) < 14 or data[0] >= 225 or data[13] != 0:
         return False
     lc, lp = data[0] % 9, data[0] // 9 % 5
@@ -155,10 +158,10 @@ def _is_lzma_alone(data: bytes) -> bool:
     dict_size, usize = struct.unpack_from("<IQ", data, 1)
     if not (usize == 2**64 - 1 or usize <= 1 << 38):
         return False
-    if dict_size in _LZMA_DICT_SIZES:
-        return True
-    if dict_size < 4096 or usize == 0 or data[14:18] == b"\0\0\0\0":
-        return False  # a zero start code decodes zeros without error, so it proves nothing
+    if dict_size < 4096:
+        return False
+    if usize == 0:  # an empty stream: only its header says what it is
+        return dict_size in _LZMA_DICT_SIZES
     # Decode the stream body as raw LZMA1 with a small dictionary (see _LZMA_TRIAL_DICT), never
     # reserving the declared one. With a known size, a decoder stops after that many bytes.
     want = _LZMA_TRIAL_OUTPUT if usize == 2**64 - 1 else min(_LZMA_TRIAL_OUTPUT, usize)
@@ -169,14 +172,29 @@ def _is_lzma_alone(data: bytes) -> bool:
         "lp": lp,
         "pb": data[0] // 45,
     }
-    decoder = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[lzma1])
+    body = data[13:_LZMA_TRIAL_INPUT]
     try:
-        out = decoder.decompress(data[13:_LZMA_TRIAL_INPUT], want)
+        decoder = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[lzma1])
+        out = decoder.decompress(body, want)
     except MemoryError:
         return True
     except lzma.LZMAError:
         return False
-    return len(out) >= want or (decoder.eof and len(out) > 0)
+    if len(out) < want and not decoder.eof:
+        # The data ran out before the trial could decide (a short or cut-off stream): the
+        # header decides, as xz decides for the sizes it recognises.
+        return len(body) < _LZMA_TRIAL_INPUT - 13 and dict_size in _LZMA_DICT_SIZES
+    if data[14:18] == b"\0\0\0\0" and len(set(out)) <= 1:
+        # A zero start code turns zeros into one repeated byte, which proves nothing; a real
+        # stream may start with a long run too. Decode further (bounded) for a byte that
+        # differs; if none comes, the header decides.
+        try:
+            more = decoder.decompress(b"", _LZMA_ZERO_START_OUTPUT)
+        except lzma.LZMAError:
+            return False
+        if len(set(out + more)) <= 1:
+            return dict_size in _LZMA_DICT_SIZES
+    return len(out) > 0
 
 
 _OCTAL_DIGITS = frozenset(b"01234567")
