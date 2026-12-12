@@ -193,7 +193,8 @@ def main() -> None:
 )
 @click.option(
     "--content-type",
-    help="Content-Type header to validate against.",
+    help="The Content-Type the client sent. Checked only against a policy's "
+    "content_types.allowed (-p); without one it is not checked.",
 )
 @click.option(
     "-v",
