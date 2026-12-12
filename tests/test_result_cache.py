@@ -122,3 +122,25 @@ def test_safe_from_several_threads():
     for t in threads:
         t.join()
     assert errors == []
+
+
+def test_a_result_with_very_long_messages_is_not_stored():
+    s, counter = with_counter(cache_size=10)
+    name = "a/" * 50_000 + "x.txt"  # echoed into the path finding's message
+    s.validate_bytes(b"hello", name)
+    s.validate_bytes(b"hello", name)
+    assert counter.calls == 2
+
+
+def test_the_cache_stays_within_its_memory_budget():
+    from upload_sentinel import core
+    from upload_sentinel.models import ValidationFinding, ValidationSeverity
+
+    cache = core._ResultCache(100_000)
+    finding = ValidationFinding("x", ValidationSeverity.INFO, "m" * 60_000, "ref", True)
+    for i in range(600):  # about 36 MB of text in all
+        cache.put(i.to_bytes(4, "little"), [finding])
+    assert cache.stored_bytes <= core.CACHE_MAX_BYTES_TOTAL
+    assert 0 < len(cache) < 600
+    assert cache.get((599).to_bytes(4, "little")) is not None  # the newest is kept
+    assert cache.get((0).to_bytes(4, "little")) is None  # the oldest went first
