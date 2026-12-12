@@ -605,6 +605,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **SVG and image scans are pattern matching, not parsing.**
 - The SVG scan fails event handlers, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read.
 - It errs towards failing, but it is not a parser. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
+- It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).

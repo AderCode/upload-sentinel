@@ -41,6 +41,19 @@ class ContentTypeValidator:
         ext = type_ext(basename(upload.filename))
         content_type = upload.content_type
 
+        if content_type is None and self.allowed:
+            # An allowlist was asked for: a request without the header cannot meet it.
+            findings.append(
+                ValidationFinding(
+                    check="content_type_allowlist",
+                    severity=ValidationSeverity.HIGH,
+                    message="No Content-Type was sent, so it cannot be in the allowlist",
+                    owasp_reference=OWASP_REF,
+                    passed=False,
+                    details="From the command line, pass it with --content-type.",
+                )
+            )
+            return findings
         if content_type is None:
             findings.append(
                 ValidationFinding(

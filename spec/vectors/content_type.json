@@ -3,7 +3,7 @@
  "cases": [
   {
    "id": "content_type/none_given",
-   "description": "no header: LOW note, passes",
+   "description": "no header with an allowlist: cannot be in it, fails HIGH",
    "policy": {
     "version": "1",
     "rules": {
@@ -34,7 +34,7 @@
     ]
    },
    "expect": {
-    "passed": true,
+    "passed": false,
     "findings": [
      {
       "check": "null_byte_injection",
@@ -52,9 +52,9 @@
       "severity": "info"
      },
      {
-      "check": "content_type",
-      "passed": true,
-      "severity": "low"
+      "check": "content_type_allowlist",
+      "passed": false,
+      "severity": "high"
      },
      {
       "check": "file_size",

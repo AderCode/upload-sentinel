@@ -11,6 +11,8 @@ import pytest
 
 from upload_sentinel.validators.image_header import image_size
 
+SOS = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\xff\xd9"
+
 
 def sof(w: int, h: int) -> bytes:
     return b"\xff\xc0\x00\x0b\x08" + struct.pack(">HH", h, w) + b"\x01\x01\x11\x00"
@@ -32,7 +34,7 @@ def test_a_frame_header_inside_a_segment_a_decoder_skips_is_not_believed():
 
 def test_an_ordinary_jpeg_header_is_read():
     app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
-    assert image_size(".jpg", b"\xff\xd8" + app0 + sof(640, 480)) == (640, 480)
+    assert image_size(".jpg", b"\xff\xd8" + app0 + sof(640, 480) + SOS) == (640, 480)
 
 
 def chunk(kind: bytes, body: bytes) -> bytes:
@@ -64,3 +66,24 @@ def test_a_real_png_and_jpeg_are_read():
         out = io.BytesIO()
         image.new("RGB", size).save(out, format=fmt, progressive=fmt == "JPEG")
         assert image_size(".png" if fmt == "PNG" else ".jpg", out.getvalue()) == size
+
+
+def segment(marker: int, body: bytes) -> bytes:
+    return bytes((0xFF, marker)) + struct.pack(">H", len(body) + 2) + body
+
+
+@pytest.mark.parametrize("marker", [0xC8, 0xDE, *range(0xF0, 0xFE)])
+def test_a_marker_decoders_disagree_on_is_unreadable(marker):
+    # JPG, DHP and JPGn: one decoder skips them byte by byte and finds the 12000x12000 frame
+    # header inside, another reads DHP as a frame header; only the 1x1 one follows the segment.
+    data = b"\xff\xd8" + segment(marker, sof(12000, 12000)) + sof(1, 1) + SOS
+    assert image_size(".jpg", data) is None
+
+
+def test_a_second_frame_header_is_unreadable():
+    # Pillow keeps the last frame header before the scan, a first-match reader the first.
+    assert image_size(".jpg", b"\xff\xd8" + sof(1, 1) + sof(12000, 12000) + SOS) is None
+
+
+def test_a_header_with_no_start_of_scan_is_unreadable():
+    assert image_size(".jpg", b"\xff\xd8" + sof(1, 1) + sof(12000, 12000)) is None
