@@ -13,10 +13,15 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _JPEG_SOF = frozenset(
     (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
 )
-# Markers that carry a length before a frame header: the frame headers, DHT, JPG, DAC, the
-# table and restart-interval markers, APPn, JPGn and COM. Anything else there (00, a stuffed
-# byte decoders scan past; RSTn; TEM; reserved; a second SOI) is unreadable.
-_JPEG_WITH_LENGTH = frozenset(range(0xC0, 0xD0)) | frozenset(range(0xDB, 0xFF)) - {0xFF}
+# Markers that may come before the start of scan, each with a length: the frame headers, DHT,
+# DAC, the table and restart-interval markers, DNL, EXP, APPn and COM. Anything else there is
+# unreadable: 00, a stuffed byte decoders scan past; RSTn; TEM; reserved; a second SOI; and
+# JPG (C8), DHP (DE) and JPGn (F0-FD), which decoders disagree on (one reads DHP as a frame
+# header, one skips JPG and JPGn byte by byte, libjpeg refuses them).
+_JPEG_WITH_LENGTH = (
+    frozenset(range(0xC0, 0xD0)) | frozenset(range(0xDB, 0xF0)) | {0xFE}
+) - {0xC8, 0xDE}
+_JPEG_SOS = 0xDA
 _MAX_GIF_BLOCKS = 100_000
 _MAX_JPEG_SEGMENTS = 10_000
 _MAX_TIFF_IFDS = 1_000
@@ -90,9 +95,12 @@ def _gif(data: bytes) -> tuple[int, int]:
 
 
 def _jpeg(data: bytes) -> tuple[int, int]:
+    # Read every segment up to the start of scan, and require exactly one frame header: a decoder
+    # that keeps the last frame header it saw must get the same size as one that keeps the first.
     if data[:2] != b"\xff\xd8":
         raise _UnreadableError
     p = 2
+    size: tuple[int, int] | None = None
     for _ in range(_MAX_JPEG_SEGMENTS):
         if _u(data, p, "B") != 0xFF:
             raise _UnreadableError
@@ -100,13 +108,19 @@ def _jpeg(data: bytes) -> tuple[int, int]:
             p += 1
         marker = _u(data, p, "B")
         p += 1
+        if marker == _JPEG_SOS:
+            if size is None:
+                raise _UnreadableError
+            return size
         if marker not in _JPEG_WITH_LENGTH:
             raise _UnreadableError
         length = _u(data, p, ">H")
         if length < 2:
             raise _UnreadableError
         if marker in _JPEG_SOF:
-            return _u(data, p + 5, ">H"), _u(data, p + 3, ">H")  # precision at p+2
+            if size is not None:
+                raise _UnreadableError
+            size = _u(data, p + 5, ">H"), _u(data, p + 3, ">H")  # precision at p+2
         p += length
     raise _UnreadableError
 
