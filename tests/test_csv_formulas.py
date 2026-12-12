@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from upload_sentinel import UploadSentinel
@@ -42,10 +44,50 @@ def test_off_by_default():
         "a,=1+1\n".encode("utf-16"),  # UTF-16 with byte order mark
         b"=1+1",  # first cell, no newline
         b"a,\x00=1+1\n",  # NUL, listed by ASVS 1.2.10
+        b'a,""=1+1\n',  # doubled quote before the formula
+        b'a,"""=1+1"""\n',  # several quotes
+        b'a," "=1+1\n',  # quotes and spaces mixed
+        b"a,\x0b=1+1\n",  # vertical tab
+        b"a,\x0c=1+1\n",  # form feed
+        "a,-\u0661\u0662\n".encode(),  # non-ASCII digits are not a plain number
+        "a,-1\u00a0\n".encode(),  # non-ASCII white space after a number
     ],
 )
 def test_formula_cells_fail(data):
     assert _fails(data)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"sep=~\nname~value\na~=1+1\n",
+        b"sep=|\r\nname|value\r\na|@SUM(A1)\r\n",
+        b'"sep=~"\nname~value\na~=1+1\n',  # quoted directive
+        b"SEP=~\na~=1+1\n",
+        b"\xef\xbb\xbfsep=~\na~=1+1\n",  # after a byte order mark
+    ],
+)
+def test_sep_line_adds_a_separator(data):
+    assert _fails(data)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"sep=\na,b\n",  # no separator named
+        b"sep=~~\na~b\n",  # more than one character
+        b"sep==\na=b\n",  # a formula character as the separator
+        b"sep=-\na-b\n",
+        b'sep="\na"b\n',
+    ],
+)
+def test_unusable_sep_line_fails(data):
+    assert _fails(data)
+
+
+def test_sep_line_with_ordinary_data_passes():
+    result = ON.validate_bytes(b"sep=~\nname~amount\nrent~-1200\n", "a.csv")
+    assert result.passed and [f.passed for f in _csv(result)] == [True]
 
 
 def test_tsv_is_checked():
@@ -59,6 +101,8 @@ def test_tsv_is_checked():
         b"name,note\nbob,-\nann,+\n",  # a lone sign is not a formula
         b"name,email\nbob,bob@example.com\n",  # @ not at the start
         b"a,b\r\nc,d\r\n",  # CRLF line endings
+        b'a,"-12" ,"""quoted"""\n',  # quoted number, quoted text
+        b"name\nsep=~\n",  # sep= only counts on the first line
         b"",
     ],
 )
@@ -89,3 +133,22 @@ def test_policy_option(tmp_path):
 def test_needs_content_checks():
     with pytest.raises(ValueError, match="block_csv_formulas needs"):
         UploadSentinel(check_content=False, block_csv_formulas=True)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda n: b"a," + b'" \x0b\x0c' * n + b"-" + b"1" * n + b'"' * n + b"x\n",
+        lambda n: b"a," + b"-" + b"1" * n + b"." + b"1" * n + b"e+" + b"1" * n + b"x\n",
+        lambda n: b"sep=~\n" + b"-1~" * n + b"\n",
+        lambda n: b"a," + b'""' * n + b"\n",
+    ],
+)
+def test_hostile_cells_take_time_in_proportion(shape):
+    def cpu(n: int) -> float:
+        data = shape(n)
+        start = time.process_time()
+        _csv(ON.validate_bytes(data, "a.csv"))
+        return time.process_time() - start
+
+    assert cpu(800_000) < 3 * max(cpu(400_000), 0.1)
