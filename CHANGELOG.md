@@ -45,6 +45,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- With `block_active_content`, an Office package also fails if it holds a VBA project under any part name (found by its relationship or content type) or an Excel 4.0 macro sheet (by relationship, content type or a `macrosheets` folder).
 - The raw LZMA trial decode uses a dictionary of at most 8 MiB, whatever the header declares, instead of counting any header with a larger one as LZMA, so uncompressed TIFFs whose header happens to look like one are no longer refused as uninspectable archives.
 - JPEG headers are read up to the start of scan and must hold exactly one frame header; the markers JPG (C8), DHP (DE) and JPG0–JPG13 (F0–FD), on which decoders disagree, make the header unreadable.
 - With a Content-Type allowlist (`content_types.allowed`), a request that sends no Content-Type fails `content_type_allowlist` (high) instead of passing with a LOW note. From the CLI, pass `--content-type`.

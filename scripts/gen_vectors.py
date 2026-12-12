@@ -1236,6 +1236,25 @@ def build_cases() -> None:
         ooxml(("word/vbaProject.bin", b"x"), ("pad.xml", b" " * 200_000)),
         AO,
     )
+    ms_rels = b"http://schemas.microsoft.com/office/2006/relationships/"
+    for kind in (b"vbaProject", b"wordVbaData", b"xlMacrosheet", b"xlIntlMacrosheet"):
+        rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + kind
+        case(s, f"macro_relationship_{kind.decode().lower()}", f"a {kind.decode()} relationship, "
+             "whatever the part is called", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    for cid, ctype in (
+        ("vba_content_type", b"application/vnd.ms-office.vbaProject"),
+        ("macrosheet_content_type", b"application/vnd.ms-excel.macrosheet+xml"),
+        ("intlmacrosheet_content_type", b"application/vnd.ms-excel.intlmacrosheet+xml"),
+    ):
+        typed = ctypes.replace(
+            b"</Types>", b'<Default Extension="bin" ContentType="' + ctype + b'"/></Types>'
+        )
+        case(s, cid, f"content type {ctype.decode()}, whatever the part is called", "a.docx",
+             ooxml(("word/m/x.bin", b"<m/>"), types=typed), AO)  # fmt: skip
+    case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
+         ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
         s,
         "docx_macro_content_type",
