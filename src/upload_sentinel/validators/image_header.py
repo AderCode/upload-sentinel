@@ -7,6 +7,7 @@ makes the header unreadable, and ``image_size`` returns ``None`` (the caller fai
 
 from __future__ import annotations
 
+import re
 import struct
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -21,10 +22,15 @@ _JPEG_SOF = frozenset(
 _JPEG_UNAGREED = frozenset({0xC8, 0xDE})
 _JPEG_WITH_LENGTH = frozenset({*range(0xC0, 0xD0), *range(0xDB, 0xF0), 0xFE}) - _JPEG_UNAGREED
 _JPEG_SOS = 0xDA
+# The next marker in scan data: FF (any fill FFs) and a byte that is not 00, D0-D7 or FF.
+# Starting only at the first FF of a run, so a long run of FF is crossed once, not once per byte.
+_JPEG_NEXT_MARKER = re.compile(rb"(?<!\xff)\xff++([^\x00\xd0-\xd7\xff])")
 _MAX_GIF_BLOCKS = 100_000
 _MAX_JPEG_SEGMENTS = 10_000
+_MAX_WEBP_CHUNKS = 100_000
 _MAX_TIFF_IFDS = 1_000
 _TIFF_SIZE_TAGS = (256, 257, 322, 323)  # ImageWidth, ImageLength, TileWidth, TileLength
+_TIFF_SUBIFDS = 330
 
 
 class _UnreadableError(Exception):
@@ -110,6 +116,7 @@ def _jpeg(data: bytes) -> tuple[int, int]:
         if marker == _JPEG_SOS:
             if size is None:
                 raise _UnreadableError
+            _jpeg_rest(data, p)
             return size
         if marker not in _JPEG_WITH_LENGTH:
             raise _UnreadableError
@@ -120,6 +127,28 @@ def _jpeg(data: bytes) -> tuple[int, int]:
             if size is not None:
                 raise _UnreadableError
             size = _u(data, p + 5, ">H"), _u(data, p + 3, ">H")  # precision at p+2
+        p += length
+    raise _UnreadableError
+
+
+def _jpeg_rest(data: bytes, p: int) -> None:
+    """From the first start of scan to the end of the image (EOI, or the end of the data): no
+    other frame header. Some decoders take a frame header after the first scan as a new size.
+    Inside scan data FF 00 is a stuffed byte, FF D0-D7 a restart marker and FF FF fill, so the
+    next marker is found with one search; segments between scans are skipped by their length.
+    Data after EOI (a second image in MPO files and motion photos) is not read."""
+    for _ in range(_MAX_JPEG_SEGMENTS):
+        m = _JPEG_NEXT_MARKER.search(data, p)
+        if m is None:
+            return
+        marker, p = m[1][0], m.end()
+        if marker == 0xD9:  # EOI
+            return
+        if marker in _JPEG_SOF or marker in _JPEG_UNAGREED or 0xF0 <= marker <= 0xFD:
+            raise _UnreadableError
+        length = _u(data, p, ">H")
+        if length < 2:
+            raise _UnreadableError
         p += length
     raise _UnreadableError
 
@@ -146,16 +175,51 @@ def _webp(data: bytes) -> tuple[int, int]:
         # 24-bit fields, each stored as the value minus one
         w = int.from_bytes(_slice(data, 24, 3), "little") + 1
         h = int.from_bytes(_slice(data, 27, 3), "little") + 1
+        # Some decoders size the picture by its bitstream, not the canvas: every frame and
+        # bitstream must fit inside the canvas.
+        first = 20 + _u(data, 16, "<I") + (_u(data, 16, "<I") & 1)  # after the VP8X chunk
+        for fw, fh in _webp_frames(data, first, len(data), 0):
+            if fw > w or fh > h:
+                raise _UnreadableError
         return w, h
-    if chunk == b"VP8 ":
-        if _slice(data, 23, 3) != b"\x9d\x01\x2a":
+    if chunk in (b"VP8 ", b"VP8L"):
+        return _webp_bitstream(chunk, data, 20)
+    raise _UnreadableError
+
+
+def _webp_bitstream(kind: bytes, data: bytes, at: int) -> tuple[int, int]:
+    """The size a VP8 or VP8L bitstream starting at ``at`` declares."""
+    if kind == b"VP8 ":
+        if _slice(data, at + 3, 3) != b"\x9d\x01\x2a":
             raise _UnreadableError
-        return _u(data, 26, "<H") & 0x3FFF, _u(data, 28, "<H") & 0x3FFF
-    if chunk == b"VP8L":
-        if _u(data, 20, "B") != 0x2F:
-            raise _UnreadableError
-        b = _u(data, 21, "<I")
-        return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+        return _u(data, at + 6, "<H") & 0x3FFF, _u(data, at + 8, "<H") & 0x3FFF
+    if _u(data, at, "B") != 0x2F:
+        raise _UnreadableError
+    b = _u(data, at + 1, "<I")
+    return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+
+
+def _webp_frames(data: bytes, at: int, end: int, depth: int) -> list[tuple[int, int]]:
+    """The sizes of every VP8/VP8L bitstream and ANMF frame in the chunks from ``at`` to
+    ``end`` (an ANMF frame's own chunks included)."""
+    sizes: list[tuple[int, int]] = []
+    for _ in range(_MAX_WEBP_CHUNKS):
+        if at + 8 > end:
+            return sizes
+        kind, length = data[at : at + 4], _u(data, at + 4, "<I")
+        body = at + 8
+        if body + length > end:
+            raise _UnreadableError  # a chunk that runs past its container
+        if kind in (b"VP8 ", b"VP8L"):
+            sizes.append(_webp_bitstream(kind, data, body))
+        elif kind == b"ANMF":
+            if depth:
+                raise _UnreadableError  # frames do not nest
+            fw = int.from_bytes(_slice(data, body + 6, 3), "little") + 1
+            fh = int.from_bytes(_slice(data, body + 9, 3), "little") + 1
+            sizes.append((fw, fh))
+            sizes.extend(_webp_frames(data, body + 16, body + length, depth + 1))
+        at = body + length + (length & 1)
     raise _UnreadableError
 
 
@@ -172,11 +236,14 @@ def _tiff(data: bytes) -> tuple[int, int]:
         e = ">"
     else:  # includes BigTIFF (43), which is not read
         raise _UnreadableError
-    offset = _u(data, 4, e + "I")
+    queue = [_u(data, 4, e + "I")]  # IFDs to read: the main chain, then every SubIFD
     spans: list[tuple[int, int]] = []  # byte ranges of the IFDs read so far
     entries_left = len(data) // 12  # every entry read is a distinct 12 bytes of the file
     best: tuple[int, int] | None = None
-    while offset:
+    while queue:
+        offset = queue.pop()
+        if not offset:
+            continue
         if len(spans) >= _MAX_TIFF_IFDS:
             raise _UnreadableError
         count = _u(data, offset, e + "H")
@@ -196,13 +263,23 @@ def _tiff(data: bytes) -> tuple[int, int]:
                 if tag in size or _u(data, entry + 4, e + "I") != 1 or kind not in (3, 4):
                     raise _UnreadableError  # repeated, or not one SHORT or LONG
                 size[tag] = _u(data, entry + 8, e + ("H" if kind == 3 else "I"))
+            elif tag == _TIFF_SUBIFDS:
+                # SubIFDs (DNG previews, reduced images) are images too, read the same way.
+                n = _u(data, entry + 4, e + "I")
+                if kind not in (4, 13) or n == 0:
+                    raise _UnreadableError
+                entries_left -= n  # each offset read is 4 distinct bytes, charged as an entry
+                if entries_left < 0:
+                    raise _UnreadableError
+                at = entry + 8 if n == 1 else _u(data, entry + 8, e + "I")
+                queue.extend(_u(data, at + 4 * k, e + "I") for k in range(n))
         if 256 not in size or 257 not in size or (322 in size) != (323 in size):
             raise _UnreadableError
         # A decoder allocates a whole tile at once, so a tile larger than the image counts.
         page = (max(size[256], size.get(322, 0)), max(size[257], size.get(323, 0)))
         if best is None or page[0] * page[1] > best[0] * best[1]:
             best = page
-        offset = _u(data, end - 4, e + "I")
+        queue.append(_u(data, end - 4, e + "I"))
     if best is None:
         raise _UnreadableError
     return best

@@ -2441,6 +2441,27 @@ def build_cases() -> None:
         tif_pages((5, 5), (20, 20)),
         PX,
     )
+    # Sizes a decoder may use that are not the first one read: a frame header after the first
+    # scan, a bitstream larger than the WebP canvas, a SubIFD larger than its parent.
+    sof_after = jpg_of(4, 4)[0]["hex"][: -len(JPG_SOS)] + JPG_SOS[: -len("ffd9")]
+    sof_after += "ffc0000b08" + struct.pack(">HH", 20, 20).hex() + "01011100ffd9"
+    vp8l = b"\x2f" + struct.pack("<I", (20 - 1) | ((20 - 1) << 14)) + b"\0" * 5
+    canvas = b"VP8X" + struct.pack("<I", 10) + bytes(4) + (3).to_bytes(3, "little") * 2
+    webp_big = b"WEBP" + canvas + b"VP8L" + struct.pack("<I", len(vp8l)) + vp8l
+    subifd = bytearray(b"II*\x00" + struct.pack("<I", 8))
+    subifd += struct.pack("<H", 3) + struct.pack("<HHII", 256, 4, 1, 4)
+    subifd += struct.pack("<HHII", 257, 4, 1, 4) + struct.pack("<HHII", 330, 4, 1, 50)
+    subifd += struct.pack("<I", 0)
+    subifd += struct.pack("<H", 2) + struct.pack("<HHII", 256, 4, 1, 20)
+    subifd += struct.pack("<HHII", 257, 4, 1, 20) + struct.pack("<I", 0)
+    for cid, desc, name, data in (
+        ("jpeg_frame_after_scan", "a JPEG frame header after the first scan is unreadable",
+         "a.jpg", bytes.fromhex(sof_after)),
+        ("webp_bitstream_over_canvas", "a WebP bitstream larger than its canvas is unreadable",
+         "a.webp", b"RIFF" + struct.pack("<I", len(webp_big)) + webp_big),
+        ("tiff_subifd_counts", "a TIFF SubIFD is a page too", "a.tif", bytes(subifd)),
+    ):  # fmt: skip
+        case(s, cid, desc, name, [h(data.hex())], PX)
 
     def tif_ifd(*entries: tuple[int, int, int]) -> list[dict[str, Any]]:
         body = b"".join(struct.pack("<HHII", tag, kind, 1, v) for tag, kind, v in entries)
