@@ -1832,6 +1832,9 @@ def build_cases() -> None:
         ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
          odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+        ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",
+         struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
+         + b"A" * 8 + b"x" * 100),
     ):  # fmt: skip
         case(s, cid, desc, "notes.txt", [h(data.hex())], C)
     case(
