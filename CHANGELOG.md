@@ -46,6 +46,8 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 ### Security
 
 - `HttpScanner`'s `timeout` bounds the whole exchange, however slowly the server sends its reply (a dripped header or body, or "100 Continue" replies without end); before, it bounded each read.
+- With `block_active_content`, a PDF is first read once by a single-pass tokenizer that takes time linear in its size whatever its shape; it counts values the way QPDF reads them (comments, strings and stream data told apart as QPDF does), reads `/Size` and `/Index` however they are written, and requires every object the cross-reference data lists to start where the scan saw an object header.
+- File names and archive entry names with any Unicode format character (category Cf, as of Unicode 15.1), the line or paragraph separator, or a tag character fail `dangerous_characters`; before, only the common zero-width and direction characters did.
 - The built-in list of dangerous extensions also covers `.svc`, `.soap`, `.rem`, `.axd`, `.xamlx`, `.master`, `.mht`, `.mhtml`, `.url`, `.chm`, `.hlp`, `.sct`, `.jnlp`, `.application`, `.appref-ms`, `.msp`, `.mst`, `.gadget`, `.ws`, `.ade` and `.adp`, and `CONIN$`, `CONOUT$`, `COM0` and `LPT0` count as reserved names.
 - With `block_active_content`, an Office package also fails if it holds a VBA project under any part name (found by its relationship or content type) or an Excel 4.0 macro sheet (by relationship, content type or a `macrosheets` folder).
 - The raw LZMA trial decode uses a dictionary of at most 8 MiB, whatever the header declares, instead of counting any header with a larger one as LZMA, so uncompressed TIFFs whose header happens to look like one are no longer refused as uninspectable archives.

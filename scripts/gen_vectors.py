@@ -700,6 +700,14 @@ def build_cases() -> None:
         F,
     )
     case(s, "zero_width_space", "U+200B is invisible", "inv\u200boice.pdf", PDF, F)
+    for cp, what in (
+        (0x2028, "line separator"),
+        (0x0600, "Arabic number sign"),
+        (0xE0041, "tag letter"),
+        (0x1D173, "musical symbol beam"),
+    ):
+        case(s, f"format_char_{cp:x}", f"U+{cp:04X} ({what}) is invisible",
+             f"inv{chr(cp)}oice.pdf", PDF, F)  # fmt: skip
     case(s, "bidi_isolate", "U+2066 starts a direction isolate", "a\u2066b.pdf", PDF, F)
     case(s, "byte_order_mark", "U+FEFF inside a name is invisible", "\ufeffa.pdf", PDF, F)
     case(
@@ -1132,6 +1140,21 @@ def build_cases() -> None:
             "pdf_objstm_untyped",
             "JavaScript in an object stream without /Type /ObjStm",
             [h(build_pdf(packed=(js,)).replace(b"/Type/ObjStm", b"", 1).hex())],
+        ),
+        (
+            "pdf_size_after_comment",
+            "a /Size over 100,000 after a comment is read",
+            [h(build_pdf().replace(b"/Size ", b"/Size%c\n2000000 %", 1).hex())],
+        ),
+        (
+            "pdf_unterminated_string",
+            "a literal string that never closes fails closed",
+            [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
+        ),
+        (
+            "pdf_comment_wrapped_values",
+            "values between comments that look like stream keywords are still values",
+            pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
         ),
         (
             "pdf_encrypted",
