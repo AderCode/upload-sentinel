@@ -1,5 +1,5 @@
-# Changes to what the project promises need a maintainer's approval (CONTRIBUTING.md >
-# Specification and conformance vectors). With "Require review from Code Owners" on in the
+# Changes to what the project promises need a maintainer's approval (CONTRIBUTING.md, "The spec
+# is the source of truth"). With "Require review from Code Owners" on in the
 # branch protection for main, GitHub enforces it.
 /spec/                    @AderCode
 /scripts/gen_vectors.py   @AderCode

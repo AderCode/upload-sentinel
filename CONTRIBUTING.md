@@ -2,15 +2,44 @@
 
 Thanks for helping. Upload Sentinel is a security tool, so the bar for correctness is higher than for most libraries: a check that silently lets a bad file through is worse than a missing feature. This guide explains how to set up, what a good change looks like, and how the spec and tests fit together.
 
+## The short version
+
+- **Security problems go to private reporting,** never a public issue (see [Reporting security issues](#reporting-security-issues)).
+- **Branch from `main`** with a prefix: `feat/`, `fix/`, `docs/`, `test/`, `refactor/` or `chore/`.
+- **Keep it small:** one logical change, about 300 changed lines or fewer.
+- **Test with the hostile input,** and check the new test fails without your change.
+- **Changed behaviour?** Update `spec/SPEC.md` and the conformance vectors in the same pull request.
+- **Try to abuse your change** (bypass, slow, big, crash, leak) and write up what you measured.
+- **Fill in the PR template:** What and why, Checklist, Abuse review, Notes for reviewers. CI checks it.
+- **Run the checks** before you open the pull request (see [Before you open a pull request](#before-you-open-a-pull-request)).
+
+## Contents
+
+- [Reporting security issues](#reporting-security-issues)
+- [Getting set up](#getting-set-up)
+- [Branching and workflow](#branching-and-workflow)
+- [Before you open a pull request](#before-you-open-a-pull-request)
+- [Pull request descriptions](#pull-request-descriptions)
+- [Abuse review](#abuse-review)
+- [Keep pull requests small](#keep-pull-requests-small)
+- [What a good change looks like](#what-a-good-change-looks-like)
+- [Using AI tools](#using-ai-tools)
+- [How the project is laid out](#how-the-project-is-laid-out)
+- [Style](#style)
+- [Pull request review](#pull-request-review)
+- [Releasing (maintainers)](#releasing-maintainers)
+- [Patching an older release (maintainers)](#patching-an-older-release-maintainers)
+- [License](#license)
+
 ## Reporting security issues
 
 **Do not open a public issue for a vulnerability**, including a validation bypass (a malicious file that is accepted when it should be rejected). Report it privately through the repository's **Security → Report a vulnerability** form on GitHub, and give us a reasonable time to fix it before disclosing.
 
-Ordinary bugs (false positives, crashes, wrong messages) are fine as public issues.
+Ordinary bugs (false positives, wrong messages, a crash on an ordinary file) are fine as public issues. A crash or hang that a crafted file can cause is a security issue: report it privately.
 
 ### Writing about limits in public
 
-Everything in this repository is public: the docs, the spec, the CHANGELOG, code comments, issues, branch names, commit messages and pull request descriptions. In any of them you may state **scope**: what Upload Sentinel does not set out to do ("it is not a malware scanner", "the content of a `.txt` is not inspected", "this option is off by default"). You may **not** describe an unfixed way past a check it does claim (which field a check ignores, which encoding it misses, which format slips through). A gap like that is a vulnerability: report it, or if you are a maintainer record it, as a **draft security advisory** (Security → Advisories) and keep it there until the fix is released. Describing a gap in the pull request that closes it is fine.
+Everything in this repository is public: the docs, the spec, the CHANGELOG, code comments, issues, branch names, commit messages and pull request descriptions. In any of them you may state **scope**: what Upload Sentinel does not set out to do ("it is not a malware scanner", "the content of a `.txt` is not inspected", "this option is off by default"). You may **not** describe an unfixed way past a check it does claim (which field a check ignores, which encoding it misses, which format slips through). A gap like that is a vulnerability: report it, or if you are a maintainer record it, as a **draft security advisory** (Security → Advisories) and keep it there until the fix is released. Describing a gap in the pull request that closes it is fine **only if no released version has it**. If a release has it, fix it in the advisory's temporary private fork, and the fix becomes public with the advisory.
 
 ## Getting set up
 
@@ -78,6 +107,29 @@ Then try to abuse the change and write up the result (see [Abuse review](#abuse-
 
 Keep each pull request to one logical change, and describe what changed and why. If the change alters behaviour (a check starts failing, a severity changes), say so explicitly in the description.
 
+## Pull request descriptions
+
+Every description starts from [the template](.github/pull_request_template.md), so reviewers find the same things in the same place:
+
+1. **What and why:** the change and its reason; call out any behaviour change.
+2. **Checklist:** keep every item, and tick the ones that apply.
+3. **Abuse review:** what you tried and measured (below).
+4. **Notes for reviewers:** where to look hardest, what you checked by hand, and the `scripts/review_vectors.py` output if vectors changed.
+
+Add any sections of your own after these. CI checks that the four are there, in order, with the first and third filled in. GitHub fills in the template when you open a pull request on the website; with the API or another tool, copy it in.
+
+## Abuse review
+
+Every pull request is reviewed as an attacker would use it before it is merged, by its author and by its reviewer. Fill in the **Abuse review** section of the pull request with what you tried and measured; CI fails a pull request whose section is empty. Questions to answer, with a measurement or a test rather than a guess:
+
+- **Can a file get through?** Anything that now passes and failed before (`scripts/review_vectors.py`), a parse path that does not fail closed, or a reader that sees the file differently.
+- **Can it be made slow?** Time the worst input at two sizes up to the default limits: twice the time is fine, four times is quadratic. Look for regular expressions that retry from every position and for work repeated per candidate.
+- **Can it be made big?** Peak memory on the worst input, including a file of millions of *distinct* values; anything kept between requests needs a limit in entries and in bytes.
+- **Can it be made to crash?** Conversions with limits (`int()` on very long numbers), unexpected types, exceptions in threads, deep nesting.
+- **What does it reveal or share?** Timing differences, state shared between requests, what ends up in messages and logs.
+
+Speed-ups and fixes deserve the most suspicion: they change code that was already reviewed. With Claude Code, `/abuse-review` walks through these. A problem that affects a released version goes into a draft security advisory, not the pull request (see [Writing about limits in public](#writing-about-limits-in-public)).
+
 ## Keep pull requests small
 
 Small pull requests get merged; large ones sit. We would much rather work through 200 small pull requests than leave three huge ones that nobody has the time to review properly. This matters more, not less, now that AI tools make it easy to produce a lot of code quickly: the limit on this project is human review time, not typing.
@@ -100,6 +152,16 @@ Everything else counts: code, tests, docs, the spec, data tables and the vector 
 
 A pull request that is too large to review will be asked to split rather than reviewed as is. That is not a judgement on the work; it is how we keep the queue moving.
 
+## What a good change looks like
+
+- **Fail closed.** When a file can't be inspected (too large, malformed archive, unexpected encoding), the result should be a failing finding, not a silent pass.
+- **Add a test for every bypass you close**, and a vector when the behaviour is part of the spec. Test the *hostile* input: the odd filename, the polyglot, the truncated archive.
+- **Be careful with text handling.** Filenames are untrusted. Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, byte length) rather than `str.lower()`, `pathlib` or `os.path`, whose behaviour differs by platform and Unicode version. The reasons are written up in the spec.
+- **Don't write uploaded content to disk.** Validators work on bytes in memory. The only exception is the command scanner's opt-in `input: file` mode, which writes a private temporary file and deletes it after every scan.
+- **New dependencies need a reason.** The core library has few dependencies on purpose. Heavy or optional ones belong in an extra (like `serve` or `image`).
+- **Keep [docs/asvs-mapping.md](docs/asvs-mapping.md) true.** If a change adds or alters a check that supports an ASVS requirement, name it in the pull request and update that row (status, limits, tests) in the same change.
+- **Severity matters.** A result fails only on a CRITICAL or HIGH finding. Think about which one a new check should be, and say why in the pull request.
+
 ## Using AI tools
 
 AI assistants are welcome here and we encourage you to use them: for drafting code and tests, exploring the codebase, writing documentation, and reviewing your own change before you submit it. The rules are about accountability, not about how the code was produced.
@@ -119,7 +181,7 @@ This repository is set up and optimised for [Claude Code](https://claude.com/cla
 
 - **`.claude/CLAUDE.md`** gives the agent the project's commands, layout and rules, so it starts every session knowing them.
 - **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit, a size limit on pull requests, and reminders to update the spec and conformance vectors.
-- **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small pull requests) and `/release-check` (the release-readiness gate).
+- **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/abuse-review` (try to exploit a change before it is merged), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small pull requests) and `/release-check` (the release-readiness gate).
 
 The hooks only guard the agent; they do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.
 
@@ -173,15 +235,13 @@ Behaviour is defined in `spec/SPEC.md` and pinned by the conformance vectors, so
 
 3. **Policy changes update the schema.** `tests/test_policy_schema.py` checks that the Python parser and `spec/policy.schema.json` accept and reject exactly the same documents.
 
-## What a good change looks like
+## Style
 
-- **Fail closed.** When a file can't be inspected (too large, malformed archive, unexpected encoding), the result should be a failing finding, not a silent pass.
-- **Add a test for every bypass you close**, and a vector when the behaviour is part of the spec. Test the *hostile* input: the odd filename, the polyglot, the truncated archive.
-- **Be careful with text handling.** Filenames are untrusted. Use the helpers in `textutil.py` (ASCII-only case folding, basename on both `/` and `\`, byte length) rather than `str.lower()`, `pathlib` or `os.path`, whose behaviour differs by platform and Unicode version. The reasons are written up in the spec.
-- **Don't write uploaded content to disk.** Validators work on bytes in memory. The only exception is the command scanner's opt-in `input: file` mode, which writes a private temporary file and deletes it after every scan.
-- **New dependencies need a reason.** The core library has few dependencies on purpose. Heavy or optional ones belong in an extra (like `serve` or `image`).
-- **Keep [docs/asvs-mapping.md](docs/asvs-mapping.md) true.** If a change adds or alters a check that supports an ASVS requirement, name it in the pull request and update that row (status, limits, tests) in the same change.
-- **Severity matters.** A result fails only on a CRITICAL or HIGH finding. Think about which one a new check should be, and say why in the pull request.
+`ruff` enforces formatting, import order and a set of lint rules (including the `flake8-bandit` security rules); `mypy` runs in strict mode. Line length is 100. Public functions need type annotations and short docstrings that say what they guarantee, not how they work.
+
+## Pull request review
+
+A maintainer will review your change, including its abuse review. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). See [Branching and workflow](#branching-and-workflow) for how to keep your branch up to date once review has started.
 
 ## Releasing (maintainers)
 
@@ -221,37 +281,6 @@ Only the latest release and `main` are normally supported, but when an older ver
 5. **Update `main`'s `CHANGELOG.md`** so the 0.1.1 entry is there too.
 
 A published tag is immutable, so a patch is always a new tag, never a moved one.
-
-## Style
-
-`ruff` enforces formatting, import order and a set of lint rules (including the `flake8-bandit` security rules); `mypy` runs in strict mode. Line length is 100. Public functions need type annotations and short docstrings that say what they guarantee, not how they work.
-
-## Pull request descriptions
-
-Every description starts from [the template](.github/pull_request_template.md), so reviewers find the same things in the same place:
-
-1. **What and why:** the change and its reason; call out any behaviour change.
-2. **Checklist:** keep every item, and tick the ones that apply.
-3. **Abuse review:** what you tried and measured (below).
-4. **Notes for reviewers:** where to look hardest, what you checked by hand, and the `scripts/review_vectors.py` output if vectors changed.
-
-Add any sections of your own after these. CI checks that the four are there, in order, with the first and third filled in. GitHub fills in the template when you open a pull request on the website; with the API or another tool, copy it in.
-
-## Abuse review
-
-Every pull request is reviewed as an attacker would use it before it is merged, by its author and by its reviewer. Fill in the **Abuse review** section of the pull request with what you tried and measured; CI fails a pull request whose section is empty. Questions to answer, with a measurement or a test rather than a guess:
-
-- **Can a file get through?** Anything that now passes and failed before (`scripts/review_vectors.py`), a parse path that does not fail closed, or a reader that sees the file differently.
-- **Can it be made slow?** Time the worst input at two sizes up to the default limits: twice the time is fine, four times is quadratic. Look for regular expressions that retry from every position and for work repeated per candidate.
-- **Can it be made big?** Peak memory on the worst input, including a file of millions of *distinct* values; anything kept between requests needs a limit in entries and in bytes.
-- **Can it be made to crash?** Conversions with limits (`int()` on very long numbers), unexpected types, exceptions in threads, deep nesting.
-- **What does it reveal or share?** Timing differences, state shared between requests, what ends up in messages and logs.
-
-Speed-ups and fixes deserve the most suspicion: they change code that was already reviewed. With Claude Code, `/abuse-review` walks through these. A problem that affects a released version goes into a draft security advisory, not the pull request (see [Writing about limits in public](#writing-about-limits-in-public)).
-
-## Pull request review
-
-A maintainer will review your change, including its abuse review. Expect questions about edge cases, especially for anything touching the validators. Small, focused pull requests are reviewed first (see above). See [Branching and workflow](#branching-and-workflow) for how to keep your branch up to date once review has started.
 
 ## License
 
