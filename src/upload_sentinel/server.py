@@ -227,21 +227,21 @@ def create_app(
 
     @app.post("/v1/validate")
     async def validate(request: Request) -> dict[str, Any]:
-        form = await request.form()
-        files = form.getlist("file")
-        if len(files) != 1 or not isinstance(files[0], UploadFile):
-            raise HTTPException(
-                status_code=422, detail="Send exactly one file, in the field 'file'"
-            )
-        file = files[0]
-        data = await file.read()
+        async with request.form() as form:  # closes the spooled parts when done
+            files = form.getlist("file")
+            if len(files) != 1 or not isinstance(files[0], UploadFile):
+                raise HTTPException(status_code=422, detail="Send exactly one file, field 'file'")
+            file = files[0]
+            data = await file.read()
+            name = _sent_filename(file)
+            content_type = file.content_type
         if len(data) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="File too large")
         result = await run_in_threadpool(
             sentinel.validate_bytes,
             data,
-            _sent_filename(file),  # an empty name is reported
-            file.content_type,
+            name,  # an empty name is reported
+            content_type,
         )
         return result.to_dict()
 
