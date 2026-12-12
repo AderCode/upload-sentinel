@@ -18,9 +18,8 @@ _JPEG_SOF = frozenset(
 # unreadable: 00, a stuffed byte decoders scan past; RSTn; TEM; reserved; a second SOI; and
 # JPG (C8), DHP (DE) and JPGn (F0-FD), which decoders disagree on (one reads DHP as a frame
 # header, one skips JPG and JPGn byte by byte, libjpeg refuses them).
-_JPEG_WITH_LENGTH = (
-    frozenset(range(0xC0, 0xD0)) | frozenset(range(0xDB, 0xF0)) | {0xFE}
-) - {0xC8, 0xDE}
+_JPEG_UNAGREED = frozenset({0xC8, 0xDE})
+_JPEG_WITH_LENGTH = frozenset({*range(0xC0, 0xD0), *range(0xDB, 0xF0), 0xFE}) - _JPEG_UNAGREED
 _JPEG_SOS = 0xDA
 _MAX_GIF_BLOCKS = 100_000
 _MAX_JPEG_SEGMENTS = 10_000
