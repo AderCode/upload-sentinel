@@ -172,8 +172,11 @@ else:
 ### From a Policy File
 
 ```python
-sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
+from upload_sentinel import UploadSentinel
+
+sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")  # `upload-sentinel init` writes one
 result = sentinel.validate("uploaded_file.pdf")
+print(result.passed)
 ```
 
 ### Validate Bytes (In-Memory)
@@ -181,11 +184,17 @@ result = sentinel.validate("uploaded_file.pdf")
 For web frameworks where you have the file content in memory:
 
 ```python
+from upload_sentinel import UploadSentinel
+
+sentinel = UploadSentinel(allowed_extensions=[".pdf"])
+
+file_content = b"%PDF-1.7\n%%EOF\n"  # the bytes your framework received
 result = sentinel.validate_bytes(
     data=file_content,
-    filename=original_filename,
-    content_type=request_content_type,  # Optional
+    filename="report.pdf",            # the name the client sent; never trusted
+    content_type="application/pdf",   # optional: the client's Content-Type
 )
+print(result.passed)
 ```
 
 ### Rewrite Images
@@ -193,9 +202,12 @@ result = sentinel.validate_bytes(
 With `rewrite_images: true` the validator checks that an image re-encodes cleanly and writes nothing to disk. To get the clean bytes (metadata and trailing data stripped) and store those instead of the original:
 
 ```python
-from upload_sentinel.sanitizers.image import rewrite_image
+from upload_sentinel.sanitizers.image import rewrite_image  # needs upload-sentinel[image]
 
-clean_bytes = rewrite_image(uploaded_bytes)  # requires upload-sentinel[image]
+with open("photo.jpg", "rb") as f:
+    uploaded_bytes = f.read()
+
+clean_bytes = rewrite_image(uploaded_bytes)  # store these instead of the original
 ```
 
 ### Generate Safe Filenames
@@ -212,7 +224,7 @@ clean_name = sanitize_filename("../../etc/passwd.pdf")
 # → "passwd.pdf" (directory components are stripped)
 
 # When serving the file back: a safe Content-Disposition header value (RFC 6266)
-response.headers["Content-Disposition"] = content_disposition("résumé.pdf")
+header = content_disposition("résumé.pdf")  # e.g. response.headers["Content-Disposition"] = header
 # → 'attachment; filename="r_sum_.pdf"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9.pdf'
 ```
 
@@ -455,14 +467,18 @@ Upload Sentinel works with any Python web framework. See the `examples/` directo
 ```python
 from pathlib import Path
 
+from flask import Flask, request
+
 from upload_sentinel import UploadSentinel
 from upload_sentinel.sanitizers.filename import generate_filename
 
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # cap the request before it is read
 sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")
 
 @app.route("/upload", methods=["POST"])
 def upload():
-    file = request.files["file"]  # set app.config["MAX_CONTENT_LENGTH"] to cap the size
+    file = request.files["file"]
     data = file.read()
     result = sentinel.validate_bytes(
         data=data,

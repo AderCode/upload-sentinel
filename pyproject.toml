@@ -54,6 +54,7 @@ dev = [
     "hypothesis>=6.100",
     "yara-python>=4.5",
     "rich>=13.0",  # so the rich renderer's tests run instead of being skipped
+    "flask>=3.0",  # runs the README's Flask example
     # Real PDF and Office files for the active-content tests (built at test time, never shipped)
     "pikepdf>=8.0",
     "reportlab>=4.0",
