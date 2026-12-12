@@ -2265,6 +2265,78 @@
    }
   },
   {
+   "id": "content_active/odt_with_office_marker",
+   "description": "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.odt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b0304140000000800000021505ec6320c2900000027000000080000006d696d65747970654b2c28c8c94c4e2cc9cccfd32fcb4bd1cb4f2cce2cd6cb2f48cd4bc94f2ecd4dcd2bd12b49ad280100504b0304140000000800000021503146ab6a1c0000001a0000000b000000636f6e74656e742e786d6cb3c94f4bcb4c4eb54ac94f2ecd4dcd2bd14dcecf2b49cd2bd1b70300504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b030414000000080000002150b0e5cb0806000000040000001a00000042617369632f5374616e646172642f4d6f64756c65312e786d6cb3c9d5b70300504b01021403140000000800000021505ec6320c29000000270000000800000000000000000000008001000000006d696d6574797065504b01021403140000000800000021503146ab6a1c0000001a0000000b000000000000000000000080014f000000636f6e74656e742e786d6c504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001940000005b436f6e74656e745f54797065735d2e786d6c504b0102140314000000080000002150b0e5cb0806000000040000001a000000000000000000000080013a01000042617369632f5374616e646172642f4d6f64756c65312e786d6c504b05060000000004000400f8000000780100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_active/odt_basic_macro",
    "description": "OpenDocument Basic macro",
    "policy": {
