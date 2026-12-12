@@ -1840,6 +1840,20 @@ def build_cases() -> None:
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
     )
     newc = b"070701" + b"".join(b"%08X" % v for v in (1, 0o100644, 0, 0, 1, 0, 4, 0, 0, 0, 0, 2, 0))
+    # A tar behind 300 zero bytes, coded as LZMA literals by a minimal encoder: its range coder
+    # starts with four zero bytes, and its dictionary size is not one xz recognises.
+    zero_start_lzma = bytes.fromhex(
+        "5d010001002c2900000000000000000000000000000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000080fe79348fb5318fd91ba514794700e60b705846f495d3fd922f6520912a"
+        "357434e7e72d6b00e6a5b02953e65e00fd49ffb140c72d332d3b04e972a11c091ce5dbf08f80000000292876"
+        "c0b2967b79b5cfaafb899b72f939095e5f6716faae63592c250bdd2b00000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        "0000000000"
+    )
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
@@ -1852,6 +1866,11 @@ def build_cases() -> None:
         ("renamed_lzma_huge_dictionary", "raw LZMA with a dictionary too large to try",
          odd_lzma[:1] + struct.pack("<I", 0xFFFFFFFE) + odd_lzma[5:]),
         ("cpio_magic_in_text_ok", "text that starts with 070701", b"070701 is just a number\n"),
+        ("renamed_lzma_zero_start_code", "raw LZMA whose range coder starts with zeros",
+         zero_start_lzma),
+        ("lzma_shaped_kotlin_builtins_ok", "a Kotlin builtins file whose header looks like LZMA",
+         bytes.fromhex("000000030000000100000000000000070a660a066b6f746c696e0a09436c6f6e6561626c65")
+         + b"kotlin.Any\nkotlin.String\n" * 20),
         ("cpio_name_without_nul", "an old binary cpio header whose name has no NUL is not cpio",
          struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
          + b"A" * 8 + b"x" * 100),

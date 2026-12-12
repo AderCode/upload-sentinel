@@ -2565,6 +2565,109 @@
    }
   },
   {
+   "id": "content_archive/renamed_lzma_zero_start_code",
+   "description": "raw LZMA whose range coder starts with zeros",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "5d010001002c2900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080fe79348fb5318fd91ba514794700e60b705846f495d3fd922f6520912a357434e7e72d6b00e6a5b02953e65e00fd49ffb140c72d332d3b04e972a11c091ce5dbf08f80000000292876c0b2967b79b5cfaafb899b72f939095e5f6716faae63592c250bdd2b00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "content_not_inspected",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_archive/lzma_shaped_kotlin_builtins_ok",
+   "description": "a Kotlin builtins file whose header looks like LZMA",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes.txt",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "000000030000000100000000000000070a660a066b6f746c696e0a09436c6f6e6561626c656b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a6b6f746c696e2e416e790a6b6f746c696e2e537472696e670a"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/cpio_name_without_nul",
    "description": "an old binary cpio header whose name has no NUL is not cpio",
    "policy": {
