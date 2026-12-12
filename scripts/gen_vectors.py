@@ -642,6 +642,14 @@ def build_cases() -> None:
     case(s, "with_space", "space is allowed", "my report.pdf", PDF, F)
     case(s, "traversal_unix", "../ prefix", "../a.pdf", PDF, F)
     case(s, "traversal_windows", "..\\ prefix", "..\\a.pdf", PDF, F)
+    for name in (".php", ".html", ".phtml"):
+        case(
+            s,
+            f"dot_only{name.replace('.', '_')}",
+            f"{name} is a {name} file",
+            name,
+            [t("<?php ?>")],
+        )
     case(s, "traversal_deep", "nested traversal", "a/../../b.pdf", PDF, F)
     case(s, "traversal_encoded", "percent-encoded traversal", "%2e%2e/a.pdf", PDF, F)
     case(
@@ -1562,6 +1570,18 @@ def build_cases() -> None:
         [h(make_zip([("inner.zip", broken)], compress=False).hex())],
         C,
     )
+    offset_only = bytearray(b"JUNKJUNK" + make_zip([("shell.php", b"<?php ?>")]))
+    p = offset_only.rfind(b"PK\x05\x06")
+    _, _, n1, n2, size, off = struct.unpack_from("<4H2I", offset_only, p + 4)
+    struct.pack_into("<4H2I", offset_only, p + 4, 1, 1, n1, n2, size + 4, off + 8)
+    case(
+        s,
+        "nested_found_by_declared_offset",
+        "a nested zip whose end record leads only by its declared offset is opened",
+        "a.zip",
+        [h(make_zip([("data.dat", bytes(offset_only))], compress=False).hex())],
+        C,
+    )
     # Files inside must be the type their name says, like uploads (ASVS 5.2.2).
     png = bytes.fromhex(PNG[0]["hex"])
     case(
@@ -1777,6 +1797,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "slip_dotdot", "../ entry", "a.zip", [fl("zip_slip_dotdot.zip")], C)
+    case(
+        s,
+        "dangerous_dot_only_entry",
+        "an entry named uploads/.php",
+        "a.zip",
+        [h(make_zip([("uploads/.php", b"<?php ?>")]).hex())],
+        C,
+    )
     case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
     case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
     case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
@@ -2390,6 +2418,22 @@ def build_cases() -> None:
         SVGC,
     )
     case(s, "onload", "onload handler", "a.svg", [t('<svg onload="alert(1)"/>')], SVGC)
+    for cid, desc, text in [
+        ("attlist_default", "an ATTLIST default attribute fails closed",
+         '<!DOCTYPE svg [<!ATTLIST svg onload CDATA "alert(1)">]><svg/>'),
+        ("doctype_subset", "an internal DTD subset fails closed, even with only a comment",
+         '<!DOCTYPE svg [ <!-- x --> ]><svg/>'),
+        ("xhtml_doctype_named_ref", "an XHTML public identifier and an HTML named reference",
+         '<!DOCTYPE svg PUBLIC "-//W3C//DTD XHTML 1.1//EN" "x.dtd">'
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("html_named_ref", "a named reference XML does not define fails closed",
+         '<svg><set to="javascript&colon;alert(1)"/></svg>'),
+        ("xml_named_refs", "the five XML named references pass",
+         SV.format("<text>&amp;&lt;&gt;&quot;&apos;</text>")),
+        ("non_ascii_prefix", "a script element under a non-ASCII prefix",
+         SV.format("<\u00e9:script>alert(1)</\u00e9:script>")),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.svg", [t(text)], SVGC)
     case(s, "onerror", "onerror handler", "a.svg", [t('<svg><image onerror="x"/></svg>')], SVGC)
     case(s, "onclick", "onclick handler", "a.svg", [t('<svg><a onclick="x"/></svg>')], SVGC)
     case(
