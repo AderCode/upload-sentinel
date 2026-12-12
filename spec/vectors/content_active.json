@@ -1797,6 +1797,150 @@
    }
   },
   {
+   "id": "content_active/docx_dde_after_another_field",
+   "description": "a DDE field after a PAGE field is judged on its own",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b030414000000080000002150ae100a09b30000008c01000011000000776f72642f646f63756d656e742e786d6ca590cd0ac23010845fa5e401bac58387d0168a2d1ef5506f5ed266fb03cd0f49a4e9db4b8a5a44bce86576d91d86e14b67ca557b13285de4c5242d9d333238a729806d0714ccc64aa3f462ea9411ccd958991e6665b836aa456b47d98b097649b207c14649f274a68de24b983a8809d24dfc303013bdb67ad1989106fb5112c85378f85619a575a646eff27371acc26fbbbc3bbfc4a2e41fa13f3628cbaab8d4a7a8a5571fa3c77fdbc04a059e8c60e39fdf01504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b0102140314000000080000002150ae100a09b30000008c0100001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b0506000000000200020080000000880100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/docx_dde_split_in_one_field",
+   "description": "DD and EAUTO in two runs of one field",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b030414000000080000002150903893e2a30000002a01000011000000776f72642f646f63756d656e742e786d6c7d90c10e83200c865fc5f000abd96107a224cbdc7917f70028a8245008b0806fbf60b6797297bf4dfb1dbeb64954d8f16524c62a1b8d81a6962c313a0a10c6451a1e4ed649cc464fd61b1ec3c9fa1992f5c2793bca1014ce46c3b9ae2f60b842c29a44072bd6525d095f62d2e2b6705ffdba7e75b225839c1512600d7cb82d1486e87b9923abbaaeacf6c11178bf3efb4795ffc1070a12c52e009b337c2f80fd3bec0d504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b0102140314000000080000002150903893e2a30000002a0100001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b0506000000000200020080000000780100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_active/docx_dde_lookalike",
    "description": "DDE plus more letters is not a field",
    "policy": {
