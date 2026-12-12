@@ -1124,6 +1124,21 @@ def build_cases() -> None:
             [h(build_pdf(packed=(js,)).replace(b"/Type/ObjStm", b"", 1).hex())],
         ),
         (
+            "pdf_size_after_comment",
+            "a /Size over 100,000 after a comment is read",
+            [h(build_pdf().replace(b"/Size ", b"/Size%c\n2000000 %", 1).hex())],
+        ),
+        (
+            "pdf_unterminated_string",
+            "a literal string that never closes fails closed",
+            [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
+        ),
+        (
+            "pdf_comment_wrapped_values",
+            "values between comments that look like stream keywords are still values",
+            pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
+        ),
+        (
             "pdf_encrypted",
             "an encrypted PDF fails closed",
             pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
