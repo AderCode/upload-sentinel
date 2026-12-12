@@ -2159,7 +2159,22 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
-    case(s, "asp", "ASP/JSP marker", "a.png", PNG + [t("<% eval %>")], C)
+    case(
+        s,
+        "asp",
+        "<% is not a pattern: two bytes occur by chance in compressed data",
+        "a.png",
+        PNG + [t("<% eval %>")],
+        C,
+    )
+    case(
+        s,
+        "ssi_exec",
+        "a server-side include command",
+        "a.png",
+        PNG + [t('<!--#exec cmd="id" -->')],
+        C,
+    )
     case(s, "html_in_gif", "html tag", "a.gif", GIF + [t("<html><body>")], C)
     case(
         s,
