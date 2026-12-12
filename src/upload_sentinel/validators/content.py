@@ -183,7 +183,7 @@ def _is_tar_header(data: bytes) -> bool:
     """Any tar, old V7 format included: a 512-byte header with a name, an octal mode, a size
     in octal or base-256, and a checksum equal to the sum of the header's bytes with the
     checksum field counted as spaces (as unsigned or as signed bytes)."""
-    if len(data) < 512 or data[0] == 0:
+    if len(data) < 512:  # an empty first name is allowed: a long-name record can supply it
         return False
     if _octal_field(data[100:108]) is None:
         return False
@@ -896,7 +896,9 @@ class ContentValidator:
                     "block_active_content needs pikepdf to read PDFs: "
                     "pip install 'upload-sentinel[pdf]'"
                 ) from exc
-            set_qpdf_limits(self.max_decompress_size)
+            # Process-wide, so set from the default, not this validator's own limit: the total
+            # this validator allows is enforced by its own budget.
+            set_qpdf_limits(MAX_DECOMPRESS_SIZE)
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         # Fail closed: never wave through a file we could not inspect in full.

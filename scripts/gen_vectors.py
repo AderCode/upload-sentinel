@@ -1127,6 +1127,30 @@ def build_cases() -> None:
             [t("%PDF-1.7\n1 0 obj\n<</Type/Catalog>>\nendobj\n%%EOF\n")],
         ),
         (
+            "pdf_lzw_escaped_name",
+            "an object stream filter spelled /LZW#44ecode is LZW",
+            pdf_doc(packed=(b"<<>>",), objstm_filter=b"/LZW#44ecode", encode=lambda b: b),
+        ),
+        (
+            "pdf_associated_file",
+            "a file specification with /EF reached through /AF",
+            pdf_doc(
+                b"<</Type/Filespec/F(a.txt)/EF<</F 4 0 R>>>>",
+                b"<</Length 1>>stream\nx\nendstream",
+                catalog=b"/AF[3 0 R]",
+            ),
+        ),
+        (
+            "pdf_submit_form",
+            "an action that submits form data",
+            pdf_doc(b"<</S/SubmitForm/F(https://example.invalid/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
+            "pdf_uri_link_ok",
+            "a link to a web address is not active content",
+            pdf_doc(b"<</S/URI/URI(https://example.com/)>>", catalog=b"/OpenAction 3 0 R"),
+        ),
+        (
             "pdf_lookalike_names",
             "/JSON and /Launcher are not active names",
             pdf_doc(catalog=b"/JSON 1/Launcher 2"),
@@ -1282,6 +1306,20 @@ def build_cases() -> None:
         ),
     ]:
         case(s, cid, desc, "a.docx", data, AO)
+    case(
+        s,
+        "odt_with_office_marker",
+        "an OpenDocument Basic macro in a package that also has [Content_Types].xml",
+        "a.odt",
+        [
+            h(
+                make_zip(
+                    [*odt, ("[Content_Types].xml", ctypes), ("Basic/Standard/Module1.xml", b"<m/>")]
+                ).hex()
+            )
+        ],
+        AO,
+    )
     case(
         s,
         "odt_basic_macro",
@@ -1713,6 +1751,11 @@ def build_cases() -> None:
     v7[148:156] = b" " * 8
     v7[156] = ord("0")
     v7[148:156] = b"%06o\0 " % sum(v7)
+    empty_v7 = bytearray(v7)
+    empty_v7[0:100] = b"\0" * 100
+    empty_v7[148:156] = b"        "
+    empty_v7[148:156] = b"%06o\0 " % sum(empty_v7[:512])
+    empty_v7 = bytes(empty_v7) + b"x" * 512
     # "hello " * 400 compressed by liblzma, then given a 70,000-byte dictionary size.
     odd_lzma = bytes.fromhex(
         "5d70110100ffffffffffffffff00341949ee8de95fc1f0f71744508562c30882dc60e3f764c3ffffe04a0000"
@@ -1721,6 +1764,8 @@ def build_cases() -> None:
     for cid, desc, data in (
         ("renamed_v7_tar", "an old V7-format tar named .txt", bytes(v7) + b"x" * 512),
         ("renamed_ar", "an ar archive named .txt", b"!<arch>\n" + b"debian-binary   "),
+        ("renamed_v7_tar_empty_name", "an old V7 tar whose first header has an empty name", empty_v7),
+        ("renamed_compress_flags_0c", "Unix compress with block mode off", b"\x1f\x9d\x0c" + b"\0" * 16),
         ("renamed_cpio_newc", "a new-format cpio archive named .txt", newc + b"x\0"),
         ("renamed_lz4", "an LZ4 frame named .txt", bytes.fromhex("04224d186440a7") + b"\0" * 4),
         ("renamed_lzh", "an LHA archive named .txt", b"\x20\x00-lh5-" + b"\0" * 24),
@@ -2650,6 +2695,14 @@ def build_cases() -> None:
         ct=["application/pdf", "image/png", "image/jpeg"],
     )
     case(s, "good_pdf", "everything passes", "resume.pdf", PDF, FULL, ct="application/pdf")
+    case(
+        s,
+        "oversized_not_inspected",
+        "an SVG over file_size.max is judged as cut off: no content findings",
+        "a.svg",
+        [t("<svg onload='alert(1)'>" + " " * 40 + "</svg>")],
+        pol(allowed=[".svg"], size=32, magic=False),
+    )
     case(s, "good_png", "everything passes (png)", "pic.png", PNG, FULL, ct="image/png")
     case(
         s,
