@@ -40,6 +40,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Security
 
+- A name that is only a dot and a word, such as `.php` or `.html`, is treated as having that extension by the blocklist, archive entry checks, magic bytes and content checks (it used to count as having none). The allowlist still never accepts such a name.
 - ZIP entries flagged as encrypted, patched or strongly encrypted fail `archive_integrity` before anything reads them, whatever the archive's sizes, and the local header must agree with the directory on those flags. With `block_active_content`, a document that cannot be read fails instead of raising an error.
 - Archive entry names are judged both as stored and as named by an Info-ZIP Unicode Path extra field, since extractors differ on which one they write. Findings show both names.
 - **Breaking: more archive formats are recognised under any name:** ar (and Debian packages), cpio, LZ4, LHA and old V7-format tar, by their bytes and by the extensions `.ar`, `.a`, `.deb`, `.cpio`, `.lz4`, `.lzh`, `.lha`, `.tbz` and `.tlz`. A raw LZMA stream with a dictionary size xz does not use now counts too when an LZMA decoder reads it.
