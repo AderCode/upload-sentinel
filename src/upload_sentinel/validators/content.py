@@ -34,6 +34,7 @@ from upload_sentinel.validators.active_content import (
     name_views,
     package_kind,
     pdf_active_content,
+    read_entry,
     rtf_active_content,
     zip_active_content,
 )
@@ -519,6 +520,7 @@ def _entries_are_contiguous(
 
 
 _INFLATE_CHUNK = 64 * 1024
+_READABLE_METHODS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 _DESCRIPTOR_SIGNATURE = b"PK\x07\x08"
 
 
@@ -969,8 +971,13 @@ class ContentValidator:
         self, data: bytes, ext: str, depth: int, budget: list[int]
     ) -> tuple[bool, str | None]:
         """(is a document, why it is active or None) for ``data`` and, down to
-        ``max_archive_depth`` levels, for the documents and ZIPs inside it. ``budget`` is the
-        bytes still allowed to be read, shared with every level."""
+        ``max_archive_depth`` levels, for the documents and ZIPs inside it.
+
+        ``budget`` is the unpacked bytes still allowed, shared with every level. Each ZIP level
+        is charged its declared total before anything in it is read, as the archive check counts
+        it, and every read of an entry is capped at its declared size, so the work is a small
+        multiple of the archive limits. A level that breaks them is not read at all (the archive
+        findings fail it), and the budget is then spent, so nothing more is read anywhere."""
         if is_pdf(data, ext):
             return True, pdf_active_content(
                 data, self.max_decompress_size, self.max_decompress_ratio
@@ -985,6 +992,14 @@ class ContentValidator:
         if isinstance(opened, _Untrusted):
             return False, None  # archive_integrity already fails it
         zf, entries = opened
+        declared = sum(e.file_size for e in entries)
+        if declared > budget[0] or declared > self.max_decompress_ratio * len(data):
+            budget[0] = -1  # archive_size or archive_bomb fails it; read nothing more
+            return False, None
+        budget[0] -= declared
+        # Verified by _open_zip within those limits; never decompress anything else.
+        if any(e.compress_type not in _READABLE_METHODS for e in entries):
+            return True, "an entry uses a compression method this check cannot read"
         kind = package_kind(entries)
         if kind is not None:
             reason = zip_active_content(zf, name_views(entries), kind)
@@ -1006,12 +1021,11 @@ class ContentValidator:
             ):
                 continue
             inner_ext = scannable[0] if scannable else inner_exts[0]
-            if e.file_size > budget[0]:
-                return kind is not None, None  # archive_size or archive_bomb fails it
-            budget[0] -= e.file_size
-            _, reason = self._active_in(zf.read(e), inner_ext, depth + 1, budget)
+            _, reason = self._active_in(read_entry(zf, e), inner_ext, depth + 1, budget)
             if reason is not None:
-                return True, f"{e.filename!r} inside it: {reason}"
+                return True, f"{_quoted(e.filename)!r} inside it: {reason}"
+            if budget[0] < 0:
+                return kind is not None, None  # archive_size or archive_bomb fails it
         return kind is not None, None
 
     def _check_active_content(self, data: bytes, ext: str) -> list[ValidationFinding]:
