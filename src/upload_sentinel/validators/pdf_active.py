@@ -27,6 +27,18 @@ MAX_OBJECTS = 100_000  # objects in the cross-reference data
 # Tokens QPDF may parse into objects, in the file outside stream data and in every object
 # stream: QPDF holds each as an object (about 200 bytes), so this bounds its memory.
 MAX_TOKENS = 1_000_000
+
+
+def _name_pattern(name: str) -> str:
+    """A name as it may be written: any character as itself or as a ``#xx`` escape."""
+    return "/" + "".join(f"(?:{re.escape(c)}|#{ord(c):02x})" for c in name)
+
+
+# Declared entry counts, read from the raw bytes before QPDF builds its cross-reference table
+# (which costs memory per entry, and a compressed cross-reference stream can declare millions
+# in a few bytes). Over-matching (other keys, case) can only make the check stricter.
+_SIZE = re.compile((_name_pattern("Size") + r"\s*(\d+)").encode(), re.IGNORECASE)
+_INDEX = re.compile((_name_pattern("Index") + r"\s*\[([\d\s]*)\]").encode(), re.IGNORECASE)
 _RAW_NAME = re.compile(rb"/([^\x00\t\n\f\r ()<>\[\]{}/%]*)")
 _HEX_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
 # QPDF has no memory limit for LZW, so a PDF that names it (escapes decoded) where QPDF could
@@ -92,6 +104,17 @@ def _raw_names(data: bytes) -> set[bytes]:
     }
 
 
+def _declared_entries(data: bytes) -> int:
+    """The most cross-reference entries any /Size or /Index in the file declares."""
+    most = 0
+    for m in _SIZE.finditer(data):
+        most = max(most, int(m[1][:12]))
+    for m in _INDEX.finditer(data):
+        counts = m[1].split()[1::2]
+        most = max(most, sum(int(c[:12]) for c in counts))
+    return most
+
+
 def _tokens(data: bytes, limit: int = MAX_TOKENS) -> int:
     """Tokens in ``data``, counted up to one past ``limit`` (no list of them is built)."""
     n = 0
@@ -116,6 +139,8 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
     it. ``budget`` is the bytes object streams may decode to, in total."""
     import pikepdf
 
+    if _declared_entries(data) > MAX_OBJECTS:
+        return f"it has more than {MAX_OBJECTS:,} objects to check"
     if _LZW_NAMES & _raw_names(data):
         return "it uses LZW compression, which this check does not decode"
     tokens = MAX_TOKENS - _tokens(_STREAM_DATA.sub(b" ", data))
@@ -139,6 +164,8 @@ def _check(pdf: Any, budget: int, tokens: int) -> str | None:
 
     if pdf.is_encrypted:
         return "the PDF is encrypted, so its objects cannot be read"
+    if int(pdf.trailer.get("/Size", 0)) > MAX_OBJECTS:
+        raise _Unreadable(f"it has more than {MAX_OBJECTS:,} objects to check")
     xref = pdf.get_xref_table()
     if len(xref) > MAX_OBJECTS:
         raise _Unreadable(f"it has more than {MAX_OBJECTS:,} objects to check")

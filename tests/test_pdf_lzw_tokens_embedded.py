@@ -83,3 +83,39 @@ def test_qpdf_flate_limit_stops_an_object_stream_bomb():
     start = time.process_time()
     assert not _active(data).passed
     assert time.process_time() - start < 3
+
+
+def _xref_bomb(entries: int, size_key: bytes = b"/Size") -> bytes:
+    """A PDF whose compressed cross-reference stream declares ``entries`` objects, all of
+    them pointing into one object stream: a few kilobytes for millions of entries."""
+    import zlib
+
+    body, offsets = bytearray(b"%PDF-1.7\n"), {}
+    for num, obj in ((1, b"<</Type/Catalog/Pages 2 0 R>>"), (2, b"<</Type/Pages/Kids[]/Count 0>>")):
+        offsets[num] = len(body)
+        body += b"%d 0 obj\n%s\nendobj\n" % (num, obj)
+    offsets[3] = len(body)
+    body += b"3 0 obj\n<</Type/ObjStm/N 1/First 4/Length 8>>stream\n4 0 null\nendstream\nendobj\n"
+    xref_at = len(body)
+
+    def row(kind: int, field: int, index: int) -> bytes:
+        return bytes([kind]) + field.to_bytes(3, "big") + bytes([index])
+
+    rows = row(0, 0, 255) + b"".join(row(1, offsets[n], 0) for n in (1, 2, 3))
+    rows += row(2, 3, 0) * (entries - 5) + row(1, xref_at, 0)
+    data = zlib.compress(rows, 9)
+    body += (
+        b"%d 0 obj\n<</Type/XRef%s %d/W[1 3 1]/Root 1 0 R/Filter/FlateDecode/Length %d>>stream\n"
+        % (entries - 1, size_key, entries, len(data))
+    )
+    return bytes(body) + data + b"\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n" % xref_at
+
+
+@pytest.mark.parametrize("key", [b"/Size", b"/Si#7Ae"])
+def test_a_declared_object_count_over_the_limit_fails_before_qpdf_reads_it(key):
+    data = _xref_bomb(1_000_000, key)
+    assert len(data) < 20_000
+    start = time.process_time()
+    finding = _active(data)
+    assert not finding.passed and "objects" in finding.message
+    assert time.process_time() - start < 0.5
