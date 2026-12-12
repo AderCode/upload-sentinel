@@ -1579,6 +1579,24 @@ def build_cases() -> None:
     )
     case(
         s,
+        "limit_entries_stops_levels",
+        "once the count is broken, a cut-off zip found earlier is not opened",
+        "a.zip",
+        [
+            h(
+                make_zip(
+                    [
+                        ("a.zip", make_zip([(f"{i}.txt", b"x") for i in range(5)])),
+                        ("b.zip", broken),
+                    ],
+                    compress=False,
+                ).hex()
+            )
+        ],
+        pol(magic=False, filename=False, content_opts={"max_archive_entries": 3}),
+    )
+    case(
+        s,
         "limit_depth",
         "max_archive_depth: 1 leaves a nested zip unopened",
         "a.zip",
