@@ -1,15 +1,17 @@
 """Content validation — OWASP File Upload Cheat Sheet §File Content Validation.
 
-Performs deeper content analysis beyond magic bytes: image rewriting,
-archive inspection, and embedded content detection.
+Looks inside the file beyond its magic bytes: archives (ZIPs found by their bytes under any
+name, other archive formats refused), image headers and embedded code, SVG and HTML, and,
+when turned on, CSV formulas, active content in documents and image rewriting.
 
 OWASP Reference:
     "Images: rewrite them (e.g., through randomization), which removes embedded
     malicious content. ZIP files: not recommended, because they can hide many
     file types and attack vectors."
 
-All scanning works on raw bytes with ASCII-only, case-insensitive matching so that the
+Pattern scans work on raw bytes with ASCII-only, case-insensitive matching so that the
 result does not depend on a language's text decoding or locale rules (see spec/SPEC.md).
+The opt-in active-content check reads PDFs and Office XML with parsers instead.
 """
 
 from __future__ import annotations

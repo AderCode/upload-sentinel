@@ -5,6 +5,8 @@
 
 Section 10's open point on byte offsets was settled while building: the reader matched 132 files written by Pillow across every format.
 
+**Out of date in places:** section 4 is the original proposal. Later fixes made the header rules stricter (a second PNG `IHDR`, JPEG markers and a frame header after the first scan, WebP bitstreams and animation frames, TIFF SubIFDs, tiles and IFD bounds), so read `spec/SPEC.md` §4.6, not section 4, for the current rules.
+
 ## 1. Problem
 
 No check limits an image's pixel count. An **87-byte** PNG whose header declares 60,000 × 60,000 (3.6 gigapixels) passes every check. Upload Sentinel does not decode images by default, so it is not hurt itself; the application's image library is, the first time it decodes the file (thumbnails, resizing). This is the "pixel flood" of ASVS 5.0 requirement 5.2.6 (level 3): *reject images whose pixel dimensions exceed the maximum allowed.*

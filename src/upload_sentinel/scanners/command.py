@@ -10,11 +10,11 @@ take a file path; ``input="file"`` is the opt-in exception: the bytes go to a pr
 file (mode 0600, random name, never the upload's filename) whose path replaces ``{file}`` in the
 arguments, and the file is deleted after every scan, whatever happened.
 
-The program sees only a minimal environment (``PATH``, locale and temporary-directory variables)
-plus any names in ``pass_env``, so the service's API keys and passwords never reach it. Its
-output is read as it arrives and only the first ``MAX_OUTPUT`` bytes are kept. On POSIX it runs
-in its own process group, which is killed when the scan ends, so a helper it started cannot
-outlive the scan.
+The program sees only a minimal environment (``PATH``, ``HOME``, locale and temporary-directory
+variables) plus any names in ``pass_env``, so the service's API keys and passwords never reach
+it. Its output is read as it arrives and only the first ``MAX_OUTPUT`` bytes are kept. On POSIX
+it runs in its own process group, which is killed when the scan ends, so a helper it started
+cannot outlive the scan.
 """
 
 from __future__ import annotations

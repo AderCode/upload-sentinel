@@ -4,12 +4,12 @@ QPDF would parse cannot be hidden from the count, and no shape of input makes it
 
 from __future__ import annotations
 
-import time
 import tracemalloc
 
 import pytest
 
 from tests.pdfbuild import build_pdf
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators import pdf_active
 
@@ -21,10 +21,8 @@ def _active(data: bytes):
     return next(f for f in ON.validate_bytes(data, "a.pdf").findings if f.check == "active_content")
 
 
-def _cpu(data: bytes) -> float:
-    start = time.process_time()
+def _scan(data: bytes) -> None:
     pdf_active.pdf_active_content(data, 100 << 20)
-    return time.process_time() - start
 
 
 SHAPES = {
@@ -44,7 +42,7 @@ SHAPES = {
 @pytest.mark.parametrize("shape", SHAPES)
 def test_the_scan_is_linear(shape):
     small, large = SHAPES[shape](200_000), SHAPES[shape](400_000)
-    assert _cpu(large) < 3 * max(_cpu(small), 0.1)  # Windows counts CPU in 15.6 ms steps
+    assert_proportional(_scan, small, large)
 
 
 def test_values_inside_comments_that_look_like_stream_data_are_counted(monkeypatch):

@@ -4,10 +4,9 @@ namespace prefix, non-ASCII included."""
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 
 S = UploadSentinel(allowed_extensions=[".svg"])
@@ -50,11 +49,6 @@ def test_an_svg_doctype_without_a_subset_and_xml_references_pass():
     "unit", [b"<!doctype ", b"<\xc3\xa9\xc3\xa9\xc3\xa9", b"<" + b"a" * 1000, b"&"]
 )
 def test_crafted_inputs_take_time_in_proportion(unit):
-    def cpu(n: int) -> float:
-        data = b"<svg>" + unit * n
-        start = time.process_time()
-        S.validate_bytes(data, "a.svg")
-        return time.process_time() - start
-
-    small, large = cpu(200_000 // len(unit) * 4), cpu(400_000 // len(unit) * 4)
-    assert large < 3 * max(small, 0.1)  # 0.1 s: Windows counts CPU in 15.6 ms steps
+    small = b"<svg>" + unit * (200_000 // len(unit) * 4)
+    large = b"<svg>" + unit * (400_000 // len(unit) * 4)
+    assert_proportional(S.validate_bytes, small, large, "a.svg")
