@@ -3,7 +3,8 @@
 Many commercial antivirus and DLP products speak ICAP, so one adapter reaches them all. Only the
 standard library is used, nothing is written to disk, and the verdict is read strictly:
 
-- ``ICAP/1.0 204`` with no threat header is clean (we send ``Allow: 204``);
+- ``ICAP/1.0 204`` with no threat header and no folded header line is clean (we send
+  ``Allow: 204``);
 - a threat header (``X-Infection-Found``, ``X-Virus-ID`` or ``X-Violations-Found``) is a detection;
 - anything else, including a ``200`` that names no threat, raises :class:`ScanError`.
 
@@ -176,9 +177,11 @@ class IcapScanner:
             raise ScanError(f"unexpected reply from the ICAP server: {lines[0][:100]!r}")
         headers: dict[str, str] = {}
         last = ""
+        folded = False
         for line in lines[1:]:
             if line[:1] in (" ", "\t") and last:  # a folded continuation line
                 headers[last] += " " + line.strip()
+                folded = True
                 continue
             key, sep, value = line.partition(":")
             if not sep:
@@ -186,6 +189,9 @@ class IcapScanner:
             last = key.strip().lower()
             headers[last] = value.strip()
         names = _threat_names(headers)
+        if status == "204" and folded:
+            # Folding is obsolete (RFC 9112); a clean verdict must not depend on how it is read.
+            raise ScanError("the ICAP server answered 204 with a folded header line")
         if status == "204" and not names:
             return []
         if status == "200" and names:
