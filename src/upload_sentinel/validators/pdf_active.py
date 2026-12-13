@@ -113,12 +113,16 @@ def _name(token: bytes) -> bytes:
     return token
 
 
-def _too_many_objects(digits: bytes) -> bool:
-    """Whether an integer token (a count) is over ``MAX_OBJECTS``, by its digits alone."""
-    if digits[:1] == b"-":
-        return False
-    digits = digits.lstrip(b"+").lstrip(b"0")
-    return len(digits) > len(str(MAX_OBJECTS)) or int(digits or b"0") > MAX_OBJECTS
+def _value(token: bytes, cap: int) -> int:
+    """The value of a non-negative integer token, or ``cap + 1`` if it is over ``cap``, by
+    its digits alone (leading zeros and a ``+`` ignored), so no long number is converted."""
+    digits = token.lstrip(b"+").lstrip(b"0")
+    return cap + 1 if len(digits) > len(str(cap)) else min(int(digits or b"0"), cap + 1)
+
+
+def _too_many_objects(token: bytes) -> bool:
+    """Whether an integer token (a count) is over ``MAX_OBJECTS``; a negative one never is."""
+    return token[:1] != b"-" and _value(token, MAX_OBJECTS) > MAX_OBJECTS
 
 
 def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
@@ -126,8 +130,9 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
     of tokens (at most ``limit``; past it, raise). Raise ``_Unreadable`` for what must not be
     read further: LZW named anywhere outside stream data, a /Size or /Index declaring more than
     ``MAX_OBJECTS`` entries (or not written as plain integers), an unterminated string, a stray
-    delimiter, nesting deeper than ``MAX_DEPTH``, or stream data that does not end where it
-    should. With ``objects``, record where each ``N G obj`` header starts.
+    delimiter, nesting deeper than ``MAX_DEPTH``, a ``<<`` or ``[`` still open at the end, or
+    stream data that does not end where it should. With ``objects``, record where each
+    ``N G obj`` header starts.
 
     A token is a comment, a name, ``<<``, ``>>``, ``[``, ``]``, ``{``, ``}``, a hex string, a
     literal string, or a run of regular characters; a literal string counts one more for each
@@ -145,7 +150,8 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
     key = b""
     length: int | None = None  # /Length of the open top-level dictionary, if direct
     after_dict: int | None = -1  # /Length of a top-level dictionary just closed (-1: none)
-    index: list[bytes] | None = None  # the integers of an /Index array being read
+    index: int | None = None  # integers read so far in an /Index array being read
+    counted = 0  # the sum of its non-negative counts so far
     # Both patterns can match the empty string, so they match at every position.
     match = cast("Callable[[bytes, int], re.Match[bytes]]", _LEX.match)
     string_body = cast("Callable[[bytes, int], re.Match[bytes]]", _STRING_BODY.match)
@@ -155,6 +161,8 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
         m = match(data, p)
         token = m[1]
         if token is None:
+            if stack:
+                raise _Unreadable("the PDF has unbalanced brackets")
             return count
         count += 1
         if count > limit:
@@ -163,6 +171,8 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
         start, p = m.start(1), m.end(1)
         if first == 0x25:  # % comment
             continue
+        if index is not None and token != b"]" and not integer(token):
+            raise _Unreadable("the PDF has an /Index that is not a list of integers")
         closed_dict = False
         if first == 0x28:  # ( literal string
             depth = 1
@@ -183,28 +193,33 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
                 if token == b"<<" and len(stack) == 1:
                     length = None
                 if token == b"[" and key == b"/Index":
-                    index = []
+                    index = counted = 0
             elif token == b">>" or token == b"]":
                 if not stack or stack.pop() != (b"<<" if token == b">>" else b"["):
                     raise _Unreadable("the PDF has unbalanced brackets")
                 closed_dict = token == b">>" and not stack
                 if index is not None and token == b"]":
-                    _check_index(index)
+                    if index % 2:
+                        raise _TooManyObjects
                     index = None
             elif first == 0x3C and token[-1] != 0x3E:
                 raise _Unreadable("the PDF has an unterminated hex string")
             elif token == b")" or token == b">":
                 raise _Unreadable("the PDF has a stray delimiter")
         elif index is not None:
-            if not integer(token):
-                raise _Unreadable("the PDF has an /Index that is not a list of integers")
-            index.append(token)
+            index += 1
+            if index % 2 == 0:  # a count
+                if _too_many_objects(token):
+                    raise _TooManyObjects
+                counted += _value(token, MAX_OBJECTS) if first != 0x2D else 0
+                if counted > MAX_OBJECTS:
+                    raise _TooManyObjects
         elif key:
             if key == b"/Size":
                 if integer(token) and _too_many_objects(token):
                     raise _TooManyObjects
             elif key == b"/Length" and len(stack) == 1 and stack[0] == b"<<":
-                length = int(token) if integer(token) and first != 0x2D else None
+                length = _value(token, n) if integer(token) and first != 0x2D else None
         elif token == b"R":
             if integer(t2) and integer(t3) and t1[:1] == b"/":
                 name = _name(t1)
@@ -229,15 +244,6 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
             key = b""
         after_dict = length if closed_dict else -1
         t1, t2, t3, s2, s3 = t2, t3, token, s3, start
-
-
-def _check_index(index: list[bytes]) -> None:
-    """An /Index array: pairs of integers whose counts add up to at most ``MAX_OBJECTS``."""
-    counts = index[1::2]
-    if len(index) % 2 or any(_too_many_objects(c) for c in counts):
-        raise _TooManyObjects
-    if sum(int(c) for c in counts if c[:1] != b"-") > MAX_OBJECTS:
-        raise _TooManyObjects
 
 
 def _skip_stream_data(data: bytes, p: int, length: int | None) -> int:

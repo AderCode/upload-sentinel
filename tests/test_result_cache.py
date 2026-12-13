@@ -124,9 +124,19 @@ def test_safe_from_several_threads():
     assert errors == []
 
 
+class LongMessage:
+    """A local check whose finding quotes a lot of text."""
+
+    def validate(self, upload):
+        from upload_sentinel.models import ValidationFinding, ValidationSeverity
+
+        return [ValidationFinding("long", ValidationSeverity.INFO, "m" * 100_000, "ref", True)]
+
+
 def test_a_result_with_very_long_messages_is_not_stored():
     s, counter = with_counter(cache_size=10)
-    name = "a/" * 50_000 + "x.txt"  # echoed into the path finding's message
+    s._validators.append(LongMessage())
+    name = "x.txt"
     s.validate_bytes(b"hello", name)
     s.validate_bytes(b"hello", name)
     assert counter.calls == 2

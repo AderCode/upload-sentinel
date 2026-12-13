@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from typing import Any
 
 import click
@@ -11,8 +10,8 @@ import click
 from upload_sentinel import _spec
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationResult, ValidationSeverity
-from upload_sentinel.policy import Policy
-from upload_sentinel.validators.file_size import parse_size
+from upload_sentinel.policy import Policy, normalize_extensions
+from upload_sentinel.validators.file_size import parse_size_setting
 
 try:
     from rich.console import Console
@@ -156,12 +155,33 @@ def _render_result_rich(result: ValidationResult, verbose: bool = False) -> None
     console.print()
 
 
+def _extensions(value: str) -> list[str]:
+    """A comma-separated --extensions value as a list; an empty or unmatchable entry is a usage
+    error, never an empty list that would turn the allowlist off."""
+    entries = [e.strip() for e in value.split(",")]
+    if "" in entries:
+        raise click.BadParameter("empty extension in the list", param_hint="--extensions")
+    try:
+        return normalize_extensions("invalid entry", entries)
+    except ValueError as e:
+        raise click.BadParameter(_term(str(e)), param_hint="--extensions") from e
+
+
 def _from_policy(path: str) -> UploadSentinel:
     """Load a policy; a bad policy or engine is a clean error, not a traceback."""
     try:
         return UploadSentinel.from_policy(path)
     except (ValueError, ImportError, OSError) as e:
-        raise click.ClickException(f"Cannot use this policy: {e}") from e
+        # The message can quote text from the policy file: never print it raw.
+        raise click.ClickException(_term(f"Cannot use this policy: {e}")) from e
+
+
+def _check_size(value: str) -> None:
+    """Refuse a --max-size the library would refuse, as a usage error rather than a traceback."""
+    try:
+        parse_size_setting(value, "--max-size")
+    except ValueError as e:
+        raise click.UsageError(_term(str(e))) from e
 
 
 @click.group()
@@ -247,13 +267,8 @@ def scan(
     if policy:
         sentinel = _from_policy(policy)
     else:
-        allowed_ext = None
-        if extensions:
-            allowed_ext = [
-                e.strip() if e.strip().startswith(".") else f".{e.strip()}"
-                for e in extensions.split(",")
-            ]
-
+        _check_size(max_size)
+        allowed_ext = None if extensions is None else _extensions(extensions)
         sentinel = UploadSentinel(
             allowed_extensions=allowed_ext,
             max_file_size=max_size,
@@ -316,15 +331,11 @@ def scan(
     help="Maximum file size.",
     prompt="Maximum file size (e.g., 10MB)",
 )
-def init(output: str, extensions: str, max_size: str) -> None:
+@click.option("--force", is_flag=True, help="Overwrite the output file if it already exists.")
+def init(output: str, extensions: str, max_size: str, force: bool) -> None:
     """Generate a starter policy file."""
-    try:
-        parse_size(max_size)
-    except ValueError as e:
-        raise click.BadParameter(str(e), param_hint="--max-size") from e
-    allowed_ext = [
-        e.strip() if e.strip().startswith(".") else f".{e.strip()}" for e in extensions.split(",")
-    ]
+    _check_size(max_size)
+    allowed_ext = _extensions(extensions)
 
     policy = Policy(
         allowed_extensions=allowed_ext,
@@ -337,9 +348,23 @@ def init(output: str, extensions: str, max_size: str) -> None:
         check_null_bytes=True,
     )
 
-    Path(output).write_text(policy.to_yaml())
-    click.echo(f"✓ Policy written to {output}")
-    click.echo(f"  Run: upload-sentinel scan -p {output} <file>")
+    text = policy.to_yaml()
+    try:
+        Policy.from_yaml(text)  # never write a policy that scan -p would refuse
+    except ValueError as e:
+        raise click.UsageError(_term(str(e))) from e
+    try:
+        # "x" fails if the path exists, even as a dangling link: nothing is overwritten unasked.
+        with open(output, "w" if force else "x", encoding="utf-8") as f:
+            f.write(text)
+    except FileExistsError as e:
+        raise click.UsageError(
+            _term(f"{output} already exists; pass --force to overwrite it")
+        ) from e
+    except OSError as e:
+        raise click.ClickException(_term(f"Cannot write {output}: {e}")) from e
+    click.echo(f"✓ Policy written to {_term(output)}")
+    click.echo(f"  Run: upload-sentinel scan -p {_term(output)} <file>")
 
 
 @main.command()
@@ -367,7 +392,7 @@ def audit(policy: str | None) -> None:
     try:
         p = Policy.load(policy) if policy else Policy()
     except (ValueError, OSError) as e:
-        raise click.ClickException(f"Invalid policy: {e}") from e
+        raise click.ClickException(_term(f"Cannot use this policy: {e}")) from e
 
     checks = {
         "Extension Validation": True,  # without an allowlist, the built-in blocklist applies
@@ -490,7 +515,7 @@ def serve(
     try:
         app = create_app(policy, api_key=os.environ.get(api_key_env) or None, cache_size=cache_size)
     except (ValueError, ImportError, OSError) as e:
-        raise click.ClickException(f"Cannot start with this policy: {e}") from e
+        raise click.ClickException(_term(f"Cannot start with this policy: {e}")) from e
     if not os.environ.get(api_key_env) and not loopback:
         click.echo(
             f"Warning: listening on {host} with no API key ({api_key_env} is unset), as allowed "

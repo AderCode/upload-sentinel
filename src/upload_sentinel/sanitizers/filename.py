@@ -13,7 +13,12 @@ import re
 import uuid
 
 from upload_sentinel import _spec
-from upload_sentinel.textutil import ascii_upper, basename, split_ext, utf8_len
+from upload_sentinel.textutil import ascii_lower, ascii_upper, basename, split_ext, utf8_len
+from upload_sentinel.validators.extension import (
+    DANGEROUS_EXTENSIONS,
+    cut_at_separator,
+    is_dangerous_name,
+)
 
 _RULES = _spec.rules()
 # Characters that are never kept: the spec's dangerous filename characters (separators and
@@ -75,7 +80,9 @@ def sanitize_filename(
     The result has no path, separators or control characters, no ``..`` and no ``%00``, does
     not start with a dot, space or hyphen, does not end with a dot or space, is not a Windows
     device name, and is at most ``max_length`` UTF-8 bytes. A name with nothing left becomes a
-    random one.
+    random one. A dangerous extension (``.php``, ``.html``...) is kept only as the final one
+    kept from the original name, whose fate the extension policy decides; any other has its
+    dot replaced (``payload.php.jpg`` becomes ``payload_php.jpg``).
 
     Args:
         filename: The original filename to sanitize.
@@ -117,15 +124,41 @@ def sanitize_filename(
     # The guarantees are checked on the final stem, after it is cut to length: cutting can
     # expose a device name ("COM1" + spaces + "x") or a trailing dot or space, and a
     # replacement such as "-" or " " can lead the name.
+    # Cutting can also leave a dangerous extension at the end of the stem ("a.phpx" cut to
+    # "a.php"). Each round is repeated until the stem stops changing.
     budget = max_length - utf8_len(ext)
-    for _ in range(3):
+
+    def final_round(stem: str) -> str:
         stem = _truncate_utf8(stem, budget).lstrip(". -").rstrip(". ")
-        if ascii_upper(stem.split(".", 1)[0].rstrip(" ")) not in _RESERVED:
+        stem = _defused(stem, replacement)
+        if ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED or is_dangerous_name(
+            stem + ext
+        ):
+            stem = f"_{stem}"  # "CON" is a device on Windows, "_CON" is not
+        return stem
+
+    for _ in range(_ROUNDS):
+        before, stem = stem, final_round(stem)
+        if stem == before:
             break
-        stem = f"_{stem}"  # "CON" is a device on Windows, "_CON" is not
-    if not stem or "%00" in stem or ascii_upper(stem.split(".", 1)[0].rstrip(" ")) in _RESERVED:
+    if not stem or "%00" in stem or final_round(stem) != stem:
         return _truncate_utf8(generate_filename(ext), max_length).rstrip(".")
     return f"{stem}{ext}"
+
+
+def _defused(stem: str, replacement: str) -> str:
+    """``stem`` with the dot before each dangerous extension in it replaced: ``payload.php``
+    becomes ``payload_php``. Every dot in the stem starts an extension that the extension
+    checks see (one before the kept extension, or the final one when none is kept), so only
+    the extension kept from the original name can be dangerous."""
+    if "." not in stem:
+        return stem
+    parts = stem.split(".")
+    out = [parts[0]]
+    for part in parts[1:]:
+        ext = cut_at_separator("." + ascii_lower(part).rstrip(" "))
+        out += [replacement if ext in DANGEROUS_EXTENSIONS else ".", part]
+    return "".join(out)
 
 
 def generate_filename(

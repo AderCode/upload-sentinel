@@ -53,6 +53,38 @@ _DANGEROUS_RE = re.compile(
 )
 
 
+_MAX_QUOTED = 200  # characters of an untrusted name a message quotes
+_MAX_LISTED = 20  # distinct characters or extensions a message lists
+
+
+def quoted(name: str) -> str:
+    """``name`` cut to ``_MAX_QUOTED`` characters, with a marker saying how much was left out,
+    so a long name cannot make messages (or the work of building them) large."""
+    if len(name) <= _MAX_QUOTED:
+        return name
+    return f"{name[:_MAX_QUOTED]}...({len(name) - _MAX_QUOTED} more characters)"
+
+
+def listed(items: list[str]) -> str:
+    """The first ``_MAX_LISTED`` items, and whether there are more."""
+    if len(items) <= _MAX_LISTED:
+        return str(items)
+    return f"{items[:_MAX_LISTED]} and more"
+
+
+def distinct_matches(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Up to ``_MAX_LISTED + 1`` distinct one-character matches of ``pattern`` in ``text``,
+    sorted. Each one found is removed before the next search, so the work is a few passes of
+    compiled code whatever the text holds, never one step per character."""
+    found: list[str] = []
+    pos = 0
+    while len(found) <= _MAX_LISTED and (m := pattern.search(text, pos)):
+        found.append(m.group())
+        pos = m.start()  # nothing before it matches, and removing it does not move that part
+        text = text.replace(m.group(), "")
+    return sorted(found)
+
+
 def unsafe_path_component(part: str) -> bool:
     """True if one component of a path (an archive entry's folder or file name) breaks the
     rules every uploaded name must meet: no dangerous or control characters, no Windows
@@ -76,10 +108,10 @@ class FilenameValidator:
         allowed_chars: str | None = None,
     ) -> None:
         self.max_length = max_length
-        # Every character of the name must be in this class (fullmatch, so a trailing
-        # newline cannot slip past a "$" anchor).
-        self._char_class = re.compile(
-            f"[{re.escape(allowed_chars)}]" if allowed_chars else _default_char_class()
+        # Every character of the name must be in this class. The scan looks for characters
+        # outside it, in one pass of compiled code rather than one match per character.
+        self._outside = re.compile(
+            f"[^{re.escape(allowed_chars)}]" if allowed_chars else "[^" + _default_char_class()[1:]
         )
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
@@ -111,7 +143,7 @@ class FilenameValidator:
                 return ValidationFinding(
                     check="path_traversal",
                     severity=ValidationSeverity.CRITICAL,
-                    message=f"Path traversal attempt detected in filename: '{filename}'",
+                    message=f"Path traversal attempt detected in filename: '{quoted(filename)}'",
                     owasp_reference=OWASP_REF,
                     passed=False,
                     details=f"Found traversal pattern: {pattern}",
@@ -120,7 +152,7 @@ class FilenameValidator:
             return ValidationFinding(
                 check="path_traversal",
                 severity=ValidationSeverity.CRITICAL,
-                message=f"Path separator in filename: '{filename}'",
+                message=f"Path separator in filename: '{quoted(filename)}'",
                 owasp_reference=OWASP_REF,
                 passed=False,
                 details="Filename contains a directory component.",
@@ -134,12 +166,12 @@ class FilenameValidator:
         )
 
     def _check_dangerous_chars(self, filename: str) -> ValidationFinding:
-        found = set(_DANGEROUS_RE.findall(filename))
+        found = distinct_matches(_DANGEROUS_RE, filename)
         if found:
             return ValidationFinding(
                 check="dangerous_characters",
                 severity=ValidationSeverity.HIGH,
-                message=f"Dangerous characters found in filename: {sorted(found)}",
+                message=f"Dangerous characters found in filename: {listed(found)}",
                 owasp_reference=OWASP_REF,
                 passed=False,
             )
@@ -206,12 +238,12 @@ class FilenameValidator:
         )
 
     def _check_allowed_chars(self, filename: str) -> ValidationFinding:
-        bad_chars = sorted({c for c in filename if not self._char_class.fullmatch(c)})
+        bad_chars = distinct_matches(self._outside, filename)
         if bad_chars:
             return ValidationFinding(
                 check="allowed_characters",
                 severity=ValidationSeverity.MEDIUM,
-                message=f"Filename contains characters outside the safe set: {bad_chars}",
+                message=f"Filename contains characters outside the safe set: {listed(bad_chars)}",
                 owasp_reference=OWASP_REF,
                 passed=False,
                 details=(

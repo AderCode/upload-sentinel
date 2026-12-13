@@ -414,6 +414,13 @@ def write_files() -> None:
         "docx_normal.docx": make_zip(
             [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
         ),
+        "docx_embedded_xlsm.docx": make_zip(
+            [
+                ("[Content_Types].xml", b"<Types/>"),
+                ("word/document.xml", b"<w/>"),
+                ("word/embeddings/Microsoft_Excel_Macro-Enabled_Worksheet.xlsm", b"x"),
+            ]
+        ),
     }
     # An entry name with a NUL byte, built by patching a same-length placeholder in both the
     # local header and the central directory (zipfile itself would truncate the name).
@@ -461,7 +468,9 @@ def build_cases() -> None:
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
     D = pol(magic=False, content=False, filename=False)  # no extension rules at all
     case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
-    for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp"):
+    for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp",
+                ".iqy", ".settingcontent-ms", ".xll", ".desktop", ".command", ".apk", ".vhdx",
+                ".xlam", ".appinstaller", ".library-ms", ".dmg", ".appimage"):  # fmt: skip
         case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
              f"x{ext}", [t("x")], D)  # fmt: skip
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
@@ -551,6 +560,8 @@ def build_cases() -> None:
     )
     case(s, "null_raw", "raw NUL byte in filename", "a.php\u0000.png", PNG, P)
     case(s, "null_percent", "literal %00 in filename", "a.php%00.png", PNG, P)
+    case(s, "null_percent_one_pass", "%00 is removed in one pass: %%0000 leaves %00",
+         "a.php%%0000.png", PNG, P)  # fmt: skip
     case(
         s,
         "null_disabled",
@@ -865,6 +876,15 @@ def build_cases() -> None:
         SZ,
         declared_size=5000,
     )
+    # The largest limit a policy may set (limits.max_size_setting, 2^53 bytes).
+    case(
+        s,
+        "largest_setting",
+        "file_size.max at limits.max_size_setting (8388608GB) is valid; a small file passes",
+        "a.bin",
+        [rep("41", 10)],
+        pol(size="8388608GB", magic=False, content=False, filename=False),
+    )
     # No file_size section: the 10 MB default applies.
     D = pol(magic=False, content=False, filename=False)
     ten_mb = 10 * 1024 * 1024
@@ -1152,6 +1172,26 @@ def build_cases() -> None:
             [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
         ),
         (
+            "pdf_index_not_integers",
+            "an /Index array holding a string",
+            pdf_doc(b"<</Index[(a) 0 5]>>"),
+        ),
+        ("pdf_index_comment_ok", "a comment inside an /Index", pdf_doc(b"<</Index[0 %c\n5]>>")),
+        (
+            "pdf_leading_zeros_ok",
+            "a /Length and an /Index count with 5,000 leading zeros",
+            pdf_doc(
+                b"<</Length " + b"0" * 5000 + b"5>>stream\nhello\nendstream",
+                b"<</Index[0 " + b"0" * 5000 + b"5]>>",
+            ),
+        ),
+        ("pdf_open_bracket_at_end", "a '[' still open at the end", [h((build_pdf() + b"[").hex())]),
+        (
+            "pdf_comment_before_endstream",
+            "a comment between stream data of known length and endstream",
+            pdf_doc(b"<</Length 0>>stream\n%c\nendstream"),
+        ),
+        (
             "pdf_comment_wrapped_values",
             "values between comments that look like stream keywords are still values",
             pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
@@ -1207,12 +1247,20 @@ def build_cases() -> None:
         for name, body in [("a.pdf", first_pdf), *pkg]:
             zf.writestr(zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0)), body)
         zf.comment = first_pdf[first_pdf.rindex(b"startxref") :]
+    padded = io.BytesIO()
+    with zipfile.ZipFile(padded, "w", zipfile.ZIP_STORED) as zf:
+        for name, body in [("a.pdf", first_pdf), *pkg]:
+            zf.writestr(zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0)), body)
+        offset = int(first_pdf[first_pdf.rindex(b"startxref") + 9 :].split()[0])
+        zf.comment = b"startxref\n%030d\n%%%%EOF\n" % offset
     big_pdf = build_pdf(b"<</A (" + b"x" * 500 + b")>>")
     for cid, desc, name, data in (
         ("zip_package_named_rtf", "an Office package named .rtf reads as RTF and ZIP",
          "report.rtf", make_zip(pkg)),
         ("package_that_is_a_pdf", "an Office package whose first entry is a PDF a reader finds",
          "report.docx", polyglot.getvalue()),
+        ("package_that_is_a_pdf_padded", "as above, the startxref offset zero-padded to 30 digits",
+         "report.docx", padded.getvalue()),
         ("zip_of_stored_pdfs_ok", "a ZIP of stored PDFs is judged as a ZIP, the PDFs inside it",
          "papers.zip", make_zip([("a.pdf", first_pdf), ("b.pdf", big_pdf)], compress=False)),
     ):  # fmt: skip
@@ -1408,6 +1456,32 @@ def build_cases() -> None:
         AO,
     )
     case(s, "odt_clean", "a plain OpenDocument file passes", "a.odt", [h(make_zip(odt).hex())], AO)
+    manifest_only = [("META-INF//manifest.xml", b"<manifest/>"), ("content.xml", b"<d/>")]
+    for cid, desc, entries in (
+        ("odt_dot_slash_basic", "an OpenDocument Basic folder spelled ./Basic/",
+         [*odt, ("./Basic/Standard/Module1.xml", b"<m/>")]),
+        ("odt_manifest_double_slash", "a manifest at META-INF//manifest.xml marks OpenDocument",
+         [*manifest_only, ("Basic/Standard/Module1.xml", b"<m/>")]),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.odt", [h(make_zip(entries).hex())], AO)
+    flat_ns = (
+        b'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        b'xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"'
+    )
+    flat_macro = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:scripts>"
+        b'<office:script script:language="ooo:Basic"/></office:scripts><office:body/>'
+        b"</office:document>"
+    )
+    flat_clean = (
+        b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:body/></office:document>"
+    )
+    for cid, desc, data in (
+        ("flat_odf_scripts", "a flat OpenDocument file with Basic scripts, named .txt", flat_macro),
+        ("flat_odf_clean_ok", "a flat OpenDocument file without scripts, named .txt", flat_clean),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.txt", [h(data.hex())],
+             pol(allowed=[".txt"], magic=False, filename=False, active=True))  # fmt: skip
     case(
         s,
         "zip_not_a_document",
@@ -1532,6 +1606,27 @@ def build_cases() -> None:
         CF,
     )
     case(s, "txt_not_checked", "only .csv and .tsv are checked", "a.txt", [t("=1+1\n")], CF)
+    case(s, "doubled_quote", 'a formula after ""', "a.csv", [t('a,""=1+1\n')], CF)
+    case(s, "vertical_tab", "a formula after a vertical tab", "a.csv", [t("a,\x0b=1+1\n")], CF)
+    case(s, "sep_line", "a cell after a sep= separator", "a.csv", [t("sep=~\na~=1+1\n")], CF)
+    case(s, "sep_line_ok", "data with a sep= separator", "a.csv", [t("sep=~\nrent~-1200\n")], CF)
+    case(s, "sep_line_formula", "sep= names a formula character", "a.csv", [t("sep==\na=b\n")], CF)
+    case(s, "sep_line_long", "sep= names several characters", "a.csv", [t("sep=~~\na\n")], CF)
+    case(
+        s,
+        "non_ascii_digits",
+        "a sign before non-ASCII digits is not a number",
+        "a.csv",
+        [h("612c2d" + "\u0661\u0662".encode().hex())],
+        CF,
+    )
+    case(s, "number_quote_then_space_ok", "a number, a quote, then a space", "a.csv",
+         [t('a,"-1" \n')], CF)  # fmt: skip
+    case(s, "number_space_then_quote", "a number, a space, then a quote", "a.csv",
+         [t('a,-1 "\n')], CF)  # fmt: skip
+    case(s, "number_nbsp", "a no-break space after a number is not white space", "a.csv",
+         [h("612c2d31" + "\u00a0".encode().hex())], CF)  # fmt: skip
+    case(s, "number_exponent_ok", "a signed exponent", "a.csv", [t("a,-1.5E+3\n")], CF)
     case(
         s,
         "off_by_default",
@@ -1654,6 +1749,27 @@ def build_cases() -> None:
         [h(make_zip([("photo.jpg", make_zip([("shell.php", b"x")]))]).hex())],
         C,
     )
+    for cid, name in [
+        ("nested_in_directory_entry", "inner/"),
+        ("nested_in_backslash_entry", "inner\\"),
+    ]:
+        case(
+            s,
+            cid,
+            f"a zip held by an entry named {name!r} is opened",
+            "a.zip",
+            [h(make_zip([(name, make_zip([("shell.php", b"x")]))]).hex())],
+            C,
+        )
+    for cid, byte in [("cp437_control_name", b"\x01"), ("cp437_del_name", b"\x7f")]:
+        named = make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc" + byte + b"ef")
+        case(s, cid, f"CP437 byte {byte!r} in a name is a control character", "a.zip",
+             [h(named.hex())], C)  # fmt: skip
+    flagged = bytearray(make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc\xffef"))
+    for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        flagged[flagged.find(sig) + at + 1] |= 0x08  # flag bit 11: the name is UTF-8
+    case(s, "utf8_flag_invalid_name", "a name flagged UTF-8 that is not", "a.zip",
+         [h(bytes(flagged).hex())], C)  # fmt: skip
     case(
         s,
         "nested_gzip",
@@ -2175,6 +2291,17 @@ def build_cases() -> None:
         [h(raw_utf8.hex())],
         C,
     )
+    raw_utf8_stray = make_zip([("phXtoXXXgnp.txt", b"hi")]).replace(
+        b"phXtoXXXgnp", b"ph\xfftoXXXgnp".replace(b"XXX", b"\xe2\x80\xae")
+    )
+    case(
+        s,
+        "raw_utf8_name_with_a_stray_byte",
+        "a raw UTF-8 U+202E in a name that also has a byte that is not UTF-8",
+        "a.zip",
+        [h(raw_utf8_stray.hex())],
+        C,
+    )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
     p = appended.rfind(b"PK\x05\x06")
     disk1 = appended[: p + 4] + struct.pack("<HH", 1, 1) + appended[p + 8 :]
@@ -2235,6 +2362,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "dangerous_exe", "dangerous entry extension", "a.zip", [fl("zip_dangerous_exe.zip")], C)
+    case(
+        s,
+        "dangerous_embedded_xlsm",
+        "a macro-enabled workbook inside an Office package is a dangerous entry",
+        "a.docx",
+        [fl("docx_embedded_xlsm.docx")],
+        C,
+    )
     case(
         s,
         "dangerous_upper",
@@ -2687,6 +2822,29 @@ def build_cases() -> None:
         [t("<?xml version='1.0' encoding='ISO-8859-1'?>" + SV.format("<rect/>"))],
         SVGC,
     )
+    for cid, desc, text in [
+        (
+            "encoding_in_comment_first",
+            "the first declaration counts, even in a comment",
+            '<!-- <?xml encoding="utf-7"?> --><?xml version="1.0" encoding="utf-8"?>',
+        ),
+        (
+            "encoding_not_at_start",
+            "a declaration after other markup counts",
+            '<svg xmlns="http://www.w3.org/2000/svg"/><?xml encoding="utf-7"?>',
+        ),
+        (
+            "encoding_word_end",
+            "a longer word ending in encoding counts",
+            '<?xml version="1.0" xencoding="utf-7"?>',
+        ),
+        (
+            "encoding_mixed_quotes_ok",
+            "either quote closes the value",
+            '<?xml version="1.0" encoding="utf-8\'?>',
+        ),
+    ]:
+        case(s, cid, desc, "a.svg", [t(text + SV.format("<rect/>"))], SVGC)
     case(
         s,
         "script_upper",
@@ -2726,6 +2884,18 @@ def build_cases() -> None:
         [t('<svg><a onmouseover="x"/></svg>')],
         SVGC,
     )
+    for cid, desc, body in (
+        ("animate_href_char_ref", "an animation of an href spelled with a character reference",
+         '<svg><a href="#x"><set attributeName="&#x68;ref" to="https://example.invalid/"/></a></svg>'),
+        ("animate_href_beside_other_animation", "an href animated between fragments, beside "
+         "another animation's by= value: every animation value is judged",
+         '<svg><use href="#a"><animate attributeName="href" values="#a;#b"/>'
+         '<animateTransform attributeName="transform" by="90"/></use></svg>'),
+        ("animate_href_fragment_char_ref_ok", "an href animated to a fragment written as a "
+         "character reference",
+         '<svg><use href="#a"><set attributeName="href" to="&#35;b"/></use></svg>'),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.svg", [t(body)], SVGC)
     case(
         s,
         "js_uri",
