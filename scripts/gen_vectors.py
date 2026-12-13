@@ -343,6 +343,29 @@ def make_zip_unicode_path(stored: str, shown: str) -> bytes:
     return buf.getvalue()
 
 
+def make_zip_header_unicode_paths(local: str | None, central: str | None) -> bytes:
+    """A one-entry zip stored as ``notes.txt`` whose local header and central directory record
+    each carry a Unicode Path extra field naming ``local`` and ``central`` (None: no field)."""
+
+    def field(shown: str | None) -> bytes:
+        if shown is None:
+            return b""
+        body = b"\x01" + struct.pack("<I", zlib.crc32(b"notes.txt")) + shown.encode()
+        return struct.pack("<HH", 0x7075, len(body)) + body
+
+    data = make_zip_unicode_path("notes.txt", "x")
+    local_end = data.index(b"PK\x01\x02")
+    name_end = 30 + len("notes.txt")
+    lx = field(local)
+    local_part = data[:26] + struct.pack("<HH", 9, len(lx)) + data[30:name_end] + lx
+    local_part += data[name_end + struct.unpack_from("<H", data, 28)[0] : local_end]
+    cd = data[local_end : data.rfind(b"PK\x05\x06")]
+    cx = field(central)
+    cd = cd[:30] + struct.pack("<H", len(cx)) + cd[32 : 46 + 9] + cx
+    end = struct.pack("<4s4H2IH", b"PK\x05\x06", 0, 0, 1, 1, len(cd), len(local_part), 0)
+    return local_part + cd + end
+
+
 def to_zip64(data: bytes, count: int | None = None, disk: int = 0) -> bytes:
     """Rewrite a zip's end record as ZIP64: record, locator, then an end record of markers."""
     eocd = data.rfind(b"PK\x05\x06")
@@ -2278,6 +2301,20 @@ def build_cases() -> None:
             f"Unicode Path extra field: {what}",
             "a.zip",
             [h(make_zip_unicode_path(stored, shown).hex())],
+            C,
+        )
+    for name, local, central, what in (
+        ("unicode_path_local_only", "evil.php", None, "only in the local header"),
+        ("unicode_path_central_only", None, "evil.php", "only in the central directory"),
+        ("unicode_path_headers_differ", "a.txt", "b.txt", "different in the two headers"),
+        ("unicode_path_headers_agree_ok", "caf\u00e9.txt", "caf\u00e9.txt", "the same in both"),
+    ):
+        case(
+            s,
+            name,
+            f"Unicode Path extra field {what}",
+            "a.zip",
+            [h(make_zip_header_unicode_paths(local, central).hex())],
             C,
         )
     raw_utf8 = make_zip([("photoXXXgnp.txt", b"hi")]).replace(

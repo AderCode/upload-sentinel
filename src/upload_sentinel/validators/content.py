@@ -39,6 +39,7 @@ from upload_sentinel.validators.active_content import (
     package_kind,
     read_entry,
     rtf_active_content,
+    unicode_path_bytes,
     zip_active_content,
 )
 from upload_sentinel.validators.csv_formula import CSV_EXTENSIONS, formula_cells
@@ -605,6 +606,10 @@ def _local_header_matches(data: bytes, e: zipfile.ZipInfo) -> bool:
     name_end = off + _LOCAL_HEADER_SIZE + nlen
     encoding = "utf-8" if e.flag_bits & 0x800 else "cp437"
     if data[off + _LOCAL_HEADER_SIZE : name_end] != e.orig_filename.encode(encoding):
+        return False
+    # Readers that walk local headers take a Unicode Path name from there, the others from
+    # the central directory: both must give the entry the same names.
+    if unicode_path_bytes(data[name_end : name_end + elen]) != unicode_path_bytes(e.extra):
         return False
     if e.flag_bits & 0x8:  # sizes follow the data, in a descriptor: the local ones are 0 or equal
         return all(
