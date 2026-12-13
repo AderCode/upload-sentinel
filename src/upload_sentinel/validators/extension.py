@@ -10,11 +10,14 @@ OWASP Reference:
 
 from __future__ import annotations
 
+import itertools
+import re
 from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
 from upload_sentinel.textutil import ascii_lower, basename, split_ext, type_ext
+from upload_sentinel.validators.filename import listed, quoted
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -35,11 +38,23 @@ def cut_at_separator(ext: str) -> str:
     return ext
 
 
+# One match per dot: the dot and what follows it up to the next ".", ";" or ":", which is
+# that extension cut at a separator (cut_at_separator).
+_CUT_EXTENSION = re.compile(r"\.[^.;:]*")
+
+
 def dangerous_inner_extensions(name: str) -> list[str]:
     """The extensions before the final one (each cut at ";" or ":") that are on the dangerous
-    list, for a base name with NUL bytes and "%00" already removed: ".php" in "a.php.jpg"."""
-    extensions = [f".{ascii_lower(p)}" for p in name.split(".")[1:]]
-    return [e for e in extensions[:-1] if cut_at_separator(e) in DANGEROUS_EXTENSIONS]
+    list, sorted and without repeats, for a base name with NUL bytes and "%00" already removed:
+    ".php" in "a.php.jpg". Found with compiled code and set operations, so a name of many
+    extensions costs time in proportion to its length."""
+    inner = _CUT_EXTENSION.findall(ascii_lower(name))[:-1]
+    return sorted(DANGEROUS_EXTENSIONS.intersection(inner))
+
+
+def _first_extensions(name: str) -> list[str]:
+    """The first few extensions of ``name`` (each cut at ";" or ":"), for a message."""
+    return [m.group() for m in itertools.islice(_CUT_EXTENSION.finditer(name), 21)]
 
 
 def is_dangerous_name(name: str) -> bool:
@@ -153,8 +168,7 @@ class ExtensionValidator:
         The name is split on every ``.`` (keeping empty segments); the first segment
         is the stem, the rest are extensions.
         """
-        parts = filename.split(".")
-        if len(parts) <= 2:
+        if filename.count(".") <= 1:
             return ValidationFinding(
                 check="double_extension",
                 severity=ValidationSeverity.INFO,
@@ -164,7 +178,6 @@ class ExtensionValidator:
             )
 
         # Check if any non-final extension is dangerous
-        extensions = [f".{ascii_lower(p)}" for p in parts[1:]]
         dangerous_found = dangerous_inner_extensions(filename)
 
         if dangerous_found:
@@ -172,8 +185,8 @@ class ExtensionValidator:
                 check="double_extension",
                 severity=ValidationSeverity.CRITICAL,
                 message=(
-                    f"Dangerous double extension detected: {filename} "
-                    f"contains {dangerous_found} before the final extension"
+                    f"Dangerous double extension detected: {quoted(filename)} "
+                    f"contains {listed(dangerous_found)} before the final extension"
                 ),
                 owasp_reference=OWASP_REF,
                 passed=False,
@@ -182,7 +195,10 @@ class ExtensionValidator:
         return ValidationFinding(
             check="double_extension",
             severity=ValidationSeverity.LOW,
-            message=f"Multiple extensions detected ({extensions}) but none are dangerous",
+            message=(
+                f"Multiple extensions detected ({listed(_first_extensions(filename))}) "
+                "but none are dangerous"
+            ),
             owasp_reference=OWASP_REF,
             passed=True,
             details="File has multiple extensions. While not dangerous, this is unusual.",

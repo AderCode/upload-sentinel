@@ -134,7 +134,7 @@ Scan with a policy file:
 upload-sentinel scan -p upload-sentinel.yaml document.pdf
 ```
 
-Generate a starter policy:
+Generate a starter policy (it will not replace an existing file unless you add `--force`):
 
 ```bash
 upload-sentinel init
