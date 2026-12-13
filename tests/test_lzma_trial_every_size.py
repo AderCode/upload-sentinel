@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import lzma
 import struct
-import time
 
+from tests.timing import assert_proportional
 from upload_sentinel.validators.content import _is_lzma_alone
 
 KOTLIN = bytes.fromhex("000000030000000100000000000000070a660a066b6f746c696e0a09436c6f6e6561626c65")
@@ -30,11 +30,9 @@ def test_a_cut_off_stream_counts_by_its_header():
     assert _is_lzma_alone(whole[:20])
 
 
-def _cpu(data: bytes) -> float:
-    start = time.process_time()
+def _repeat(data: bytes) -> None:
     for _ in range(5):
         _is_lzma_alone(data)
-    return time.process_time() - start
 
 
 def test_a_zero_start_code_is_decoded_a_bounded_way():
@@ -42,4 +40,4 @@ def test_a_zero_start_code_is_decoded_a_bounded_way():
     head = b"\x5d" + struct.pack("<IQ", 0x10001, 2**64 - 1) + b"\0" * 5
     small, large = head + b"\0" * 2_000_000, head + b"\0" * 4_000_000
     assert not _is_lzma_alone(large)
-    assert _cpu(large) < 3 * max(_cpu(small), 0.1)
+    assert_proportional(_repeat, small, large)

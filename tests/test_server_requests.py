@@ -13,6 +13,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("multipart")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from tests.timing import assert_proportional
 from upload_sentinel.server import create_app  # noqa: E402
 
 POLICY = """
@@ -161,14 +162,11 @@ def test_a_semicolon_in_quotes_does_not_end_a_parameter(policy_path, disposition
     ],
 )
 def test_reading_the_sent_filename_is_linear(shape):
-    import time
-
     from upload_sentinel.server import _filename_params
 
-    def cpu(text: str) -> float:
-        start = time.process_time()
+    def repeat(text: str) -> None:
         for _ in range(5):
             _filename_params(text)
-        return time.process_time() - start
 
-    assert cpu(shape(400_000)) < 3 * max(cpu(shape(200_000)), 0.1)
+    small, large = shape(200_000), shape(400_000)
+    assert_proportional(repeat, small, large)
