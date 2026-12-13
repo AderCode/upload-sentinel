@@ -493,7 +493,9 @@ def build_cases() -> None:
     case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
     for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp",
                 ".iqy", ".settingcontent-ms", ".xll", ".desktop", ".command", ".apk", ".vhdx",
-                ".xlam", ".appinstaller", ".library-ms", ".dmg", ".appimage"):  # fmt: skip
+                ".xlam", ".appinstaller", ".library-ms", ".dmg", ".appimage", ".htc", ".xbl",
+                ".rhtml", ".pgif", ".asis", ".pyw", ".zsh", ".wsb", ".xaml", ".xap", ".so",
+                ".ocx"):  # fmt: skip
         case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
              f"x{ext}", [t("x")], D)  # fmt: skip
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
