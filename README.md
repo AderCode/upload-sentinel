@@ -225,6 +225,7 @@ safe_name = generate_filename("user_upload.pdf")
 # Alternative: sanitize the original name
 clean_name = sanitize_filename("../../etc/passwd.pdf")
 # → "passwd.pdf" (directory components are stripped)
+# Only the original's final extension is kept as an extension: "payload.php.jpg" → "payload_php.jpg"
 
 # When serving the file back: a safe Content-Disposition header value (RFC 6266)
 header = content_disposition("résumé.pdf")  # e.g. response.headers["Content-Disposition"] = header
