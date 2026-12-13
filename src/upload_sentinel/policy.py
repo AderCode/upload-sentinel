@@ -66,7 +66,7 @@ def _check_keys(where: str, mapping: dict, allowed: set[str]) -> None:  # type: 
     unknown = sorted(set(mapping) - allowed, key=str)
     if unknown:
         raise ValueError(
-            f"Invalid policy: unknown key(s) in {where}: {', '.join(map(str, unknown))}. "
+            f"Invalid policy: unknown key(s) in {where}: {', '.join(map(repr, unknown))}. "
             f"Allowed: {', '.join(sorted(allowed))}"
         )
 
@@ -346,6 +346,9 @@ def _load_yaml(text: str, what: str) -> Any:
         return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - a SafeLoader subclass
     except yaml.YAMLError as exc:
         raise ValueError(f"{what}: {exc}") from exc
+    except RecursionError:
+        # PyYAML recurses once per nesting level; no real policy comes close to the limit.
+        raise ValueError(f"{what}: the document is nested too deeply") from None
 
 
 @dataclass

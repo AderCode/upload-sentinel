@@ -12,7 +12,7 @@ from upload_sentinel import _spec
 from upload_sentinel.core import UploadSentinel
 from upload_sentinel.models import ValidationResult, ValidationSeverity
 from upload_sentinel.policy import Policy, normalize_extensions
-from upload_sentinel.validators.file_size import parse_size
+from upload_sentinel.validators.file_size import parse_size_setting
 
 try:
     from rich.console import Console
@@ -173,7 +173,16 @@ def _from_policy(path: str) -> UploadSentinel:
     try:
         return UploadSentinel.from_policy(path)
     except (ValueError, ImportError, OSError) as e:
-        raise click.ClickException(f"Cannot use this policy: {e}") from e
+        # The message can quote text from the policy file: never print it raw.
+        raise click.ClickException(_term(f"Cannot use this policy: {e}")) from e
+
+
+def _check_size(value: str) -> None:
+    """Refuse a --max-size the library would refuse, as a usage error rather than a traceback."""
+    try:
+        parse_size_setting(value, "--max-size")
+    except ValueError as e:
+        raise click.UsageError(_term(str(e))) from e
 
 
 @click.group()
@@ -258,6 +267,7 @@ def scan(
     if policy:
         sentinel = _from_policy(policy)
     else:
+        _check_size(max_size)
         allowed_ext = None if extensions is None else _extensions(extensions)
         sentinel = UploadSentinel(
             allowed_extensions=allowed_ext,
@@ -323,10 +333,7 @@ def scan(
 )
 def init(output: str, extensions: str, max_size: str) -> None:
     """Generate a starter policy file."""
-    try:
-        parse_size(max_size)
-    except ValueError as e:
-        raise click.BadParameter(str(e), param_hint="--max-size") from e
+    _check_size(max_size)
     allowed_ext = _extensions(extensions)
 
     policy = Policy(
@@ -370,7 +377,7 @@ def audit(policy: str | None) -> None:
     try:
         p = Policy.load(policy) if policy else Policy()
     except (ValueError, OSError) as e:
-        raise click.ClickException(f"Invalid policy: {e}") from e
+        raise click.ClickException(_term(f"Cannot use this policy: {e}")) from e
 
     checks = {
         "Extension Validation": True,  # without an allowlist, the built-in blocklist applies
@@ -493,7 +500,7 @@ def serve(
     try:
         app = create_app(policy, api_key=os.environ.get(api_key_env) or None, cache_size=cache_size)
     except (ValueError, ImportError, OSError) as e:
-        raise click.ClickException(f"Cannot start with this policy: {e}") from e
+        raise click.ClickException(_term(f"Cannot start with this policy: {e}")) from e
     if not os.environ.get(api_key_env) and not loopback:
         click.echo(
             f"Warning: listening on {host} with no API key ({api_key_env} is unset), as allowed "
