@@ -40,9 +40,9 @@ def reads(monkeypatch):
     peek = content._peek_entry
     read = getattr(active_content, "read_entry", None)
 
-    def counting_peek(zf, e):
+    def counting_peek(zf, e, *args):
         count[0] += e.file_size
-        return peek(zf, e)
+        return peek(zf, e, *args)
 
     def counting_read(zf, e):
         count[0] += e.file_size

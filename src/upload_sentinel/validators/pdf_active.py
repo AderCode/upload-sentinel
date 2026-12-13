@@ -120,19 +120,25 @@ def _value(token: bytes, cap: int) -> int:
     return cap + 1 if len(digits) > len(str(cap)) else min(int(digits or b"0"), cap + 1)
 
 
+def _header_value(token: bytes, cap: int) -> int:
+    """An object header's number or generation, read without converting a long number."""
+    return -1 if token[:1] == b"-" else _value(token, cap)
+
+
 def _too_many_objects(token: bytes) -> bool:
     """Whether an integer token (a count) is over ``MAX_OBJECTS``; a negative one never is."""
     return token[:1] != b"-" and _value(token, MAX_OBJECTS) > MAX_OBJECTS
 
 
-def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
+def _scan(data: bytes, limit: int, objects: dict[int, tuple[int, int]] | None = None) -> int:
     """Read ``data`` once, token by token, as QPDF's tokenizer reads it, and return the number
     of tokens (at most ``limit``; past it, raise). Raise ``_Unreadable`` for what must not be
     read further: LZW named anywhere outside stream data, a /Size or /Index declaring more than
     ``MAX_OBJECTS`` entries (or not written as plain integers), an unterminated string, a stray
     delimiter, nesting deeper than ``MAX_DEPTH``, a ``<<`` or ``[`` still open at the end, or
     stream data that does not end where it should. With ``objects``, record where each
-    ``N G obj`` header starts.
+    ``N G obj`` header starts, with its number and generation (a number over ``MAX_OBJECTS``
+    or a generation over 65,535 recorded as one more than that, a negative one as -1).
 
     A token is a comment, a name, ``<<``, ``>>``, ``[``, ``]``, ``{``, ``}``, a hex string, a
     literal string, or a run of regular characters; a literal string counts one more for each
@@ -229,7 +235,7 @@ def _scan(data: bytes, limit: int, objects: set[int] | None = None) -> int:
                     length = None
         elif token == b"obj":
             if objects is not None and integer(t2) and integer(t3):
-                objects.add(s2)
+                objects[s2] = (_header_value(t2, MAX_OBJECTS), _header_value(t3, 65_535))
                 if len(objects) > MAX_OBJECTS:
                     raise _TooManyObjects
         elif token == b"stream" and after_dict != -1:
@@ -280,7 +286,7 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
     it. ``budget`` is the bytes object streams may decode to, in total."""
     import pikepdf
 
-    objects: set[int] = set()
+    objects: dict[int, tuple[int, int]] = {}
     try:
         tokens = MAX_TOKENS - _scan(data, MAX_TOKENS, objects)
     except _TooMany:
@@ -302,7 +308,7 @@ def pdf_active_content(data: bytes, budget: int) -> str | None:
         return "the PDF cannot be read"
 
 
-def _check(pdf: Any, budget: int, tokens: int, objects: set[int]) -> str | None:
+def _check(pdf: Any, budget: int, tokens: int, objects: dict[int, tuple[int, int]]) -> str | None:
     import pikepdf
 
     if pdf.is_encrypted:
@@ -318,6 +324,15 @@ def _check(pdf: Any, budget: int, tokens: int, objects: set[int]) -> str | None:
     for entry in xref.values():
         if entry.type == 1 and entry.offset not in objects:
             raise _Unreadable("an object is not where the PDF's cross-reference data says")
+    # QPDF reads only the objects the cross-reference data lists as in use; another reader may
+    # also take in an object whose number is listed as free or not listed at all.
+    listed = {key for key, entry in xref.items() if entry.type in (1, 2)}
+    for header in objects.values():
+        if header not in listed:
+            raise _Unreadable(
+                "the PDF has an object its cross-reference data does not list, "
+                "so readers may not agree on what it holds"
+            )
     # Decode each object stream once here, so the total is known before QPDF parses them.
     for num in sorted({e.obj_stream_number for e in xref.values() if e.type == 2}):
         stream = pdf.get_object(num, 0)
