@@ -57,6 +57,14 @@ def test_xml_parts_without_a_declaration_pass():
     assert S.validate_bytes(data, "a.docx").passed
 
 
+def test_svg_entry_without_a_declaration_is_not_type_checked():
+    # .svg shares the optional XML declaration, so it is exempt like .xml; the
+    # dangerous-extension check on the entry still applies.
+    result = S.validate_bytes(z(("logo.svg", b"<!-- logo --><svg/>")), "a.zip")
+    assert "archive_type_mismatch" not in _failed(result)
+    assert "archive_dangerous_contents" in _failed(result)
+
+
 def test_entries_in_nested_archives_are_checked():
     data = z(("inner.zip", z(("x.png", b"not a png"))))
     result = S.validate_bytes(data, "a.zip")
