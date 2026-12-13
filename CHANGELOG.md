@@ -24,6 +24,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Changed
 
+- Size settings have a ceiling: `file_size.max` and `content.max_unpacked_size` (and `max_file_size=`, `max_unpacked_size=` in Python) must be at least 1 byte and at most 2^53 bytes (`limits.max_size_setting`); a larger value is refused when it is set instead of loading and then making scans raise. `validate(path)` no longer asks the operating system for the whole limit up front, so a large limit works with a small file, and `format_size` uses integer arithmetic, so it formats any size.
 - `rewrite_image` keeps a palette image's alpha table, turns the image upright as its EXIF orientation says, holds one copy of the pixels instead of three, and writes TIFFs deflate-compressed. It keeps only the first frame or page and drops the ICC profile, as the README now says.
 - `upload-sentinel scan` refuses `-e`, `-s` or `--no-content` together with `-p` instead of ignoring them, refuses anything that is not a regular file (a FIFO or device is no longer read, so it cannot hang a scan), prints file names and errors with control characters escaped, and with `--json` lists a file it could not scan as `{"filename", "passed": false, "error"}`. `upload-sentinel init` refuses a size it cannot parse.
 - A built-in malware scanner (ClamAV, ICAP, HTTP, command, YARA) now runs while the other checks run, so its wait overlaps theirs instead of adding to it. Findings and their order are unchanged. Custom scanners still run last, on the calling thread.

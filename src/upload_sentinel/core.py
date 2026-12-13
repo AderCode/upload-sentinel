@@ -22,7 +22,11 @@ from upload_sentinel.validators.content import (
 )
 from upload_sentinel.validators.content_type import ContentTypeValidator
 from upload_sentinel.validators.extension import ExtensionValidator
-from upload_sentinel.validators.file_size import MAX_FILE_SIZE, FileSizeValidator, parse_size
+from upload_sentinel.validators.file_size import (
+    MAX_FILE_SIZE,
+    FileSizeValidator,
+    parse_size_setting,
+)
 from upload_sentinel.validators.filename import FilenameValidator
 from upload_sentinel.validators.magic_bytes import MagicBytesValidator
 from upload_sentinel.validators.malware import MalwareValidator, Scanner
@@ -292,7 +296,7 @@ class UploadSentinel:
                 "max_file_size cannot be None: the size check is always on; "
                 "pass a larger limit to accept bigger files"
             )
-        self._inspect_limit = parse_size(max_file_size)
+        self._inspect_limit = parse_size_setting(max_file_size, "max_file_size")
         self._validators.append(FileSizeValidator(max_size=max_file_size))
 
         # Filename validation (OWASP: Filename Safety)
@@ -311,9 +315,7 @@ class UploadSentinel:
             self._validators.append(MagicBytesValidator(require_signature=require_signature))
 
         # Content validation (OWASP: File Content Validation)
-        unpacked = parse_size(max_unpacked_size)
-        if unpacked < 1:
-            raise ValueError("max_unpacked_size must be at least 1 byte")
+        unpacked = parse_size_setting(max_unpacked_size, "max_unpacked_size")
         if block_active_content and not check_content:
             raise ValueError("block_active_content needs check_content on")
         if block_csv_formulas and not check_content:

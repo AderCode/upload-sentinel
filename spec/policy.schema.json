@@ -44,11 +44,11 @@
           "additionalProperties": false,
           "properties": {
             "max": {
-              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated). Absent or null means the default, 10 MB; the size check always runs.",
+              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated). Absent or null means the default, 10 MB; the size check always runs. At most 2^53 bytes (limits.max_size_setting); the schema bounds a string only by its digits, and an implementation rejects any larger value when it loads the policy.",
               "default": 10485760,
               "oneOf": [
-                {"type": "integer", "exclusiveMinimum": 0},
-                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]+(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
+                {"type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740992},
+                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]{1,16}(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
                 {"type": "null"}
               ]
             }
@@ -91,10 +91,10 @@
             "block_active_content": {"type": "boolean", "default": false, "description": "Fail documents that can run code or carry files (PDF JavaScript, launch actions, embedded files). Needs check."},
             "block_csv_formulas": {"type": "boolean", "default": false, "description": "Fail .csv and .tsv files with a cell a spreadsheet would run as a formula (OWASP CSV Injection). Needs check."},
             "max_unpacked_size": {
-              "description": "Largest total unpacked size of an archive, nested archives included: a positive integer (bytes) or a size string as for file_size.max.",
+              "description": "Largest total unpacked size of an archive, nested archives included: a positive integer (bytes) or a size string as for file_size.max, at most 2^53 bytes.",
               "oneOf": [
-                {"type": "integer", "exclusiveMinimum": 0},
-                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]+(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
+                {"type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740992},
+                {"type": "string", "pattern": "^[ \\t\\n\\r\\f\\v]*[0-9]{1,16}(\\.[0-9]+)?[ \\t\\n\\r\\f\\v]*([Bb]|[Kk][Bb]|[Mm][Bb]|[Gg][Bb])?[ \\t\\n\\r\\f\\v]*$"},
                 {"type": "null"}
               ],
               "default": 104857600
