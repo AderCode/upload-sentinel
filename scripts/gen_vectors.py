@@ -1161,6 +1161,26 @@ def build_cases() -> None:
             [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
         ),
         (
+            "pdf_index_not_integers",
+            "an /Index array holding a string",
+            pdf_doc(b"<</Index[(a) 0 5]>>"),
+        ),
+        ("pdf_index_comment_ok", "a comment inside an /Index", pdf_doc(b"<</Index[0 %c\n5]>>")),
+        (
+            "pdf_leading_zeros_ok",
+            "a /Length and an /Index count with 5,000 leading zeros",
+            pdf_doc(
+                b"<</Length " + b"0" * 5000 + b"5>>stream\nhello\nendstream",
+                b"<</Index[0 " + b"0" * 5000 + b"5]>>",
+            ),
+        ),
+        ("pdf_open_bracket_at_end", "a '[' still open at the end", [h((build_pdf() + b"[").hex())]),
+        (
+            "pdf_comment_before_endstream",
+            "a comment between stream data of known length and endstream",
+            pdf_doc(b"<</Length 0>>stream\n%c\nendstream"),
+        ),
+        (
             "pdf_comment_wrapped_values",
             "values between comments that look like stream keywords are still values",
             pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
@@ -1689,6 +1709,27 @@ def build_cases() -> None:
         [h(make_zip([("photo.jpg", make_zip([("shell.php", b"x")]))]).hex())],
         C,
     )
+    for cid, name in [
+        ("nested_in_directory_entry", "inner/"),
+        ("nested_in_backslash_entry", "inner\\"),
+    ]:
+        case(
+            s,
+            cid,
+            f"a zip held by an entry named {name!r} is opened",
+            "a.zip",
+            [h(make_zip([(name, make_zip([("shell.php", b"x")]))]).hex())],
+            C,
+        )
+    for cid, byte in [("cp437_control_name", b"\x01"), ("cp437_del_name", b"\x7f")]:
+        named = make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc" + byte + b"ef")
+        case(s, cid, f"CP437 byte {byte!r} in a name is a control character", "a.zip",
+             [h(named.hex())], C)  # fmt: skip
+    flagged = bytearray(make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc\xffef"))
+    for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        flagged[flagged.find(sig) + at + 1] |= 0x08  # flag bit 11: the name is UTF-8
+    case(s, "utf8_flag_invalid_name", "a name flagged UTF-8 that is not", "a.zip",
+         [h(bytes(flagged).hex())], C)  # fmt: skip
     case(
         s,
         "nested_gzip",

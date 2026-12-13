@@ -283,7 +283,7 @@ def ooxml_parts_active(zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> s
             overrides.update(scan.overrides)
         done = {e.header_offset for e in types}
         for e in entries:
-            if e.is_dir() or e.header_offset in done:
+            if e.header_offset in done:
                 continue
             key = _part_key(e.filename)
             ext = split_ext(key)[1].lstrip(".")

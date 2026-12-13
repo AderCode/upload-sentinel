@@ -89,14 +89,18 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     Extractors differ on which one they write, so every name check runs on all of them."""
     views = []
     for e in entries:
-        views.append(e)
-        seen = {e.filename}
+        seen: set[str] = set()
+        # The stored name itself, not ``e.filename``, where zipfile on Windows turns each
+        # backslash into a slash: every platform must read the same names.
         for name in [e.orig_filename, *_raw_utf8_name(e), *_unicode_path_names(e.extra)]:
             if name not in seen:
                 seen.add(name)
-                other = copy.copy(e)
-                other.filename = name
-                views.append(other)
+                if name == e.filename:
+                    views.append(e)
+                else:
+                    other = copy.copy(e)
+                    other.filename = name
+                    views.append(other)
     return views
 
 
