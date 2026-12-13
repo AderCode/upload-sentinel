@@ -340,6 +340,40 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         return mapping
 
 
+# Numbers as a reader of any YAML version reads them the same way. YAML 1.1 also takes octal
+# (010 is 8), hex, binary, base 60 (1:00:00 is 3600) and underscores, which a reader can mistake.
+_PLAIN_INT = re.compile(r"[-+]?(?:0|[1-9][0-9]*)")
+_PLAIN_FLOAT = re.compile(
+    r"[-+]?(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"
+)
+
+
+def _plain_number(plain: re.Pattern[str], base: Any) -> Any:
+    def construct(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Any:
+        text = node.value
+        if not isinstance(text, str) or not plain.fullmatch(text):
+            shown = text if len(text) <= 40 else text[:40] + "..."
+            read = f" (YAML 1.1 reads it as {base(loader, node)!r})" if len(text) <= 40 else ""
+            raise yaml.constructor.ConstructorError(
+                None,
+                None,
+                f"{shown} is not a plain decimal number{read}. Write numbers as plain decimals, "
+                'such as 10, and sizes as bytes or a quoted string, such as "10MB"',
+                node.start_mark,
+            )
+        return base(loader, node)
+
+    return construct
+
+
+_UniqueKeyLoader.add_constructor(
+    "tag:yaml.org,2002:int", _plain_number(_PLAIN_INT, yaml.SafeLoader.construct_yaml_int)
+)
+_UniqueKeyLoader.add_constructor(
+    "tag:yaml.org,2002:float", _plain_number(_PLAIN_FLOAT, yaml.SafeLoader.construct_yaml_float)
+)
+
+
 def _load_yaml(text: str, what: str) -> Any:
     """Parse YAML safely; a syntax error or a duplicate key is a clean ValueError."""
     try:

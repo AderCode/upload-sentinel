@@ -343,6 +343,29 @@ def make_zip_unicode_path(stored: str, shown: str) -> bytes:
     return buf.getvalue()
 
 
+def make_zip_header_unicode_paths(local: str | None, central: str | None) -> bytes:
+    """A one-entry zip stored as ``notes.txt`` whose local header and central directory record
+    each carry a Unicode Path extra field naming ``local`` and ``central`` (None: no field)."""
+
+    def field(shown: str | None) -> bytes:
+        if shown is None:
+            return b""
+        body = b"\x01" + struct.pack("<I", zlib.crc32(b"notes.txt")) + shown.encode()
+        return struct.pack("<HH", 0x7075, len(body)) + body
+
+    data = make_zip_unicode_path("notes.txt", "x")
+    local_end = data.index(b"PK\x01\x02")
+    name_end = 30 + len("notes.txt")
+    lx = field(local)
+    local_part = data[:26] + struct.pack("<HH", 9, len(lx)) + data[30:name_end] + lx
+    local_part += data[name_end + struct.unpack_from("<H", data, 28)[0] : local_end]
+    cd = data[local_end : data.rfind(b"PK\x05\x06")]
+    cx = field(central)
+    cd = cd[:30] + struct.pack("<H", len(cx)) + cd[32 : 46 + 9] + cx
+    end = struct.pack("<4s4H2IH", b"PK\x05\x06", 0, 0, 1, 1, len(cd), len(local_part), 0)
+    return local_part + cd + end
+
+
 def to_zip64(data: bytes, count: int | None = None, disk: int = 0) -> bytes:
     """Rewrite a zip's end record as ZIP64: record, locator, then an end record of markers."""
     eocd = data.rfind(b"PK\x05\x06")
@@ -1124,6 +1147,13 @@ def build_cases() -> None:
         return [h(build_pdf(*objs, **kw).hex())]
 
     js = b"<</S/JavaScript/JS(app.alert(1))>>"
+    pdf_listed_free = build_pdf(js, catalog=b"/OpenAction 3 0 R")
+    pdf_listed_free = pdf_listed_free.replace(
+        b"\x01" + pdf_listed_free.index(b"3 0 obj").to_bytes(4, "big") + b"\x00", b"\x00" * 6
+    )
+    pdf_not_listed = build_pdf(catalog=b"/OpenAction 9 0 R")
+    at = pdf_not_listed.rindex(b"startxref")
+    pdf_not_listed = pdf_not_listed[:at] + b"9 0 obj\n" + js + b"\nendobj\n" + pdf_not_listed[at:]
     for cid, desc, data in [
         ("pdf_clean", "a plain PDF passes", pdf_doc()),
         (
@@ -1202,6 +1232,16 @@ def build_cases() -> None:
             "pdf_encrypted",
             "an encrypted PDF fails closed",
             pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
+        ),
+        (
+            "pdf_object_listed_free",
+            "an object the cross-reference stream lists as free",
+            [h(pdf_listed_free.hex())],
+        ),
+        (
+            "pdf_object_not_listed",
+            "an object numbered beyond the cross-reference data's /Size",
+            [h(pdf_not_listed.hex())],
         ),
         (
             "pdf_no_xref",
@@ -1336,12 +1376,43 @@ def build_cases() -> None:
         AO,
     )
     ms_rels = b"http://schemas.microsoft.com/office/2006/relationships/"
-    for kind in (b"vbaProject", b"wordVbaData", b"xlMacrosheet", b"xlIntlMacrosheet"):
+    for kind in (
+        b"vbaProject",
+        b"wordVbaData",
+        b"xlMacrosheet",
+        b"xlIntlMacrosheet",
+        b"dialogsheet",
+        b"attachedToolbars",
+        b"vbaProjectSignature",
+    ):
         rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + kind
         case(s, f"macro_relationship_{kind.decode().lower()}", f"a {kind.decode()} relationship, "
              "whatever the part is called", "a.docx",
              ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
                    ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    for cid, spelled, what in (
+        ("relationship_type_query", b"vbaProject?x=1", "a query"),
+        ("relationship_type_fragment", b"vbaProject#x", "a fragment"),
+        ("relationship_type_slash", b"vbaProject/", "a trailing slash"),
+        ("relationship_type_percent", b"vba%50roject", "percent-encoding"),
+        ("relationship_type_case", b"VBAPROJECT", "another case"),
+    ):
+        rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + spelled
+        case(s, cid, f"a vbaProject relationship type written with {what}", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' TYPE='" + ms_rels + b"vbaProject"
+    case(s, "relationship_type_attribute_case", "a TYPE attribute cannot be judged", "a.docx",
+         ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+               ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    rel = (
+        b"<Relationships><Relationship Id='r1' Target='c/c.xml' Type='"
+        + ms_rels
+        + b"ui/extensibility"
+    )
+    case(s, "relationship_customui_ok", "a ribbon customisation relationship passes", "a.docx",
+         ooxml(("_rels/.rels", rel + b"'/></Relationships>"), ("c/c.xml", b"<customUI/>")),
+         AO)  # fmt: skip
     for cid, ctype in (
         ("vba_content_type", b"application/vnd.ms-office.vbaProject"),
         ("macrosheet_content_type", b"application/vnd.ms-excel.macrosheet+xml"),
@@ -1904,6 +1975,19 @@ def build_cases() -> None:
         [h(make_zip([("in.zip", make_zip([("x.jpg", b"MZ")]))]).hex())],
         C,
     )
+    elf = b"\x7fELF\x02\x01\x01" + bytes(9)
+    for cid, desc, entries in [
+        ("entry_text_elf", "an executable named .txt", [("notes.txt", elf)]),
+        ("entry_text_nul", "a NUL byte at the end of a .log", [("a.log", b"ok\n" * 900 + b"\0")]),
+        ("entry_text_utf16_bad", "a .csv with a UTF-16 mark that is not UTF-16",
+         [("a.csv", b"\xff\xfea")]),
+        ("nested_entry_text", "checked in nested zips too",
+         [("in.zip", make_zip([("x.json", b"\xca\xfe\xba\xbe\0\0\0\x02")]))]),
+        ("entry_text_ok", "UTF-8, cp1252 and UTF-16 text entries",
+         [("a.txt", "café\n".encode()), ("b.csv", b"Jos\xe9,1\n"),
+          ("c.md", b"\xff\xfe" + "hi\n".encode("utf-16-le"))]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.zip", [h(make_zip(entries, compress=False).hex())], C)
     # The archive limits can be set per policy.
     rows = b"".join(b"row %d,%d,ok\n" % (i % 97, i % 13) for i in range(5000))  # about 17:1
     three = make_zip([("a.txt", b"x"), ("b.txt", b"x"), ("c.txt", b"x")])
@@ -2325,6 +2409,20 @@ def build_cases() -> None:
             f"Unicode Path extra field: {what}",
             "a.zip",
             [h(make_zip_unicode_path(stored, shown).hex())],
+            C,
+        )
+    for name, local, central, what in (
+        ("unicode_path_local_only", "evil.php", None, "only in the local header"),
+        ("unicode_path_central_only", None, "evil.php", "only in the central directory"),
+        ("unicode_path_headers_differ", "a.txt", "b.txt", "different in the two headers"),
+        ("unicode_path_headers_agree_ok", "caf\u00e9.txt", "caf\u00e9.txt", "the same in both"),
+    ):
+        case(
+            s,
+            name,
+            f"Unicode Path extra field {what}",
+            "a.zip",
+            [h(make_zip_header_unicode_paths(local, central).hex())],
             C,
         )
     raw_utf8 = make_zip([("photoXXXgnp.txt", b"hi")]).replace(
