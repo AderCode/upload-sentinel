@@ -29,6 +29,8 @@ from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSev
 from upload_sentinel.textutil import ASCII_WHITESPACE, basename, type_ext
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
+    flat_odf_active_content,
+    is_flat_odf,
     is_pdf,
     is_rtf,
     name_views,
@@ -275,7 +277,7 @@ def _is_binary_cpio(data: bytes) -> bool:
 
 
 _PDF_TAIL_WINDOW = 1024
-_STARTXREF = re.compile(rb"[\x00\t\n\f\r ]*+([0-9]{1,20})")
+_STARTXREF = re.compile(rb"[\x00\t\n\f\r ]*+([0-9]++)")
 _XREF_START = re.compile(
     rb"[\x00\t\n\f\r ]{0,64}+(?:xref|[0-9]{1,10}[\x00\t\n\f\r ]++[0-9]{1,5}[\x00\t\n\f\r ]++obj)"
 )
@@ -290,7 +292,12 @@ def _pdf_reader_finds_xref(data: bytes) -> bool:
     m = _STARTXREF.match(data, at + len(b"startxref")) if at != -1 else None
     if m is None:
         return False
-    offset = int(m[1][:12])
+    # The whole run of digits, as a reader reads it; leading zeros do not change the value,
+    # and a number this long is past the end of any data.
+    digits = m[1].lstrip(b"0")
+    if len(digits) > 20:
+        return False
+    offset = int(digits or b"0")
     header = data.find(b"%PDF-", 0, 1024)
     return any(
         _XREF_START.match(data, base + offset) is not None
@@ -310,6 +317,7 @@ def _document_kinds(data: bytes, ext: str) -> list[str]:
         ("legacy Office (OLE)", data[:8] == CFB_SIGNATURE),
         ("RTF", is_rtf(data, ext)),
         ("ZIP", zipped),
+        ("flat OpenDocument", is_flat_odf(data, ext)),
     )
     return [kind for kind, hit in found if hit]
 
@@ -1115,6 +1123,14 @@ class ContentValidator:
         """Opt-in: a CSV cell a spreadsheet would run as a formula fails (OWASP CSV Injection).
         Positions are reported, never the cell's text, which is the attacker's payload."""
         cells = formula_cells(data)
+        if cells is None:
+            return _fail(
+                "csv_formula",
+                ValidationSeverity.HIGH,
+                "The first line is a sep= line that names no usable separator",
+                "A spreadsheet splits cells on the character a first line sep= names, so the "
+                "cells cannot be checked. Remove the line or name one separator character.",
+            )
         if cells:
             where = ", ".join(f"line {line} cell {cell}" for line, cell in cells)
             return _fail(
@@ -1155,6 +1171,8 @@ class ContentValidator:
             return True, "it is a legacy binary Office file (OLE), which cannot be checked"
         if kind == "RTF":
             return True, rtf_active_content(data)
+        if kind == "flat OpenDocument":
+            return flat_odf_active_content(data, ext)
         if kind != "ZIP":
             return False, None
         opened = self._open_zip(data)
@@ -1177,8 +1195,6 @@ class ContentValidator:
         if depth >= self.max_archive_depth:
             return kind is not None, None  # deeper ZIPs fail archive_nesting
         for e in entries:
-            if e.is_dir():
-                continue
             head, tail = _peek_entry(zf, e)
             inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
@@ -1277,8 +1293,6 @@ class ContentValidator:
             ):
                 continue  # the size and count findings fail it; read nothing more
             for e in level:
-                if e.is_dir():
-                    continue
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(

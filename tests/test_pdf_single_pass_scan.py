@@ -110,3 +110,34 @@ def test_memory_does_not_grow_with_the_number_of_names():
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert peak < 2 * len(data)
+
+
+@pytest.mark.parametrize("item", [b"(a)", b"<00>", b"[0 1]", b"<<>>", b"{}", b"/N"])
+def test_an_index_holding_anything_but_integers_is_refused(item):
+    finding = _active(build_pdf(b"<</Index[" + item + b" 0 5]>>"))
+    assert not finding.passed and "/Index" in finding.message
+
+
+def test_an_index_of_integers_and_comments_is_read():
+    assert _active(build_pdf(b"<</Index[0 %c\n5]>>")).passed
+
+
+@pytest.mark.parametrize("opener", [b"[", b"<<", b"[<<"])
+def test_a_bracket_still_open_at_the_end_is_refused(opener):
+    finding = _active(build_pdf() + opener)
+    assert not finding.passed and "unbalanced" in finding.message
+
+
+def test_integers_with_many_leading_zeros_are_read_by_their_value():
+    zeros = b"0" * 5000
+    stream = b"<</Length " + zeros + b"5>>stream\nhello\nendstream"
+    assert _active(build_pdf(stream, b"<</Index[0 " + zeros + b"5]>>")).passed
+
+
+def test_memory_does_not_grow_with_the_length_of_an_index():
+    data = H + b"/Index[" + b"0 1 " * 200_000 + b"]"
+    tracemalloc.start()
+    pdf_active.pdf_active_content(data, 100 << 20)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 2 * len(data)

@@ -18,6 +18,10 @@ from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSev
 #: Default upload size limit in bytes (``limits.default_max_file_size``, 10 MB).
 MAX_FILE_SIZE = int(_spec.rules()["limits"]["default_max_file_size"])
 
+#: Largest size a setting may name (``limits.max_size_setting``, 2**53 bytes, 8 PB): larger
+#: values are refused when set. 2**53 is the largest integer every JSON reader holds exactly.
+MAX_SIZE_SETTING = int(_spec.rules()["limits"]["max_size_setting"])
+
 OWASP_REF = "Upload and Download Limits"
 
 # Size multipliers
@@ -60,14 +64,28 @@ def parse_size(size: int | str) -> int:
     return int(Fraction(match.group(1)) * SIZE_UNITS[unit])
 
 
+def parse_size_setting(size: int | str, name: str) -> int:
+    """Parse a size setting (as parse_size) that must be at least 1 byte and at most
+    MAX_SIZE_SETTING; anything else is a ValueError naming the setting."""
+    try:
+        value = parse_size(size)
+    except ValueError as exc:
+        raise ValueError(f"{name}: {exc}") from None
+    if not 1 <= value <= MAX_SIZE_SETTING:
+        raise ValueError(f"{name} must be at least 1 byte and at most {MAX_SIZE_SETTING} bytes")
+    return value
+
+
 def format_size(size_bytes: int) -> str:
-    """Format bytes as a human-readable string."""
-    if size_bytes >= SIZE_UNITS["GB"]:
-        return f"{size_bytes / SIZE_UNITS['GB']:.1f} GB"
-    elif size_bytes >= SIZE_UNITS["MB"]:
-        return f"{size_bytes / SIZE_UNITS['MB']:.1f} MB"
-    elif size_bytes >= SIZE_UNITS["KB"]:
-        return f"{size_bytes / SIZE_UNITS['KB']:.1f} KB"
+    """Format bytes as a human-readable string, to one decimal place (rounded half to even, as
+    the float formula did); integer arithmetic, so no size is too large to format."""
+    for unit in ("GB", "MB", "KB"):
+        divisor = SIZE_UNITS[unit]
+        if size_bytes >= divisor:
+            tenths, rest = divmod(size_bytes * 10, divisor)
+            if rest * 2 > divisor or (rest * 2 == divisor and tenths % 2):
+                tenths += 1
+            return f"{tenths // 10}.{tenths % 10} {unit}"
     return f"{size_bytes} B"
 
 
@@ -75,7 +93,7 @@ class FileSizeValidator:
     """Validates file size against a configured maximum."""
 
     def __init__(self, max_size: int | str = MAX_FILE_SIZE) -> None:
-        self.max_bytes = parse_size(max_size)
+        self.max_bytes = parse_size_setting(max_size, "max_file_size")
 
     def validate(self, upload: UploadInput) -> list[ValidationFinding]:
         findings: list[ValidationFinding] = []
