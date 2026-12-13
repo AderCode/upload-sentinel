@@ -51,6 +51,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 - `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.
 - The CLI shows control characters in file names, archive entry names, messages and policy errors as `\xNN`, so a scanned file cannot send escape sequences to the terminal, and with `rich` installed, `[...]` in a name is no longer read as markup.
 - **Breaking:** a policy that gives a key twice is an error; before, the last one won silently, so a second `content` mapping could turn the content checks off.
+- With `block_active_content`, data is recognised as RTF by the header Word accepts (`{\rt` after any ASCII white space and UTF-8 byte order marks), not only by a leading `{\rtf`, so an embedded object in such a file, or in such a part of an Office package (an `altChunk` part), fails like one in a `.rtf`.
 
 ### Added
 

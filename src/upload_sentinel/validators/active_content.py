@@ -171,8 +171,23 @@ _RTF_OBJECT = re.compile(rb"\\obj[a-z]*", re.IGNORECASE)
 CFB_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")
 
 
+# Word reads data as RTF if it starts with "{\rt" after ASCII white space and UTF-8 BOMs. Any
+# mix of white space and BOM bytes is skipped (a superset, so more data is judged as RTF): one
+# character class scans in a single fast pass, where an alternation would be several times
+# slower on a long run.
+_RTF_PAD = rb"[ \t\n\r\f\v\xbb\xbf\xef]*+"
+_RTF_START = re.compile(_RTF_PAD + rb"\{\\rt")
+# A head that ends before it could show that: all padding, perhaps with the start of "{\rt".
+_RTF_UNDECIDED = re.compile(_RTF_PAD + rb"(?:\{(?:\\r?)?)?\Z")
+
+
 def is_rtf(data: bytes, ext: str) -> bool:
-    return ext == ".rtf" or data[:5] == b"{\\rtf"
+    return ext == ".rtf" or _RTF_START.match(data) is not None
+
+
+def may_be_rtf(head: bytes) -> bool:
+    """True if data starting with ``head`` (a cut-off start) could still be RTF."""
+    return _RTF_START.match(head) is not None or _RTF_UNDECIDED.match(head) is not None
 
 
 def rtf_active_content(data: bytes) -> str | None:

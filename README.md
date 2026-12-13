@@ -665,7 +665,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
   - **Not flagged in a PDF:** links and navigation (`/URI`, `/GoTo`, `/GoToR`) and `/OpenAction` itself; an open action that runs JavaScript fails through `/JS`.
   - **Office:** VBA macro projects (found by part name, relationship or content type), Excel 4.0 macro sheets, ActiveX, embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
   - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file.
-  - **RTF:** embedded objects (any `\obj...` control word), and nothing else.
+  - **RTF:** embedded objects (any `\obj...` control word), and nothing else. A file or Office part is RTF if it is named `.rtf` or starts as Word accepts RTF (`{\rt`, after any white space or byte order marks).
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`, or any file that starts with the OLE compound file signature): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
 - **Outside this check:** flat OPC files (an Office document saved as one `.xml` file) and RTF fields and templates. It looks only for the items listed above, so a document sanitiser is still the stronger control.
