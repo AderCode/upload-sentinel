@@ -420,7 +420,7 @@ From Python, pass a scanner from `upload_sentinel.scanners`: `UploadSentinel(sca
 
 **ICAP** (`IcapScanner`): any antivirus or DLP product that speaks ICAP (RFC 3507). The service path is vendor-specific.
 
-- **Passes only** on `ICAP/1.0 204` with no threat header.
+- **Passes only** on `ICAP/1.0 204` with no threat header and no folded header line.
 - **A detection** is a threat header: `X-Infection-Found`, `X-Virus-ID` or `X-Violations-Found`.
 - **Anything else fails the upload,** including a `200` that names no threat.
 - **TLS:** `icaps://` (port 11344 by default) checks the certificate and host name; `ca_file=` adds a private CA. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
@@ -453,7 +453,7 @@ scanner = HttpScanner(
 
 - **No shell:** `argv` is a list, and the program is found on `PATH` once, at start-up.
 - **Exit codes:** 0 is clean and 1 is a detection by default (`clean_exit_codes`, `detected_exit_codes`).
-- **Fails the upload:** any other code, a signal, a timeout, a program that won't start, or a clean exit whose output matches `signature_pattern`.
+- **Fails the upload:** any other code, a signal, a timeout, a program that won't start, or a clean exit whose output matches `signature_pattern` (or, with one set, runs past the 1 MiB that is searched).
 - **Input:** the bytes go to stdin. For scanners that only take a path, `input="file"` is the **one exception to "nothing is written to disk"**: a private temporary file (mode 0600, random name, never the upload's filename) replaces `{file}` in `argv` and is deleted after every scan, whatever the outcome.
 
 ### Bring your own scanner
@@ -668,7 +668,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - When on, it fails:
   - **PDF:** any object using one of the names in `active_content.pdf_names` ([`spec/data/rules.json`](spec/data/rules.json)): JavaScript (`/JavaScript`, `/JS`), launch actions (`/Launch`), embedded files (`/EmbeddedFile`, `/EmbeddedFiles`, `/EF`, `/FileAttachment`), `/GoToE`, `/RichMedia`, XFA forms (`/XFA`), additional actions (`/AA`), and form submit and import actions (`/SubmitForm`, `/ImportData`). Every object is read with pikepdf, object streams included. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
   - **Not flagged in a PDF:** links and navigation (`/URI`, `/GoTo`, `/GoToR`) and `/OpenAction` itself; an open action that runs JavaScript fails through `/JS`.
-  - **Office:** VBA macro projects and their signatures (found by part name, relationship or content type), Excel 4.0 macro and dialog sheets, attached toolbars, ActiveX, embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
+  - **Office:** VBA macro projects and their signatures (found by part name, relationship or content type), Excel 4.0 macro and dialog sheets, attached toolbars, ActiveX, embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails, and so does a part stored in interleaved pieces.
   - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file.
   - **RTF:** embedded objects (any `\obj...` control word), and nothing else. A file or Office part is RTF if it is named `.rtf` or starts as Word accepts RTF (`{\rt`, after any white space or byte order marks).
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`, or any file that starts with the OLE compound file signature): always, since it cannot check them.

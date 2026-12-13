@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import random
 import re
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.models import UploadInput
 from upload_sentinel.textutil import ascii_lower, ascii_upper
@@ -48,13 +48,8 @@ def _validate(name: str) -> list:
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_million_character_name_is_quick_and_linear(shape):
-    times = []
-    for n in (250_000, 500_000, 1_000_000):
-        name = SHAPES[shape](n)
-        start = time.process_time()
-        _validate(name)
-        times.append(time.process_time() - start)
-    assert times[-1] < 0.25, times
+    # Proportional rather than a fixed number of seconds, which a slow CI runner can miss.
+    assert_proportional(_validate, SHAPES[shape](500_000), SHAPES[shape](1_000_000))
 
 
 @pytest.mark.parametrize("shape", SHAPES)

@@ -431,6 +431,12 @@ def write_files() -> None:
         "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
         "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
         "zip_double_ext.zip": make_zip([("ok.txt", b"x"), ("img/shell.php.jpg", b"x")]),
+        "zip_entry_dot_part.zip": make_zip([("a/shell.php/.", b"<?php ?>")]),
+        "zip_entry_dot_parts_mixed.zip": make_zip([("./x.png\\./", b"<?php ?>")]),
+        "zip_entry_no_file_name.zip": make_zip([("./.", b"data")]),
+        "zip_entry_dot_dirs_ok.zip": make_zip(
+            [("docs/./", b""), ("photos.png/", b""), ("docs/a.txt", b"hello")]
+        ),
         "zip_multi_dot_ok.zip": make_zip(
             [("report.final.v2.pdf", b"%PDF-1.4\n%%EOF\n"), ("v1.2.3.txt", b"x")]
         ),
@@ -704,6 +710,8 @@ def build_cases() -> None:
         F,
     )
     case(s, "traversal_dotdot_name", "consecutive dots in a plain name", "a..b.pdf", PDF, F)
+    for i, name in enumerate((". .", ". . .", "a. .b.pdf")):
+        case(s, f"dot_space_name_{i}", f"name {name!r}", name, PDF, F)
     case(s, "separator_only", "directory component without ..", "uploads/a.pdf", PDF, F)
     case(s, "absolute_unix", "absolute path", "/etc/passwd", [t("x")], F)
     case(s, "absolute_windows", "absolute windows path", "C:\\Windows\\a.pdf", PDF, F)
@@ -1423,6 +1431,15 @@ def build_cases() -> None:
         )
         case(s, cid, f"content type {ctype.decode()}, whatever the part is called", "a.docx",
              ooxml(("word/m/x.bin", b"<m/>"), types=typed), AO)  # fmt: skip
+    case(s, "ooxml_part_in_pieces", "a part stored in interleaved pieces", "a.docx",
+         ooxml(("word/x.xml/[0].piece", b"<a>"), ("word/x.xml/[1].last.piece", b"</a>")),
+         AO)  # fmt: skip
+    pieces = [h(make_zip([("[Content_Types].xml/[0].last.piece", ctypes),
+                          ("word/document.xml", body)]).hex())]  # fmt: skip
+    case(s, "ooxml_content_types_in_pieces", "[Content_Types].xml stored in pieces", "a.zip",
+         pieces, AO)  # fmt: skip
+    case(s, "ooxml_piece_lookalike_ok", "a name that only looks like a piece", "a.docx",
+         ooxml(("word/[0].piece.xml", b"<a/>")), AO)  # fmt: skip
     case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
          ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
@@ -2266,6 +2283,23 @@ def build_cases() -> None:
         C,
     )
     case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
+    for i, part in enumerate(("...", ". .", ".. ", ". ")):
+        case(
+            s,
+            f"slip_dot_space_part_{i}",
+            f"entry with a part {part!r}",
+            "a.zip",
+            [h(make_zip([(f"a/{part}/{part}/evil.txt", b"x")]).hex())],
+            C,
+        )
+    case(
+        s,
+        "slip_dot_space_part_nested",
+        "entry with a part '. .' inside a zip inside the zip",
+        "a.zip",
+        [h(make_zip([("in.zip", make_zip([(". ./evil.txt", b"x")]))]).hex())],
+        C,
+    )
     case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
     case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
     case(
@@ -2568,6 +2602,13 @@ def build_cases() -> None:
         [fl("zip_double_ext.zip")],
         C,
     )
+    for name, desc in [
+        ("entry_dot_part", "an entry judged by its last part other than '.'"),
+        ("entry_dot_parts_mixed", "an entry's type from its last real part, mixed separators"),
+        ("entry_no_file_name", "an entry with data and no file name"),
+        ("entry_dot_dirs_ok", "empty directory entries, '.' parts dropped"),
+    ]:
+        case(s, name, desc, "a.zip", [fl(f"zip_{name}.zip")], C)
     case(
         s,
         "multi_dot_entry_ok",

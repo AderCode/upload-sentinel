@@ -17,7 +17,7 @@ import struct
 from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
-from upload_sentinel.textutil import ascii_lower, split_ext
+from upload_sentinel.textutil import ascii_lower, entry_name_parts, split_ext
 from upload_sentinel.validators.office_xml import ooxml_parts_active
 
 if TYPE_CHECKING:
@@ -108,18 +108,26 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     return views
 
 
-def _name_parts(name: str) -> list[str]:
-    """An entry name's parts as extractors resolve it: split on ``/`` and ``\\``, with empty
-    and ``.`` parts dropped (``./a//b`` is ``a/b``)."""
-    return [p for p in re.split(r"[/\\]", name) if p not in ("", ".")]
+# An OPC interleaved piece: a part stored across entries ``part/[0].piece`` to
+# ``part/[n].last.piece``.
+_PIECE = re.compile(r"\[[0-9]+\]\.(?:last\.)?piece")
+
+
+def _is_piece(part: str) -> bool:
+    return _PIECE.fullmatch(ascii_lower(part)) is not None
 
 
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
-    """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
-    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
-    application may open it, so both rule sets apply), else None. Every name an entry goes by
-    counts."""
-    names = {ascii_lower("/".join(_name_parts(v.filename))) for v in name_views(entries)}
+    """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it), whole
+    or in pieces, "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has
+    both (each application may open it, so both rule sets apply), else None. Every name an
+    entry goes by counts."""
+    names = set()
+    for v in name_views(entries):
+        parts = entry_name_parts(v.filename)
+        names.add(ascii_lower("/".join(parts)))
+        if parts and _is_piece(parts[-1]):
+            names.add(ascii_lower("/".join(parts[:-1])))
     ooxml = "[content_types].xml" in names
     odf = "mimetype" in names or "meta-inf/manifest.xml" in names
     if ooxml and odf:
@@ -147,15 +155,17 @@ def zip_active_content(
     """
     if kind in ("odf", "both"):
         for e in entries:
-            parts = _name_parts(e.filename)
+            parts = entry_name_parts(e.filename)
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
         if kind == "odf":
             return None
     for e in entries:
-        parts = _name_parts(e.filename)
+        parts = entry_name_parts(e.filename)
         if not parts:
             continue
+        if _is_piece(parts[-1]):
+            return f"it has a part stored in pieces, which cannot be checked ({e.filename!r})"
         base = ascii_lower(parts[-1])
         folders = {ascii_lower(p) for p in parts[:-1]}
         if base in _MACRO_FILES:
