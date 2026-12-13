@@ -551,6 +551,8 @@ def build_cases() -> None:
     )
     case(s, "null_raw", "raw NUL byte in filename", "a.php\u0000.png", PNG, P)
     case(s, "null_percent", "literal %00 in filename", "a.php%00.png", PNG, P)
+    case(s, "null_percent_one_pass", "%00 is removed in one pass: %%0000 leaves %00",
+         "a.php%%0000.png", PNG, P)  # fmt: skip
     case(
         s,
         "null_disabled",
@@ -1236,12 +1238,20 @@ def build_cases() -> None:
         for name, body in [("a.pdf", first_pdf), *pkg]:
             zf.writestr(zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0)), body)
         zf.comment = first_pdf[first_pdf.rindex(b"startxref") :]
+    padded = io.BytesIO()
+    with zipfile.ZipFile(padded, "w", zipfile.ZIP_STORED) as zf:
+        for name, body in [("a.pdf", first_pdf), *pkg]:
+            zf.writestr(zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0)), body)
+        offset = int(first_pdf[first_pdf.rindex(b"startxref") + 9 :].split()[0])
+        zf.comment = b"startxref\n%030d\n%%%%EOF\n" % offset
     big_pdf = build_pdf(b"<</A (" + b"x" * 500 + b")>>")
     for cid, desc, name, data in (
         ("zip_package_named_rtf", "an Office package named .rtf reads as RTF and ZIP",
          "report.rtf", make_zip(pkg)),
         ("package_that_is_a_pdf", "an Office package whose first entry is a PDF a reader finds",
          "report.docx", polyglot.getvalue()),
+        ("package_that_is_a_pdf_padded", "as above, the startxref offset zero-padded to 30 digits",
+         "report.docx", padded.getvalue()),
         ("zip_of_stored_pdfs_ok", "a ZIP of stored PDFs is judged as a ZIP, the PDFs inside it",
          "papers.zip", make_zip([("a.pdf", first_pdf), ("b.pdf", big_pdf)], compress=False)),
     ):  # fmt: skip
