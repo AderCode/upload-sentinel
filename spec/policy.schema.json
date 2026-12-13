@@ -15,8 +15,8 @@
           "additionalProperties": false,
           "properties": {
             "mode": {"enum": ["allowlist", "blocklist"], "description": "Optional. Given, it needs its list (allowed or blocked). Left out: allowlist mode when allowed is set, otherwise blocklist mode with the built-in dangerous list."},
-            "allowed": {"$ref": "#/$defs/stringList"},
-            "blocked": {"$ref": "#/$defs/stringList"},
+            "allowed": {"$ref": "#/$defs/extensionList"},
+            "blocked": {"$ref": "#/$defs/extensionList"},
             "check_double_extensions": {"type": "boolean", "default": true},
             "check_null_bytes": {"type": "boolean", "default": true}
           },
@@ -213,8 +213,15 @@
     "exitCodes": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
     "verdictValues": {"type": "array", "minItems": 1, "items": {"type": ["string", "integer", "boolean"]}, "description": "Matched by type and value: false is not 0."},
     "stringList": {
-      "type": ["array", "null"],
+      "description": "Given, a list must name something: null or [] is an error, never \"no list\". Leave the key out for no list.",
+      "type": "array",
       "items": {"type": "string", "minLength": 1},
+      "minItems": 1
+    },
+    "extensionList": {
+      "description": "As stringList, each entry one extension such as \".pdf\" or \"pdf\" (a leading dot is added if missing). A pattern, a space or a second dot could never match, so it is an error.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^\\.?[A-Za-z0-9_+-]+$", "not": {"pattern": "\\n"}},
       "minItems": 1
     }
   }
