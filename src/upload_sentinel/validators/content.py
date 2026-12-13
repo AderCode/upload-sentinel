@@ -1187,8 +1187,6 @@ class ContentValidator:
         if depth >= self.max_archive_depth:
             return kind is not None, None  # deeper ZIPs fail archive_nesting
         for e in entries:
-            if e.is_dir():
-                continue
             head, tail = _peek_entry(zf, e)
             inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
@@ -1287,8 +1285,6 @@ class ContentValidator:
             ):
                 continue  # the size and count findings fail it; read nothing more
             for e in level:
-                if e.is_dir():
-                    continue
                 try:
                     head, tail = _peek_entry(zf, e)
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(
