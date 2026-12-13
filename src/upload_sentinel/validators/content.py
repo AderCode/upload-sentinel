@@ -41,6 +41,7 @@ from upload_sentinel.validators.active_content import (
     is_flat_odf,
     is_pdf,
     is_rtf,
+    may_be_rtf,
     name_views,
     package_kind,
     read_entry,
@@ -1219,6 +1220,7 @@ class ContentValidator:
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
                 scannable
+                or (len(head) >= _SIGNATURE_SPAN and may_be_rtf(head))
                 or head[:8] == CFB_SIGNATURE
                 or head[:4] == b"PK\x03\x04"
                 or _has_zip_end_record(tail, functools.partial(_entry_bytes_at, zf, e), e.file_size)

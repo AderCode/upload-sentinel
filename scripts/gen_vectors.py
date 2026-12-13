@@ -1603,6 +1603,17 @@ def build_cases() -> None:
         AO,
     )
     case(s, "rtf_clean", "plain RTF passes", "a.rtf", [t("{\\rtf1\\ansi Hello \\b bold\\b0.}")], AO)
+    rtf_obj = b"1{\\object\\objemb{\\*\\objdata 01}}}"
+    for cid, start, what in (
+        ("rtf_chunk_short_header", b"{\\rt", "starting {\\rt"),
+        ("rtf_chunk_leading_space", b" \r\n{\\rtf", "after white space"),
+        ("rtf_chunk_bom", b"\xef\xbb\xbf{\\rt", "after a UTF-8 BOM"),
+        ("rtf_chunk_long_space", b" " * 40_000 + b"{\\rt", "after 40,000 spaces"),
+    ):
+        case(s, cid, f"an RTF part with an object, {what}", "a.docx",
+             ooxml(("word/afchunk.dat", start + rtf_obj)), AO)  # fmt: skip
+    case(s, "rtf_chunk_not_rtf_ok", "a part starting {\\r1 is not RTF", "a.docx",
+         ooxml(("word/afchunk.dat", b"{\\r" + rtf_obj)), AO)  # fmt: skip
     pdf_js = build_pdf(b"<</S/JavaScript/JS(x)>>")
     case(
         s,
