@@ -4,11 +4,11 @@ and a flat OpenDocument file (one XML file) with scripts fails under block_activ
 from __future__ import annotations
 
 import io
-import time
 import zipfile
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators.active_content import flat_odf_active_content
 
@@ -70,11 +70,9 @@ def test_a_clean_flat_odf_passes_and_other_xml_is_not_one():
 
 
 def test_parsing_a_flat_odf_is_linear():
-    def cpu(n: int) -> float:
+    def make(n: int) -> bytes:
         data = b"<office:document " + NS + b"><office:body>" + b"<p>x</p>" * n
-        data += b"</office:body></office:document>"
-        start = time.process_time()
-        flat_odf_active_content(data, ".fodt")
-        return time.process_time() - start
+        return data + b"</office:body></office:document>"
 
-    assert cpu(200_000) < 3 * max(cpu(100_000), 0.1)
+    small, large = make(100_000), make(200_000)
+    assert_proportional(flat_odf_active_content, small, large, ".fodt")

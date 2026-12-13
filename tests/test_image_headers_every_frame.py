@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import io
 import struct
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel.validators.image_header import image_size
 
 SOS = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00"
@@ -84,11 +84,9 @@ def test_a_subifd_that_points_back_is_unreadable():
     assert image_size(".tif", bytes(data)) is None
 
 
-def _cpu(ext: str, data: bytes) -> float:
-    start = time.process_time()
+def _repeat(data: bytes, ext: str) -> None:
     for _ in range(5):
         image_size(ext, data)
-    return time.process_time() - start
 
 
 @pytest.mark.parametrize("filler", [b"\xff", b"\xff\x00", b"\xff\xd0", b"\xff\xff\x00"])
@@ -96,11 +94,13 @@ def test_reading_scan_data_is_linear(filler):
     def make(n: int) -> bytes:
         return b"\xff\xd8" + sof(16, 16) + SOS + filler * (n // len(filler))
 
-    assert _cpu(".jpg", make(4_000_000)) < 3 * max(_cpu(".jpg", make(2_000_000)), 0.1)
+    small, large = make(2_000_000), make(4_000_000)
+    assert_proportional(_repeat, small, large, ".jpg")
 
 
 def test_reading_webp_chunks_is_linear():
     def make(n: int) -> bytes:
         return _riff(_vp8x(16, 16), *[_chunk(b"XMP ", b"")] * (n // 8))
 
-    assert _cpu(".webp", make(800_000)) < 3 * max(_cpu(".webp", make(400_000)), 0.1)
+    small, large = make(400_000), make(800_000)
+    assert_proportional(_repeat, small, large, ".webp")
