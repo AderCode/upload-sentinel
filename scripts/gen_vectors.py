@@ -1161,6 +1161,26 @@ def build_cases() -> None:
             [h(build_pdf(b"[(" + b"\\(" * 100 + b"]").hex())],
         ),
         (
+            "pdf_index_not_integers",
+            "an /Index array holding a string",
+            pdf_doc(b"<</Index[(a) 0 5]>>"),
+        ),
+        ("pdf_index_comment_ok", "a comment inside an /Index", pdf_doc(b"<</Index[0 %c\n5]>>")),
+        (
+            "pdf_leading_zeros_ok",
+            "a /Length and an /Index count with 5,000 leading zeros",
+            pdf_doc(
+                b"<</Length " + b"0" * 5000 + b"5>>stream\nhello\nendstream",
+                b"<</Index[0 " + b"0" * 5000 + b"5]>>",
+            ),
+        ),
+        ("pdf_open_bracket_at_end", "a '[' still open at the end", [h((build_pdf() + b"[").hex())]),
+        (
+            "pdf_comment_before_endstream",
+            "a comment between stream data of known length and endstream",
+            pdf_doc(b"<</Length 0>>stream\n%c\nendstream"),
+        ),
+        (
             "pdf_comment_wrapped_values",
             "values between comments that look like stream keywords are still values",
             pdf_doc(b"[ %stream\n" + b"0 " * 20 + b"\n%endstream\n]"),
@@ -2208,6 +2228,17 @@ def build_cases() -> None:
         "a name whose raw bytes are UTF-8 for U+202E, without the UTF-8 flag",
         "a.zip",
         [h(raw_utf8.hex())],
+        C,
+    )
+    raw_utf8_stray = make_zip([("phXtoXXXgnp.txt", b"hi")]).replace(
+        b"phXtoXXXgnp", b"ph\xfftoXXXgnp".replace(b"XXX", b"\xe2\x80\xae")
+    )
+    case(
+        s,
+        "raw_utf8_name_with_a_stray_byte",
+        "a raw UTF-8 U+202E in a name that also has a byte that is not UTF-8",
+        "a.zip",
+        [h(raw_utf8_stray.hex())],
         C,
     )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
