@@ -453,7 +453,7 @@ scanner = HttpScanner(
 
 - **No shell:** `argv` is a list, and the program is found on `PATH` once, at start-up.
 - **Exit codes:** 0 is clean and 1 is a detection by default (`clean_exit_codes`, `detected_exit_codes`).
-- **Fails the upload:** any other code, a signal, a timeout, a program that won't start, or a clean exit whose output matches `signature_pattern`.
+- **Fails the upload:** any other code, a signal, a timeout, a program that won't start, or a clean exit whose output matches `signature_pattern` (or, with one set, runs past the 1 MiB that is searched).
 - **Input:** the bytes go to stdin. For scanners that only take a path, `input="file"` is the **one exception to "nothing is written to disk"**: a private temporary file (mode 0600, random name, never the upload's filename) replaces `{file}` in `argv` and is deleted after every scan, whatever the outcome.
 
 ### Bring your own scanner
