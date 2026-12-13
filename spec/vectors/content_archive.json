@@ -223,6 +223,11 @@
       "check": "archive_path_traversal",
       "passed": false,
       "severity": "critical"
+     },
+     {
+      "check": "text_content",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
@@ -280,6 +285,11 @@
      },
      {
       "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "text_content",
       "passed": false,
       "severity": "high"
      }
@@ -401,6 +411,11 @@
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "text_content",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
@@ -453,6 +468,11 @@
      },
      {
       "check": "archive_integrity",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "text_content",
       "passed": false,
       "severity": "high"
      }
@@ -2334,7 +2354,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2388,7 +2408,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2442,7 +2462,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2496,7 +2516,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2550,7 +2570,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2604,7 +2624,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2658,7 +2678,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2712,7 +2732,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2766,7 +2786,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2820,7 +2840,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2869,7 +2889,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2923,7 +2943,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -2972,7 +2992,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3026,7 +3046,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3080,7 +3100,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3134,7 +3154,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3188,7 +3208,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3237,7 +3257,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3448,7 +3468,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -3527,6 +3547,11 @@
       "check": "file_size",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -3600,7 +3625,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {
@@ -5662,6 +5687,11 @@
       "check": "archive_integrity",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "text_content",
+      "passed": false,
+      "severity": "high"
      }
     ]
    }
@@ -5681,7 +5711,7 @@
     }
    },
    "input": {
-    "filename": "notes.txt",
+    "filename": "notes.dat",
     "content_type": null,
     "data": [
      {

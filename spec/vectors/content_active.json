@@ -2029,6 +2029,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": false,
+      "severity": "high"
+     },
+     {
       "check": "active_content",
       "passed": false,
       "severity": "high"
@@ -4156,6 +4161,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "active_content",
       "passed": false,
       "severity": "high"
@@ -4214,6 +4224,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
