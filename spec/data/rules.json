@@ -294,7 +294,10 @@
       "vbaProject",
       "wordVbaData",
       "xlMacrosheet",
-      "xlIntlMacrosheet"
+      "xlIntlMacrosheet",
+      "dialogsheet",
+      "attachedToolbars",
+      "vbaProjectSignature"
     ],
     "macro_content_type_words": [
       "macroenabled",
