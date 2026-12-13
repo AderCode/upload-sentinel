@@ -10,9 +10,13 @@ so it may see more cells than one program would; that only makes it stricter. A 
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.textutil import ascii_lower
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
 _RULES = _spec.rules()["csv_formulas"]
 CSV_EXTENSIONS = frozenset(_RULES["extensions"])
@@ -56,21 +60,43 @@ def _sep_directive(first_line: str) -> str | None:
     return None if rest in _PREFIXES else rest
 
 
+def _pieces(pattern: re.Pattern[str], text: str, size: int = 1 << 16) -> Iterable[str]:
+    """``pattern.split(text)``, split a block of about ``size`` characters at a time, so a file
+    of many short rows or cells is never held as one list of them (that took about 18 times
+    the file's size)."""
+    return pattern.split(text) if len(text) <= size else _blocks(pattern, text, size)
+
+
+def _blocks(pattern: re.Pattern[str], text: str, size: int) -> Iterator[str]:
+    start = 0
+    while len(text) - start > size:
+        match = pattern.search(text, start + size)
+        if match is None:
+            break
+        cut = match.start()
+        if match.group() == "\n" and cut > start and text[cut - 1] == "\r":
+            cut -= 1  # the search began inside a CR LF; the row ends before its CR
+        yield from pattern.split(text[start:cut])
+        start = match.end()
+    yield from pattern.split(text[start:])
+
+
 def formula_cells(data: bytes, limit: int = 5) -> list[tuple[int, int]] | None:
     """(line, cell) positions, counted from 1, of up to ``limit`` cells that start with a
     formula character, after leading spaces, vertical tabs, form feeds and quotes. A lone sign
     or a plain number is not a formula. None if the first line is an unusable ``sep=``."""
     found: list[tuple[int, int]] = []
+    text = _decode(data)
     # Spreadsheets end a row at CR LF, LF or a bare CR.
-    lines = _LINES.split(_decode(data))
-    extra = _sep_directive(lines[0])
+    first_end = _LINES.search(text)
+    extra = _sep_directive(text if first_end is None else text[: first_end.start()])
     if extra is None:
         return None
     separators = (
         re.compile("[" + re.escape(_SEPARATOR_CHARS + extra) + "]") if extra else _SEPARATORS
     )
-    for line_no, line in enumerate(lines, 1):
-        for cell_no, cell in enumerate(separators.split(line), 1):
+    for line_no, line in enumerate(_pieces(_LINES, text), 1):
+        for cell_no, cell in enumerate(_pieces(separators, line), 1):
             cell = cell.lstrip(_CELL_START)
             if len(cell) > 1 and cell[0] in _PREFIXES and not _NUMBER.fullmatch(cell):
                 found.append((line_no, cell_no))
