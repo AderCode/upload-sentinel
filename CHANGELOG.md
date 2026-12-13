@@ -52,6 +52,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 - `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.
 - The CLI shows control characters in file names, archive entry names, messages and policy errors as `\xNN`, so a scanned file cannot send escape sequences to the terminal, and with `rich` installed, `[...]` in a name is no longer read as markup.
 - **Breaking:** a policy that gives a key twice is an error; before, the last one won silently, so a second `content` mapping could turn the content checks off.
+- With `block_active_content`, Office relationship types are compared as URIs (ignoring ASCII case, percent-encoding, a query or fragment, and trailing slashes), and dialog sheet, attached toolbar and VBA project signature relationships fail too. A `Type` or `TargetMode` attribute written in another case or namespace cannot be judged and fails. Ribbon customisations (`customUI`) still pass.
 - A ZIP entry whose local header does not carry the same Info-ZIP Unicode Path names as its central directory record fails `archive_integrity`, like a local header that disagrees on the stored name: readers that walk local headers and readers that use the central directory must agree on what each entry is called.
 
 ### Added
