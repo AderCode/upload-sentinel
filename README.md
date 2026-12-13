@@ -420,7 +420,7 @@ From Python, pass a scanner from `upload_sentinel.scanners`: `UploadSentinel(sca
 
 **ICAP** (`IcapScanner`): any antivirus or DLP product that speaks ICAP (RFC 3507). The service path is vendor-specific.
 
-- **Passes only** on `ICAP/1.0 204` with no threat header.
+- **Passes only** on `ICAP/1.0 204` with no threat header and no folded header line.
 - **A detection** is a threat header: `X-Infection-Found`, `X-Virus-ID` or `X-Violations-Found`.
 - **Anything else fails the upload,** including a `200` that names no threat.
 - **TLS:** `icaps://` (port 11344 by default) checks the certificate and host name; `ca_file=` adds a private CA. Plain `icap://` is unencrypted, so keep that server on a private network, like clamd.
