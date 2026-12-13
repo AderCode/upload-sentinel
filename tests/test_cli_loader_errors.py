@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
 from click.testing import CliRunner
 
+from tests.timing import assert_proportional
 from upload_sentinel.cli import main
 from upload_sentinel.policy import Policy
 
@@ -40,12 +39,18 @@ def test_deeply_nested_policy_file_is_a_clean_cli_error(tmp_path):
         assert isinstance(result.exception, SystemExit)
 
 
-@pytest.mark.parametrize("depth", [20_000, 40_000])
-def test_deeply_nested_yaml_is_a_policy_error_and_quick(depth):
-    start = time.perf_counter()
+def _load_deep(depth: int) -> None:
     with pytest.raises(ValueError, match="Invalid policy: the document is nested too deeply"):
         Policy.from_yaml(_deep(depth))
-    assert time.perf_counter() - start < 2.0
+
+
+def test_deeply_nested_yaml_is_a_policy_error_and_quick():
+    # The loader gives up at a fixed depth, so eight times the nesting costs about the same
+    # (about 0.7 s either way, mostly reaching that depth); one whose work grew with the square
+    # of the nesting would take far more than three times as long. Measured against itself,
+    # fastest of several runs, rather than against a fixed number of seconds that a slow CI
+    # runner can miss (one took 2.04 s for 40,000 levels against a 2.0 s limit).
+    assert_proportional(_load_deep, 5_000, 40_000, factor=3.0)
 
 
 def test_unknown_key_message_escapes_control_characters():
