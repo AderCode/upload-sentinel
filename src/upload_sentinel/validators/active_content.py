@@ -108,12 +108,26 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     return views
 
 
+# An OPC interleaved piece: a part stored across entries ``part/[0].piece`` to
+# ``part/[n].last.piece``.
+_PIECE = re.compile(r"\[[0-9]+\]\.(?:last\.)?piece")
+
+
+def _is_piece(part: str) -> bool:
+    return _PIECE.fullmatch(ascii_lower(part)) is not None
+
+
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
-    """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
-    "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
-    application may open it, so both rule sets apply), else None. Every name an entry goes by
-    counts."""
-    names = {ascii_lower("/".join(entry_name_parts(v.filename))) for v in name_views(entries)}
+    """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it), whole
+    or in pieces, "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has
+    both (each application may open it, so both rule sets apply), else None. Every name an
+    entry goes by counts."""
+    names = set()
+    for v in name_views(entries):
+        parts = entry_name_parts(v.filename)
+        names.add(ascii_lower("/".join(parts)))
+        if parts and _is_piece(parts[-1]):
+            names.add(ascii_lower("/".join(parts[:-1])))
     ooxml = "[content_types].xml" in names
     odf = "mimetype" in names or "meta-inf/manifest.xml" in names
     if ooxml and odf:
@@ -150,6 +164,8 @@ def zip_active_content(
         parts = entry_name_parts(e.filename)
         if not parts:
             continue
+        if _is_piece(parts[-1]):
+            return f"it has a part stored in pieces, which cannot be checked ({e.filename!r})"
         base = ascii_lower(parts[-1])
         folders = {ascii_lower(p) for p in parts[:-1]}
         if base in _MACRO_FILES:

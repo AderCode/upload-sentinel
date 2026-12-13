@@ -1431,6 +1431,15 @@ def build_cases() -> None:
         )
         case(s, cid, f"content type {ctype.decode()}, whatever the part is called", "a.docx",
              ooxml(("word/m/x.bin", b"<m/>"), types=typed), AO)  # fmt: skip
+    case(s, "ooxml_part_in_pieces", "a part stored in interleaved pieces", "a.docx",
+         ooxml(("word/x.xml/[0].piece", b"<a>"), ("word/x.xml/[1].last.piece", b"</a>")),
+         AO)  # fmt: skip
+    pieces = [h(make_zip([("[Content_Types].xml/[0].last.piece", ctypes),
+                          ("word/document.xml", body)]).hex())]  # fmt: skip
+    case(s, "ooxml_content_types_in_pieces", "[Content_Types].xml stored in pieces", "a.zip",
+         pieces, AO)  # fmt: skip
+    case(s, "ooxml_piece_lookalike_ok", "a name that only looks like a piece", "a.docx",
+         ooxml(("word/[0].piece.xml", b"<a/>")), AO)  # fmt: skip
     case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
          ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
