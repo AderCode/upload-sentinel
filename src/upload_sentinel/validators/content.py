@@ -360,7 +360,7 @@ _SVG_HREF_RE = re.compile(
 )
 # An animation that changes an href, and the values it can set.
 _SVG_ANIMATES_HREF_RE = re.compile(
-    rb"attributename[" + _WS + rb"]*=[" + _WS + rb"]*[\"'](?:xlink:)?href[\"']"
+    rb"attributename[" + _WS + rb"]*=[" + _WS + rb"]*[\"'][ ]*(?:xlink:)?href[ ]*[\"']"
 )
 _SVG_ANIMATION_VALUE_RE = re.compile(
     rb"(?<![a-z0-9_.:-])(?:to|from|by|values)["
@@ -1603,9 +1603,12 @@ class ContentValidator:
             threats.append("xml-stylesheet processing instruction")
         ws = ASCII_WHITESPACE.encode("ascii")
         values = [m.group(1) for m in _SVG_HREF_RE.finditer(lowered)]
-        if _SVG_ANIMATES_HREF_RE.search(lowered):
+        # An animation of an href, found and read with character references decoded. Every
+        # animation value in the file is judged: these are byte patterns, not a parser, so the
+        # values are not tied to one element.
+        if _SVG_ANIMATES_HREF_RE.search(decoded):
             values += [
-                v for m in _SVG_ANIMATION_VALUE_RE.finditer(lowered) for v in m.group(1).split(b";")
+                v for m in _SVG_ANIMATION_VALUE_RE.finditer(decoded) for v in m.group(1).split(b";")
             ]
         if any(not v.strip(ws).startswith(b"#") for v in values):
             threats.append("href to external or non-fragment resource")
