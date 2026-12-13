@@ -122,28 +122,34 @@ for finding in result.failed_checks:
 
 ### CLI
 
-Scan a file with an extension allowlist:
+Scan a file (here `document.pdf`) with an extension allowlist:
 
 ```bash
 upload-sentinel scan -e .pdf,.png,.jpg document.pdf
 ```
 
-Scan with a policy file:
+Generate a starter policy, `upload-sentinel.yaml` (leave out `-e` and `-s` to be asked; an existing file is kept unless you add `--force`):
+
+```bash
+upload-sentinel init -e .pdf,.png,.jpg -s 10MB
+```
+
+Scan with that policy:
 
 ```bash
 upload-sentinel scan -p upload-sentinel.yaml document.pdf
-```
-
-Generate a starter policy (it will not replace an existing file unless you add `--force`):
-
-```bash
-upload-sentinel init
 ```
 
 Audit which OWASP controls your policy covers:
 
 ```bash
 upload-sentinel audit -p upload-sentinel.yaml
+```
+
+**Policies with a Content-Type allowlist** (`content_types.allowed`, as in [`examples/policy.yaml`](examples/policy.yaml)) fail every file scanned without `--content-type` (`content_type_allowlist`, high). One `--content-type` value applies to every file in the command, so scan files of different types separately:
+
+```bash
+upload-sentinel scan -p upload-sentinel.yaml --content-type application/pdf document.pdf
 ```
 
 ### Python Library
@@ -176,7 +182,8 @@ else:
 from upload_sentinel import UploadSentinel
 
 sentinel = UploadSentinel.from_policy("upload-sentinel.yaml")  # `upload-sentinel init` writes one
-result = sentinel.validate("uploaded_file.pdf")
+# content_type is needed when the policy has content_types.allowed; without one it is ignored
+result = sentinel.validate("uploaded_file.pdf", content_type="application/pdf")
 print(result.passed)
 ```
 
@@ -258,7 +265,19 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 | `POST /v1/validate` | multipart form, field `file`. Returns the same JSON as `scan --json` (one object). **Always 200 when the request was valid; check `passed`.** |
 | `GET /healthz` | Liveness check, never needs a key. |
 
-Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field (or a part with an empty filename, or one that names its filename more than once or in the `filename*` form). The filename checked is the one the client sent, before the multipart parser shortens a Windows path.
+**Status codes**
+
+- **`401`:** bad or missing API key.
+- **`413`:** the file is larger than the policy's `file_size.max` (default 10MB).
+- **`422`:** no `file` part, more than one, or a part that names its filename more than once or in the `filename*` form.
+- **An empty filename is not a `422`:** it gets `200` with a failing `filename_empty` finding.
+- **The filename checked** is the one the client sent, before the multipart parser shortens a Windows path.
+
+**Send each part's Content-Type** when the policy has `content_types.allowed` (the Docker image's default policy, [`examples/policy.yaml`](examples/policy.yaml), does). A part without one fails `content_type_allowlist` (high).
+
+- **curl** guesses the type from the extension for only a few types, such as `.pdf`, `.png` and `.jpg`; name any other: `-F 'file=@report.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document'`.
+- **python-requests** sends no type unless you give it in a `(name, bytes, type)` tuple: `requests.post(url, headers={"X-API-Key": key}, files={"file": ("resume.pdf", data, "application/pdf")})`.
+- **The Java example below** sets it from `contentType`.
 
 **Safe defaults**
 
@@ -338,7 +357,7 @@ rules:
 ```
 
 - **Write sizes as quoted strings**, such as `"10MB"`. Policies are read the way YAML 1.1 reads numbers, so an unquoted `010` is 8 and `1_000` is 1000.
-- **The Content-Type is checked only against `content_types.allowed`.** Without that list, the type the client sent (`--content-type`, `content_type=`) is not checked at all.
+- **The Content-Type is checked only against `content_types.allowed`.** Without that list, the type the client sent (`--content-type`, `content_type=`) is not checked at all. With it, a file sent without one fails, so the CLI needs `--content-type` and HTTP clients must send each part's type (see [HTTP Service](#http-service-any-language)).
 
 ## Malware Scanning (optional)
 
@@ -610,26 +629,30 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 
 **SVG and image scans are pattern matching, not parsing.**
 - The SVG scan fails event handlers, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read.
-- It errs towards failing, but it is not a parser. Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
+- **It errs towards failing,** so harmless SVGs can fail: text such as ` onset=` in a `<text>` element, or, in an SVG that animates an `href` between `#` fragments, another animation's `by=` value (any `to`, `from`, `by` or `values` that is not a fragment).
+- **It is not a parser.** Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
 **The built-in blocklist is a backstop, not a policy.**
-- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types. The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`. It does not block XML-family files (`.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml`, `.kml`), because Office and OpenDocument packages are made of them; a browser that opens one served from your origin as XML can run script in it. Set an allowlist, and serve uploads as downloads or from another origin.
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
+- The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
+- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
 - Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) passes with a LOW "cannot verify" finding. Allow only extensions you can verify, inspect the content yourself, or set `require_signature` to fail them.
 
 **Content scans mostly follow the file's extension.**
-- Images, SVG and HTML are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
-- Archives are the exception: anything a ZIP reader could open gets the archive checks, whatever it is named (a ZIP renamed `.txt`, or appended to an image). That includes ZIP-based formats such as `.epub` and `.apk`.
+- Images, SVG, HTML and CSV are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
+- **ZIPs are found by their bytes, under any name:** data that starts with a ZIP local file header, or has a ZIP end record in its last 65,557 bytes (where ZIP readers look), gets the archive checks. That covers a ZIP renamed `.txt`, one appended to an image, and ZIP-based formats such as `.epub` and `.apk`.
+- **Other archive formats are found at set positions:** a signature at the start of the file (ISO 9660 images at byte 32,769), or a tar header at any 512-byte boundary in the first 8 KB. [`spec/SPEC.md`](spec/SPEC.md) §4.6 and `uninspected_archive_signatures` in [`spec/data/rules.json`](spec/data/rules.json) give each one.
 
 **Archive checks read ZIPs, three levels deep.**
 - Every entry is decompressed (with a cap) to confirm the size and CRC it declares. Entry names follow the same rules as uploaded names.
 - ZIPs inside, found by their bytes, are opened the same way down to three levels, sharing one size, ratio and entry-count budget. Deeper ZIPs, or another archive format inside, fail `archive_nesting`.
-- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
-- Encrypted entries and compression other than stored or deflate fail.
-- **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format, with a header at any 512-byte boundary in the first 8 KB), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
+- **Some valid ZIPs fail `archive_integrity`:** encrypted entries, compression other than stored or deflate, and stored entries followed by a data descriptor, as streaming writers make them (Go's `zip.Store`, Python's `zipfile` writing to a stream). Deflated entries with a data descriptor pass.
+- **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
 
 **`validate_bytes` cannot cap what you already read.**
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.
@@ -638,24 +661,33 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **Active content in documents is opt-in** (`block_active_content`) and needs pikepdf (`pip install 'upload-sentinel[pdf]'`). Turning it on without pikepdf stops start-up rather than skipping the check.
 - By default a PDF with JavaScript or an embedded file, or an Office file with macros, passes. Real forms, portfolios and spreadsheets use these, which is why it is off.
 - When on, it fails:
-  - **PDF:** JavaScript, launch actions, embedded files (any file specification with `/EF`, file attachment annotations), XFA, additional actions, and form submit and import actions, read with a PDF parser (pikepdf) through every object, object streams included. Links and navigation (`/URI`, `/GoTo`, `/GoToR`) are not flagged. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
-  - **Office:** VBA macro projects (found by part name, relationship or content type), Excel 4.0 macro sheets, ActiveX, embedded OLE objects, macro-enabled documents, templates or objects loaded from elsewhere, and DDE fields and links. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
-  - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file. **RTF:** embedded objects.
-  - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`): always, since it cannot check them.
+  - **PDF:** any object using one of the names in `active_content.pdf_names` ([`spec/data/rules.json`](spec/data/rules.json)): JavaScript (`/JavaScript`, `/JS`), launch actions (`/Launch`), embedded files (`/EmbeddedFile`, `/EmbeddedFiles`, `/EF`, `/FileAttachment`), `/GoToE`, `/RichMedia`, XFA forms (`/XFA`), additional actions (`/AA`), and form submit and import actions (`/SubmitForm`, `/ImportData`). Every object is read with pikepdf, object streams included. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
+  - **Not flagged in a PDF:** links and navigation (`/URI`, `/GoTo`, `/GoToR`) and `/OpenAction` itself; an open action that runs JavaScript fails through `/JS`.
+  - **Office:** VBA macro projects (found by part name, relationship or content type), Excel 4.0 macro sheets, ActiveX, embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails.
+  - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file.
+  - **RTF:** embedded objects (any `\obj...` control word), and nothing else.
+  - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`, or any file that starts with the OLE compound file signature): always, since it cannot check them.
   - **Inside:** a document embedded in an Office file, or held in a ZIP, down to the archive depth limit.
-- It reads PDFs and Office XML with parsers, but it looks only for the items listed above, so a document sanitiser is still the stronger control.
-- With it on, upload-sentinel lowers qpdf's process-wide decoding memory limits (`pikepdf.settings`, Flate among them) to 100 MB per stream, unless they are already lower. This also applies to other code in the same process that uses pikepdf. A PDF with more than 100,000 objects or 1,000,000 values to parse fails rather than being read.
+- **Outside this check:** flat OPC files (an Office document saved as one `.xml` file) and RTF fields and templates. It looks only for the items listed above, so a document sanitiser is still the stronger control.
+- **Very long PDFs can fail.** A PDF with more than 100,000 objects or 1,000,000 values to parse fails rather than being read, and long documents can reach that: a clean PDF of about 650 pages exported by LibreOffice did.
+- With it on, upload-sentinel lowers qpdf's process-wide decoding memory limits (`pikepdf.settings`, Flate among them) to 100 MB per stream, unless they are already lower. This also applies to other code in the same process that uses pikepdf.
 
 **CSV formula injection is opt-in** (`block_csv_formulas`).
 - By default a `.csv` or `.tsv` whose cell starts with `=`, `+`, `-` or `@` passes. A spreadsheet opening it would run that cell as a formula, which can leak data or run commands through DDE.
 - When on, plain numbers like `-1200` pass, but phone numbers like `+1 555 0100` and handles like `@name` at the start of a cell fail, which is why it is off.
 - If you export uploaded data to CSV, also escape cells on the way out, as OWASP recommends.
 
-**Storage is yours to get right.** Store uploads outside the web root, generate your own storage names, serve them from a separate origin with a safe `Content-Type`, and keep filesystem permissions tight. Upload Sentinel documents this but cannot enforce it.
+**Storage and serving are yours to get right.** Upload Sentinel documents these but cannot enforce them.
+- Store uploads outside the web root, generate your own storage names, and keep filesystem permissions tight.
+- **Serve uploads with `X-Content-Type-Options: nosniff`, an explicit `Content-Type` and `Content-Disposition: attachment`,** ideally from a separate origin. A browser may sniff a file served without a Content-Type and render it as HTML. [`content_disposition`](#generate-safe-filenames) builds a safe header value.
 
-**Image size comes from the header, not by decoding.** Images over `content.max_image_pixels` (50 megapixels by default) fail, and so does a header that cannot be read, before anything decodes the image. This does not prove the rest of the file is a valid image.
+**Image size comes from the header, not by decoding.**
+- Images over `content.max_image_pixels` (50 megapixels by default) fail, and so does a header that cannot be read, before anything decodes the image.
+- **What is read:** PNG, the `IHDR` chunk (a second one before the image data is unreadable); GIF, the screen and every frame, so a frame past the screen's edge counts; JPEG, its one frame header (a second one, before or after the first scan, is unreadable); BMP, its header; WebP, the canvas, and every bitstream and animation frame must fit in it; TIFF, the largest page, SubIFDs included, with a tile larger than its page counting as the page's size.
+- This does not prove the rest of the file is a valid image.
 
 **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`). Turning it on without Pillow stops start-up rather than skipping the check.
+- `rewrite_image` keeps only the first frame or page, turns the image upright as its EXIF orientation says, and drops all metadata, ICC colour profiles included, so colours may shift (see [Rewrite Images](#rewrite-images)).
 
 For how these limits line up with OWASP ASVS file-handling requirements, see [docs/asvs-mapping.md](docs/asvs-mapping.md).
 
