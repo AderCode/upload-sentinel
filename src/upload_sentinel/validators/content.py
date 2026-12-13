@@ -277,7 +277,7 @@ def _is_binary_cpio(data: bytes) -> bool:
 
 
 _PDF_TAIL_WINDOW = 1024
-_STARTXREF = re.compile(rb"[\x00\t\n\f\r ]*+([0-9]{1,20})")
+_STARTXREF = re.compile(rb"[\x00\t\n\f\r ]*+([0-9]++)")
 _XREF_START = re.compile(
     rb"[\x00\t\n\f\r ]{0,64}+(?:xref|[0-9]{1,10}[\x00\t\n\f\r ]++[0-9]{1,5}[\x00\t\n\f\r ]++obj)"
 )
@@ -292,7 +292,12 @@ def _pdf_reader_finds_xref(data: bytes) -> bool:
     m = _STARTXREF.match(data, at + len(b"startxref")) if at != -1 else None
     if m is None:
         return False
-    offset = int(m[1][:12])
+    # The whole run of digits, as a reader reads it; leading zeros do not change the value,
+    # and a number this long is past the end of any data.
+    digits = m[1].lstrip(b"0")
+    if len(digits) > 20:
+        return False
+    offset = int(digits or b"0")
     header = data.find(b"%PDF-", 0, 1024)
     return any(
         _XREF_START.match(data, base + offset) is not None
