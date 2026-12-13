@@ -356,7 +356,7 @@ rules:
     max_archive_depth: 3         # levels of ZIPs opened; the upload is level 1
 ```
 
-- **Write sizes as quoted strings**, such as `"10MB"`. Policies are read the way YAML 1.1 reads numbers, so an unquoted `010` is 8 and `1_000` is 1000.
+- **Write numbers as plain decimals**, such as `10` or `2.5`, and sizes as bytes or a quoted string such as `"10MB"`. YAML 1.1 would read `010` as 8, `0x10` as 16 and `1:00:00` as 3600, so a number written in octal, hex, binary or base 60, or with underscores (`1_000`), anywhere in a policy, is an error. Quote it if you meant text.
 - **The Content-Type is checked only against `content_types.allowed`.** Without that list, the type the client sent (`--content-type`, `content_type=`) is not checked at all. With it, a file sent without one fails, so the CLI needs `--content-type` and HTTP clients must send each part's type (see [HTTP Service](#http-service-any-language)).
 
 ## Malware Scanning (optional)
@@ -637,7 +637,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **The built-in blocklist is a backstop, not a policy.**
 - With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
 - The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
-- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
+- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rdf`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
@@ -654,9 +654,10 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **Archive checks read ZIPs, three levels deep.**
 - Every entry is decompressed (with a cap) to confirm the size and CRC it declares. Entry names follow the same rules as uploaded names.
 - ZIPs inside, found by their bytes, are opened the same way down to three levels, sharing one size, ratio and entry-count budget. Deeper ZIPs, or another archive format inside, fail `archive_nesting`.
-- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
+- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. Entries with a text extension (`.txt`, `.csv`, `.json`, ...) must hold text, as uploads must. Other entries without a signature are not type-checked.
 - **Some valid ZIPs fail `archive_integrity`:** encrypted entries, compression other than stored or deflate, and stored entries followed by a data descriptor, as streaming writers make them (Go's `zip.Store`, Python's `zipfile` writing to a stream). Deflated entries with a data descriptor pass.
 - **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+- **A few uncompressed TIFFs fail `content_not_inspected`:** a small share, mostly synthetic or very dark images from some writers, can be taken for a raw LZMA stream, which is not parsed.
 
 **`validate_bytes` cannot cap what you already read.**
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.

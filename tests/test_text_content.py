@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import codecs
+import io
+import zipfile
 
 import pytest
 
@@ -94,3 +96,41 @@ def test_uninspected_archive_is_reported_once():
     # A gzip stream named .txt is already refused as an archive; no second finding.
     result = S.validate_bytes(b"\x1f\x8b\x08\x00" + b"\x00" * 16, "a.txt")
     assert [f.check for f in result.findings if not f.passed] == ["content_not_inspected"]
+
+
+def _zip(*entries: tuple[str, bytes], method: int = zipfile.ZIP_DEFLATED) -> bytes:
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", method) as f:
+        for name, data in entries:
+            f.writestr(name, data)
+    return b.getvalue()
+
+
+Z = UploadSentinel(allowed_extensions=[".zip"])
+
+
+def _mistyped(data: bytes) -> bool:
+    found = [f for f in Z.validate_bytes(data, "a.zip").findings if not f.passed]
+    return "archive_type_mismatch" in {f.check for f in found}
+
+
+@pytest.mark.parametrize("kind", sorted(set(BINARIES) - {"zip"}))  # a broken ZIP: integrity
+def test_binary_entry_named_as_text_fails(kind):
+    assert _mistyped(_zip(("docs/readme.txt", BINARIES[kind])))
+    assert _mistyped(_zip(("inner.zip", _zip(("data.csv", BINARIES[kind])))))
+
+
+def test_nul_far_into_a_large_entry_fails():
+    log = b"line of log text\n" * 50_000 + b"\x00"
+    assert _mistyped(_zip(("big.log", log), method=zipfile.ZIP_STORED))
+
+
+@pytest.mark.parametrize("kind", sorted(TEXTS))
+def test_text_entry_passes(kind):
+    assert not _mistyped(_zip(("notes.md", TEXTS[kind])))
+
+
+def test_utf16_entry_split_across_reads_passes():
+    # Four-byte characters after a two-byte mark: one straddles every 64 KiB read.
+    text = codecs.BOM_UTF16_LE + ("\U0001f600" * 70_000).encode("utf-16-le")
+    assert not _mistyped(_zip(("emoji.txt", text)))
