@@ -1597,6 +1597,27 @@ def build_cases() -> None:
         CF,
     )
     case(s, "txt_not_checked", "only .csv and .tsv are checked", "a.txt", [t("=1+1\n")], CF)
+    case(s, "doubled_quote", 'a formula after ""', "a.csv", [t('a,""=1+1\n')], CF)
+    case(s, "vertical_tab", "a formula after a vertical tab", "a.csv", [t("a,\x0b=1+1\n")], CF)
+    case(s, "sep_line", "a cell after a sep= separator", "a.csv", [t("sep=~\na~=1+1\n")], CF)
+    case(s, "sep_line_ok", "data with a sep= separator", "a.csv", [t("sep=~\nrent~-1200\n")], CF)
+    case(s, "sep_line_formula", "sep= names a formula character", "a.csv", [t("sep==\na=b\n")], CF)
+    case(s, "sep_line_long", "sep= names several characters", "a.csv", [t("sep=~~\na\n")], CF)
+    case(
+        s,
+        "non_ascii_digits",
+        "a sign before non-ASCII digits is not a number",
+        "a.csv",
+        [h("612c2d" + "\u0661\u0662".encode().hex())],
+        CF,
+    )
+    case(s, "number_quote_then_space_ok", "a number, a quote, then a space", "a.csv",
+         [t('a,"-1" \n')], CF)  # fmt: skip
+    case(s, "number_space_then_quote", "a number, a space, then a quote", "a.csv",
+         [t('a,-1 "\n')], CF)  # fmt: skip
+    case(s, "number_nbsp", "a no-break space after a number is not white space", "a.csv",
+         [h("612c2d31" + "\u00a0".encode().hex())], CF)  # fmt: skip
+    case(s, "number_exponent_ok", "a signed exponent", "a.csv", [t("a,-1.5E+3\n")], CF)
     case(
         s,
         "off_by_default",
