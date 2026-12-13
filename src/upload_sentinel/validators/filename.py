@@ -15,7 +15,14 @@ import re
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ascii_lower, ascii_upper, basename, split_ext, utf8_len
+from upload_sentinel.textutil import (
+    ascii_lower,
+    ascii_upper,
+    basename,
+    is_parent_part,
+    split_ext,
+    utf8_len,
+)
 
 OWASP_REF = "Filename Safety"
 
@@ -149,6 +156,16 @@ class FilenameValidator:
                     passed=False,
                     details=f"Found traversal pattern: {pattern}",
                 )
+        # A name with a separator fails below; one without is a single part.
+        if is_parent_part(filename):
+            return ValidationFinding(
+                check="path_traversal",
+                severity=ValidationSeverity.CRITICAL,
+                message=f"Path traversal attempt detected in filename: '{quoted(filename)}'",
+                owasp_reference=OWASP_REF,
+                passed=False,
+                details="The name refers to the parent folder.",
+            )
         if "/" in filename or "\\" in filename:
             return ValidationFinding(
                 check="path_traversal",
