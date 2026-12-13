@@ -636,7 +636,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **The built-in blocklist is a backstop, not a policy.**
 - With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
 - The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
-- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
+- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rdf`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
@@ -653,6 +653,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
 - **Some valid ZIPs fail `archive_integrity`:** encrypted entries, compression other than stored or deflate, and stored entries followed by a data descriptor, as streaming writers make them (Go's `zip.Store`, Python's `zipfile` writing to a stream). Deflated entries with a data descriptor pass.
 - **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+- **A few uncompressed TIFFs fail `content_not_inspected`:** a small share, mostly synthetic or very dark images from some writers, can be taken for a raw LZMA stream, which is not parsed.
 
 **`validate_bytes` cannot cap what you already read.**
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.
