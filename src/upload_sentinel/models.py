@@ -36,6 +36,17 @@ class UploadInput:
     size: int = -1
 
     def __post_init__(self) -> None:
+        # Checked here, so a wrong type fails with a clear message, not deep inside a check.
+        if not isinstance(self.data, (bytes, bytearray)):
+            raise TypeError(f"data must be bytes, not {type(self.data).__name__}")
+        if not isinstance(self.filename, str):
+            raise TypeError(f"filename must be a str, not {type(self.filename).__name__}")
+        if self.content_type is not None and not isinstance(self.content_type, str):
+            raise TypeError(
+                f"content_type must be a str or None, not {type(self.content_type).__name__}"
+            )
+        if not isinstance(self.size, int) or isinstance(self.size, bool):
+            raise TypeError(f"size must be an int, not {type(self.size).__name__}")
         if self.size < 0:
             self.size = len(self.data)
 
