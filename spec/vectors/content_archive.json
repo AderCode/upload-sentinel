@@ -5996,6 +5996,65 @@
    }
   },
   {
+   "id": "content_archive/dangerous_embedded_xlsm",
+   "description": "a macro-enabled workbook inside an Office package is a dangerous entry",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "file": "files/docx_embedded_xlsm.docx"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_dangerous_contents",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_archive/dangerous_upper",
    "description": "dangerous extension, uppercase",
    "policy": {

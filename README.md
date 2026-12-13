@@ -611,7 +611,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
 **The built-in blocklist is a backstop, not a policy.**
-- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, Windows-launchable files and HTML-like types. It does not block XML-family files (`.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml`, `.kml`), because Office and OpenDocument packages are made of them; a browser that opens one served from your origin as XML can run script in it. Set an allowlist, and serve uploads as downloads or from another origin.
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types. The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`. It does not block XML-family files (`.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml`, `.kml`), because Office and OpenDocument packages are made of them; a browser that opens one served from your origin as XML can run script in it. Set an allowlist, and serve uploads as downloads or from another origin.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
