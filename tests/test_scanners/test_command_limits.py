@@ -17,7 +17,7 @@ import pytest
 
 from upload_sentinel.policy import Policy
 from upload_sentinel.scanners import ScanError
-from upload_sentinel.scanners.command import CommandScanner
+from upload_sentinel.scanners.command import MAX_OUTPUT, CommandScanner
 
 PY = sys.executable
 
@@ -63,6 +63,27 @@ class TestOutput:
             signature_pattern=r": (.+) FOUND$",
         )
         assert late.scan(b"x") == ["exit code 1"]
+
+    def test_a_clean_exit_with_output_past_the_cap_raises_when_names_are_searched(self):
+        late = script(
+            "import sys\n"
+            "sys.stdout.write('x' * (2 << 20) + '\\nstream: Evil FOUND\\n')\n"
+            "sys.exit(0)",
+            signature_pattern=r": (.+) FOUND$",
+        )
+        with pytest.raises(ScanError, match="output"):
+            late.scan(b"x")
+
+    def test_a_clean_exit_with_output_just_at_the_cap_is_clean(self):
+        exact = script(
+            f"import sys\nsys.stdout.write('x' * {MAX_OUTPUT})\nsys.exit(0)",
+            signature_pattern=r": (.+) FOUND$",
+        )
+        assert exact.scan(b"x") == []
+
+    def test_a_clean_exit_with_long_output_is_clean_when_names_are_not_searched(self):
+        long = script("import sys\nsys.stdout.write('x' * (2 << 20))\nsys.exit(0)")
+        assert long.scan(b"x") == []
 
 
 @pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX")
