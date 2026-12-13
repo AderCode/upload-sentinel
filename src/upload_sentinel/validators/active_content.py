@@ -17,7 +17,7 @@ import struct
 from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
-from upload_sentinel.textutil import ascii_lower, split_ext
+from upload_sentinel.textutil import ascii_lower, entry_name_parts, split_ext
 from upload_sentinel.validators.office_xml import ooxml_parts_active
 
 if TYPE_CHECKING:
@@ -41,8 +41,8 @@ _MACRO_PACKAGES = frozenset(_RULES["macro_package_extensions"])
 _ODF_SCRIPT_FOLDERS = frozenset(_RULES["odf_script_folders"])
 
 
-def _unicode_path_names(extra: bytes) -> list[str]:
-    """Names in Info-ZIP Unicode Path extra fields (0x7075: version, CRC-32, UTF-8 name).
+def unicode_path_bytes(extra: bytes) -> list[bytes]:
+    """The raw names in Info-ZIP Unicode Path extra fields (0x7075: version, CRC-32, UTF-8 name).
 
     Read here rather than taken from zipfile, which applies the field on some Python versions
     and not others. The CRC is not checked: an extractor that ignores it would use the name.
@@ -52,9 +52,13 @@ def _unicode_path_names(extra: bytes) -> list[str]:
         kind, size = struct.unpack_from("<HH", extra, i)
         body = extra[i + 4 : i + 4 + size]
         if kind == 0x7075 and len(body) > 5:
-            names.append(body[5:].decode("utf-8", "replace"))
+            names.append(body[5:])
         i += 4 + size
     return names
+
+
+def _unicode_path_names(extra: bytes) -> list[str]:
+    return [name.decode("utf-8", "replace") for name in unicode_path_bytes(extra)]
 
 
 # A well-formed UTF-8 sequence of two to four bytes: a name with one can show characters that
@@ -104,18 +108,12 @@ def name_views(entries: list[zipfile.ZipInfo]) -> list[zipfile.ZipInfo]:
     return views
 
 
-def _name_parts(name: str) -> list[str]:
-    """An entry name's parts as extractors resolve it: split on ``/`` and ``\\``, with empty
-    and ``.`` parts dropped (``./a//b`` is ``a/b``)."""
-    return [p for p in re.split(r"[/\\]", name) if p not in ("", ".")]
-
-
 def package_kind(entries: list[zipfile.ZipInfo]) -> str | None:
     """ "ooxml" if the ZIP has ``[Content_Types].xml`` (Office opens nothing without it),
     "odf" if it has ``mimetype`` or ``META-INF/manifest.xml``, "both" if it has both (each
     application may open it, so both rule sets apply), else None. Every name an entry goes by
     counts."""
-    names = {ascii_lower("/".join(_name_parts(v.filename))) for v in name_views(entries)}
+    names = {ascii_lower("/".join(entry_name_parts(v.filename))) for v in name_views(entries)}
     ooxml = "[content_types].xml" in names
     odf = "mimetype" in names or "meta-inf/manifest.xml" in names
     if ooxml and odf:
@@ -143,13 +141,13 @@ def zip_active_content(
     """
     if kind in ("odf", "both"):
         for e in entries:
-            parts = _name_parts(e.filename)
+            parts = entry_name_parts(e.filename)
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
         if kind == "odf":
             return None
     for e in entries:
-        parts = _name_parts(e.filename)
+        parts = entry_name_parts(e.filename)
         if not parts:
             continue
         base = ascii_lower(parts[-1])

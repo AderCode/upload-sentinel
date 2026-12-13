@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Upload Sentinel policy",
-  "description": "Language-neutral definition of a policy file (YAML or JSON). Every implementation must reject whatever this schema rejects; unknown keys are errors so a typo can never silently disable a control.",
+  "description": "Language-neutral definition of a policy file (YAML or JSON). Every implementation must reject whatever this schema rejects; unknown keys are errors so a typo can never silently disable a control. Numbers must be plain decimals: in YAML, an unquoted number written in octal (010), hex (0x10), binary (0b10), base 60 (1:00:00) or with underscores (1_000) is also an error (spec/SPEC.md section 3), which a schema over the parsed document cannot see.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -44,7 +44,7 @@
           "additionalProperties": false,
           "properties": {
             "max": {
-              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated). Absent or null means the default, 10 MB; the size check always runs. At most 2^53 bytes (limits.max_size_setting); the schema bounds a string only by its digits, and an implementation rejects any larger value when it loads the policy.",
+              "description": "Maximum size: a positive integer (bytes) or a string such as \"10MB\" (units B, KB, MB, GB, case-insensitive; binary multiples; value may be decimal; result truncated). An integer must be written as a plain decimal; quote a size with a unit. Absent or null means the default, 10 MB; the size check always runs. At most 2^53 bytes (limits.max_size_setting); the schema bounds a string only by its digits, and an implementation rejects any larger value when it loads the policy.",
               "default": 10485760,
               "oneOf": [
                 {"type": "integer", "exclusiveMinimum": 0, "maximum": 9007199254740992},
