@@ -72,3 +72,14 @@ def test_telling_kinds_apart_does_not_grow_with_the_file():
 
     small, large = shape(1_000_000), shape(2_000_000)
     assert _kinds_cpu(large) < 3 * max(_kinds_cpu(small), 0.1)
+
+
+@pytest.mark.parametrize("width", [1, 13, 30])
+def test_the_startxref_offset_is_read_whole_however_it_is_padded(width):
+    pdf = build_pdf()
+    at = pdf.rindex(b"startxref")
+    offset = int(pdf[at + 9 :].split()[0])
+    tail = b"startxref\n" + b"%0*d" % (width, offset) + b"\n%%EOF\n"
+    data = _zip(("a.pdf", pdf), ("[Content_Types].xml", TYPES), comment=tail)
+    found = _active(data, "report.docx")
+    assert len(found) == 1 and not found[0].passed and "more than one kind" in found[0].message
