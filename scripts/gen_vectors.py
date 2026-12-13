@@ -1723,6 +1723,27 @@ def build_cases() -> None:
         [h(make_zip([("photo.jpg", make_zip([("shell.php", b"x")]))]).hex())],
         C,
     )
+    for cid, name in [
+        ("nested_in_directory_entry", "inner/"),
+        ("nested_in_backslash_entry", "inner\\"),
+    ]:
+        case(
+            s,
+            cid,
+            f"a zip held by an entry named {name!r} is opened",
+            "a.zip",
+            [h(make_zip([(name, make_zip([("shell.php", b"x")]))]).hex())],
+            C,
+        )
+    for cid, byte in [("cp437_control_name", b"\x01"), ("cp437_del_name", b"\x7f")]:
+        named = make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc" + byte + b"ef")
+        case(s, cid, f"CP437 byte {byte!r} in a name is a control character", "a.zip",
+             [h(named.hex())], C)  # fmt: skip
+    flagged = bytearray(make_zip([("abcdef.txt", b"x")]).replace(b"abcdef", b"abc\xffef"))
+    for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        flagged[flagged.find(sig) + at + 1] |= 0x08  # flag bit 11: the name is UTF-8
+    case(s, "utf8_flag_invalid_name", "a name flagged UTF-8 that is not", "a.zip",
+         [h(bytes(flagged).hex())], C)  # fmt: skip
     case(
         s,
         "nested_gzip",
