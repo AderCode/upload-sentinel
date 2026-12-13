@@ -36,7 +36,12 @@ Not in scope:
 
 ## Defence in depth
 
-Upload Sentinel is one layer. Even with it, store uploads outside the web root, serve them from a separate origin with a safe `Content-Type`, generate your own storage names, and scan with an antivirus engine where your risk calls for it.
+Upload Sentinel is one layer. Even with it:
+
+- **Store** uploads outside the web root, under storage names you generate.
+- **Serve** them from a separate origin, with an explicit `Content-Type`, `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment` (`upload_sentinel.sanitizers.content_disposition` builds a safe value). A browser may sniff a file served without a Content-Type and render it as HTML.
+- **Scan** with an antivirus engine where your risk calls for it.
+- **Read the README's [Limitations](README.md#limitations)** for what each check does not cover.
 
 ## Supported versions
 
