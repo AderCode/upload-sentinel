@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationResult
-from upload_sentinel.policy import Policy
+from upload_sentinel.policy import Policy, normalize_extensions
 from upload_sentinel.validators.content import (
     MAX_ARCHIVE_DEPTH,
     MAX_ARCHIVE_ENTRIES,
@@ -217,6 +217,24 @@ def _command_scanner(policy: Policy, options: dict[str, object]) -> Scanner:
     return CommandScanner(**(policy.malware_command or {}), **options)  # type: ignore[arg-type]
 
 
+def _option_list(name: str, value: Sequence[str] | None) -> list[str] | None:
+    """None turns the list off; anything else must be a non-empty list of strings (extensions
+    checked and given their dot). An empty list is refused rather than read as "off", and so is
+    a bare string, which would otherwise be read one character at a time."""
+    if value is None:
+        return None
+    if isinstance(value, (str, bytes, bytearray)):
+        raise TypeError(f"{name} must be a list of strings, not a single {type(value).__name__}")
+    entries = list(value)
+    if not entries or not all(isinstance(e, str) for e in entries):
+        raise ValueError(f"{name} must be a non-empty list of strings, or None")
+    if name.endswith("_extensions"):
+        return normalize_extensions(name, entries, allow_empty=True)
+    if "" in entries:
+        raise ValueError(f"{name} must not hold an empty string")
+    return entries
+
+
 class UploadSentinel:
     """Main validation engine.
 
@@ -277,18 +295,21 @@ class UploadSentinel:
 
         # Extension validation (OWASP: Extension Validation). Always on: without an allowlist,
         # the built-in dangerous list (plus any blocked_extensions) is the blocklist.
+        allowed = _option_list("allowed_extensions", allowed_extensions)
+        blocked = _option_list("blocked_extensions", blocked_extensions)
+        content_types = _option_list("allowed_content_types", allowed_content_types)
         self._validators.append(
             ExtensionValidator(
-                allowed=list(allowed_extensions) if allowed_extensions else None,
-                blocked=list(blocked_extensions) if blocked_extensions else None,
+                allowed=allowed,
+                blocked=blocked,
                 check_double_extensions=check_double_extensions,
                 check_null_bytes=check_null_bytes,
             )
         )
 
         # Content-Type validation (OWASP: Content-Type Validation)
-        if allowed_content_types:
-            self._validators.append(ContentTypeValidator(allowed=list(allowed_content_types)))
+        if content_types:
+            self._validators.append(ContentTypeValidator(allowed=content_types))
 
         # File size validation (OWASP: Upload and Download Limits). Always on: 10 MB by default.
         if max_file_size is None:
