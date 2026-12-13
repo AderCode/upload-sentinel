@@ -413,7 +413,7 @@ class TestFalsePositives:
         usize,
         crc,
         method=8,
-        name=b"a.txt",
+        name=b"a.bin",
         cd_csize=None,
         descriptor="default",
         flags=0x8,
@@ -450,7 +450,7 @@ class TestFalsePositives:
 
         content = b"hello world " * 50
         data = self._descriptor_zip(self._deflate(content), len(content), zlib.crc32(content))
-        assert zipfile.ZipFile(io.BytesIO(data)).read("a.txt") == content
+        assert zipfile.ZipFile(io.BytesIO(data)).read("a.bin") == content
         assert not self._failed(data)
 
     def test_a_hidden_header_after_the_deflate_stream_is_not_accepted(self):
@@ -465,7 +465,7 @@ class TestFalsePositives:
         )
         # the directory claims the compressed data runs to the end of the hidden entry
         data = self._descriptor_zip(real + hidden, len(content), zlib.crc32(content))
-        assert zipfile.ZipFile(io.BytesIO(data)).read("a.txt") == content
+        assert zipfile.ZipFile(io.BytesIO(data)).read("a.bin") == content
         assert self._failed(data) == ["archive_integrity"]
 
     def test_a_stored_entry_with_a_descriptor_is_not_accepted(self):
