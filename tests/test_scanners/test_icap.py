@@ -137,6 +137,17 @@ class TestVerdicts:
         names = IcapScanner(s.url).scan(b"x")
         assert names and all(isinstance(n, str) for n in names)
 
+    @pytest.mark.parametrize("fold", [b" ", b"\t", b" \t", b"\t "], ids=repr)
+    def test_a_204_with_a_folded_header_line_raises(self, fake, fold):
+        reply = b'ICAP/1.0 204 No Content\r\nISTag: "t1"\r\n' + fold + b"X-Virus-ID: EICAR\r\n\r\n"
+        with pytest.raises(ScanError):
+            IcapScanner(fake(reply).url, timeout=2).scan(b"x")
+
+    @pytest.mark.parametrize("fold", [b" ", b"\t"], ids=repr)
+    def test_a_200_with_folded_threat_lines_is_still_a_detection(self, fake, fold):
+        s = fake(threat(b"X-Violations-Found: 1\r\n" + fold + b"upload\r\n" + fold + b"EICAR"))
+        assert IcapScanner(s.url).scan(b"x")
+
     @pytest.mark.parametrize(
         "reply",
         [

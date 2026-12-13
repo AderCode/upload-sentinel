@@ -12,7 +12,8 @@ arguments, and the file is deleted after every scan, whatever happened.
 
 The program sees only a minimal environment (``PATH``, ``HOME``, locale and temporary-directory
 variables) plus any names in ``pass_env``, so the service's API keys and passwords never reach
-it. Its output is read as it arrives and only the first ``MAX_OUTPUT`` bytes are kept. On POSIX
+it. Its output is read as it arrives and only the first ``MAX_OUTPUT`` bytes are kept; with a
+``signature_pattern``, a clean exit with more output than that raises. On POSIX
 it runs in its own process group, which is killed when the scan ends, so a helper it started
 cannot outlive the scan.
 """
@@ -156,7 +157,8 @@ class CommandScanner:
         names = (*BASE_ENV, *self.pass_env)
         return {name: os.environ[name] for name in names if name in os.environ}
 
-    def _run(self, argv: list[str], data: bytes | None) -> tuple[int, bytes]:
+    def _run(self, argv: list[str], data: bytes | None) -> tuple[int, bytes, bool]:
+        """The exit code, the first ``MAX_OUTPUT`` bytes of output, and whether there was more."""
         try:
             proc = subprocess.Popen(  # noqa: S603 - no shell; argv comes from the policy
                 argv,
@@ -169,13 +171,17 @@ class CommandScanner:
         except OSError as exc:
             raise ScanError(f"the scanner program could not run: {type(exc).__name__}") from exc
         kept = bytearray()
+        dropped = [False]
         stdout, stdin = proc.stdout, proc.stdin
         if stdout is None:  # pragma: no cover - always a pipe, as requested above
             raise ScanError("the scanner's output could not be read")
 
         def read() -> None:
             while chunk := stdout.read(65536):
-                kept.extend(chunk[: max(0, MAX_OUTPUT - len(kept))])  # the rest is dropped
+                room = max(0, MAX_OUTPUT - len(kept))
+                kept.extend(chunk[:room])  # the rest is dropped
+                if len(chunk) > room:
+                    dropped[0] = True
 
         def write() -> None:
             # The program may stop reading early; its exit code still decides.
@@ -205,7 +211,7 @@ class CommandScanner:
                         pipe.close()
         if any(t.is_alive() for t in threads):
             raise ScanError("the scanner's output did not end after it exited")
-        return code, bytes(kept)
+        return code, bytes(kept), dropped[0]
 
     def _wait(self, proc: subprocess.Popen[bytes]) -> int:
         """The exit code. Whether the program exits or times out, its process group is killed
@@ -238,7 +244,7 @@ class CommandScanner:
             with contextlib.suppress(OSError):
                 proc.kill()
 
-    def _verdict(self, code: int, output: bytes) -> list[str]:
+    def _verdict(self, code: int, output: bytes, dropped: bool) -> list[str]:
         names = []
         if self.pattern is not None:
             text = output.decode("utf-8", "replace").replace("\r\n", "\n")
@@ -246,6 +252,11 @@ class CommandScanner:
         if code in self.clean:
             if names:
                 raise ScanError("the scanner exited clean but named a signature")
+            if self.pattern is not None and dropped:
+                # Names are searched for; output that was not kept cannot be shown to have none.
+                raise ScanError(
+                    f"the scanner exited clean but its output was over {MAX_OUTPUT:,} bytes"
+                )
             return []
         if code in self.detected:
             return names or [f"exit code {code}"]
