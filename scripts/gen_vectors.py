@@ -2774,6 +2774,29 @@ def build_cases() -> None:
         [t("<?xml version='1.0' encoding='ISO-8859-1'?>" + SV.format("<rect/>"))],
         SVGC,
     )
+    for cid, desc, text in [
+        (
+            "encoding_in_comment_first",
+            "the first declaration counts, even in a comment",
+            '<!-- <?xml encoding="utf-7"?> --><?xml version="1.0" encoding="utf-8"?>',
+        ),
+        (
+            "encoding_not_at_start",
+            "a declaration after other markup counts",
+            '<svg xmlns="http://www.w3.org/2000/svg"/><?xml encoding="utf-7"?>',
+        ),
+        (
+            "encoding_word_end",
+            "a longer word ending in encoding counts",
+            '<?xml version="1.0" xencoding="utf-7"?>',
+        ),
+        (
+            "encoding_mixed_quotes_ok",
+            "either quote closes the value",
+            '<?xml version="1.0" encoding="utf-8\'?>',
+        ),
+    ]:
+        case(s, cid, desc, "a.svg", [t(text + SV.format("<rect/>"))], SVGC)
     case(
         s,
         "script_upper",
