@@ -20,7 +20,7 @@ from upload_sentinel.validators.content import (
     check_limit,
     check_pixel_limit,
 )
-from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size
+from upload_sentinel.validators.file_size import MAX_FILE_SIZE, parse_size_setting
 
 _SECTION_KEYS: dict[str, set[str]] = {
     "extensions": {"mode", "allowed", "blocked", "check_double_extensions", "check_null_bytes"},
@@ -88,13 +88,34 @@ def _bool(section: dict, key: str, default: bool) -> bool:  # type: ignore[type-
     return value
 
 
-def _str_list(where: str, value: object) -> list[str] | None:
-    """None if absent; otherwise a non-empty list of non-empty strings."""
-    if value is None:
+def _str_list(section: dict, key: str, where: str) -> list[str] | None:  # type: ignore[type-arg]
+    """None if the key is absent; otherwise a non-empty list of non-empty strings. A key that
+    is present but empty (null) is an error: it reads like a list but would turn the check off."""
+    if key not in section:
         return None
+    value = section[key]
     if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
         raise ValueError(f"Invalid policy: {where} must be a non-empty list of non-empty strings")
     return value
+
+
+# One extension, as split_ext produces it: ".pdf" or "pdf", nothing that could never match.
+_EXTENSION = re.compile(r"\.?[A-Za-z0-9_+-]+")
+
+
+def normalize_extensions(
+    where: str, extensions: list[str], *, allow_empty: bool = False
+) -> list[str]:
+    """Each entry with a leading dot added if missing. An entry that no file's extension could
+    ever equal (a pattern, a space, a second dot) is an error rather than a silent no-op. With
+    allow_empty (the Python API), "" stays "" and stands for a name with no extension."""
+    bad = [e for e in extensions if not (_EXTENSION.fullmatch(e) or (allow_empty and e == ""))]
+    if bad:
+        raise ValueError(
+            f"{where}: {bad[0]!r} is not an extension; use one extension per entry, such as "
+            "'.pdf' (letters, digits, '_', '+' and '-' after an optional dot)"
+        )
+    return [e if e.startswith(".") or not e else f".{e}" for e in extensions]
 
 
 MAX_MALWARE_TIMEOUT = 86400  # one day; keeps the value inside what sockets and YARA accept
@@ -460,7 +481,7 @@ class Policy:
                 f"Invalid policy: rules.extensions.{other} is not valid with mode: {mode}"
             )
         key = "allowed" if mode == "allowlist" else "blocked"
-        listed = _str_list(f"rules.extensions.{key}", ext_rules.get(key))
+        listed = _str_list(ext_rules, key, f"rules.extensions.{key}")
         if "mode" in ext_rules and listed is None:
             # Reads like protection but names nothing; leave mode out for the built-in list.
             raise ValueError(
@@ -468,7 +489,7 @@ class Policy:
                 "leave mode out to use only the built-in list of dangerous extensions"
             )
         if listed:
-            normalized = [e if e.startswith(".") else f".{e}" for e in listed]
+            normalized = normalize_extensions(f"Invalid policy: rules.extensions.{key}", listed)
             if mode == "allowlist":
                 policy.allowed_extensions = normalized
             else:
@@ -478,7 +499,7 @@ class Policy:
 
         # Content types
         policy.allowed_content_types = _str_list(
-            "rules.content_types.allowed", sections["content_types"].get("allowed")
+            sections["content_types"], "allowed", "rules.content_types.allowed"
         )
 
         # File size
@@ -486,8 +507,7 @@ class Policy:
         if size is not None:
             if isinstance(size, bool) or not isinstance(size, (int, str)):
                 raise ValueError("Invalid policy: rules.file_size.max must be an integer or string")
-            if parse_size(size) <= 0:
-                raise ValueError("Invalid policy: rules.file_size.max must be greater than zero")
+            parse_size_setting(size, "Invalid policy: rules.file_size.max")
             policy.max_file_size = size
 
         # Filename
@@ -520,10 +540,11 @@ class Policy:
         content = sections["content"]
         if content.get("max_unpacked_size") is not None:
             size = content["max_unpacked_size"]
-            if isinstance(size, bool) or not isinstance(size, (int, str)) or parse_size(size) < 1:
+            if isinstance(size, bool) or not isinstance(size, (int, str)):
                 raise ValueError(
-                    "Invalid policy: rules.content.max_unpacked_size must be at least 1 byte"
+                    "Invalid policy: rules.content.max_unpacked_size must be an integer or string"
                 )
+            parse_size_setting(size, "Invalid policy: rules.content.max_unpacked_size")
             policy.max_unpacked_size = size
         for key in ("max_compression_ratio", "max_archive_entries", "max_archive_depth"):
             if content.get(key) is not None:
