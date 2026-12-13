@@ -1644,6 +1644,51 @@ def build_cases() -> None:
         pol(allowed=[".csv"], magic=False, filename=False),
     )
 
+    # ---------------- content: text types must hold text ----------------
+    s = "content_text"
+    TX = pol(allowed=[".txt", ".csv", ".json", ".md", ".log"], magic=False, filename=False)
+    elf = "7f454c46020101" + "00" * 9
+    for cid, name, data in [
+        ("elf_txt", "a.txt", [h(elf)]),
+        ("pe_md", "a.md", [h("4d5a9000030000000400")]),
+        ("elf_csv", "a.csv", [h(elf)]),
+        ("macho_fat_json", "a.json", [h("cafebabe00000002")]),
+        ("macho64_le", "a.txt", [h("cffaedfe07000001")]),
+        ("wasm", "a.txt", [h("0061736d01000000")]),
+        ("pdf_no_nul", "a.txt", [t("%PDF-1.7\n%%EOF\n")]),
+        ("pdf_late_header", "a.txt", [h("feff"), t("x" * 1017 + "%PDF-")]),
+        ("png", "a.log", png_of(1, 1)),
+        ("nul_padded", "a.txt", [t("notes\n"), rep("00", 32)]),
+        ("utf8_bom_nul", "a.txt", [h("efbbbf"), t("a\x00b")]),
+        ("utf16_nul_char", "a.txt", [h("fffe" + "a\x00b".encode("utf-16-le").hex())]),
+        ("utf16_odd_length", "a.txt", [h("fffe610062")]),
+        ("utf16_lone_surrogate", "a.txt", [h("fffe00d86100")]),
+        ("utf32_out_of_range", "a.txt", [h("fffe0000" + "00001100")]),
+        ("mp4_mark_with_nul", "a.txt", [h("00000018"), t("ftypmp42")]),
+    ]:
+        case(s, cid, "not plain text: " + cid.replace("_", " "), name, data, TX)
+    for cid, name, data in [
+        ("utf8_ok", "a.txt", [t("café ☃\n")]),
+        ("cp1252_csv_ok", "a.csv", [h("6e616d650a4a6f73e92c80"), t("\n")]),
+        ("utf16_le_ok", "a.txt", [h("fffe" + "café\n".encode("utf-16-le").hex())]),
+        ("utf16_be_ok", "a.csv", [h("feff" + "a,b\n".encode("utf-16-be").hex())]),
+        ("utf32_le_ok", "a.txt", [h("fffe0000" + "hi\n".encode("utf-32-le").hex())]),
+        ("utf32_be_ok", "a.txt", [h("0000feff" + "hi\n".encode("utf-32-be").hex())]),
+        ("ansi_log_ok", "a.log", [t("\x1b[31mERR\x1b[0m\tdisk\r\n\x0c\x07\x08\n")]),
+        ("starts_bm_ok", "a.csv", [t("BMW,BMI\n1,2\n")]),
+        ("starts_riff_ok", "a.md", [t("RIFF chunks\n")]),
+        ("xml_in_txt_ok", "a.txt", [t('<?xml version="1.0"?><a/>\n')]),
+        ("json_ok", "a.json", [t('{"a": [1, "x"], "b": null}\n')]),
+        ("pdf_header_late_ok", "a.md", [t("x" * 1020 + "%PDF-")]),
+    ]:
+        case(s, cid, "plain text: " + cid[:-3].replace("_", " "), name, data, TX)
+    case(s, "bin_not_judged", "other types are not judged as text", "a.bin", [h(elf)],
+         pol(allowed=[".bin"], magic=False, filename=False))  # fmt: skip
+    case(s, "content_off", "no content checks, no text check", "a.txt", [h(elf)],
+         pol(allowed=[".txt"], magic=False, filename=False, content=False))  # fmt: skip
+    case(s, "gzip_once", "an archive named .txt is reported once", "a.txt",
+         [h("1f8b0800" + "00" * 16)], TX)  # fmt: skip
+
     # ---------------- content: archives ----------------
     C = pol(magic=False, filename=False)
     s = "content_archive"
@@ -2032,7 +2077,7 @@ def build_cases() -> None:
          struct.pack("<HHHHHHHHHHH", 0o070707, 0, 0, 0o100644, 0, 0, 0, 0, 0, 0, 8) + b"\0" * 4
          + b"A" * 8 + b"x" * 100),
     ):  # fmt: skip
-        case(s, cid, desc, "notes.txt", [h(data.hex())], C)
+        case(s, cid, desc, "notes.dat", [h(data.hex())], C)
     case(
         s,
         "renamed_lzma",
@@ -2076,7 +2121,7 @@ def build_cases() -> None:
         s,
         "arj_bad_crc",
         "ARJ marker without a matching header CRC is not ARJ",
-        "notes.txt",
+        "notes.dat",
         [h((arj[:-1] + b"\x00").hex())],
         C,
     )
@@ -2101,7 +2146,7 @@ def build_cases() -> None:
         s,
         "end_record_other_disk",
         "end-record bytes with disk number 1 are not a zip here",
-        "notes.txt",
+        "notes.dat",
         [t("text "), h(eocd_disk1.hex())],
         C,
     )
@@ -2328,7 +2373,7 @@ def build_cases() -> None:
         s,
         "stray_end_record_not_zip",
         "end-record bytes that lead to no central directory",
-        "notes.txt",
+        "notes.dat",
         [h(stray.hex())],
         C,
     )
