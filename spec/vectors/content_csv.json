@@ -58,6 +58,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -118,6 +123,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -186,6 +196,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -246,6 +261,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -314,6 +334,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -374,6 +399,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -442,6 +472,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -502,6 +537,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -568,6 +608,11 @@
       "check": "file_size",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
      }
     ]
    }
@@ -625,6 +670,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -693,6 +743,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -753,6 +808,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -821,6 +881,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": true,
       "severity": "info"
@@ -881,6 +946,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -949,6 +1019,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -1009,6 +1084,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -1077,6 +1157,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": true,
       "severity": "info"
@@ -1137,6 +1222,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      },
@@ -1205,6 +1295,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": false,
       "severity": "high"
@@ -1269,6 +1364,11 @@
       "severity": "info"
      },
      {
+      "check": "text_content",
+      "passed": true,
+      "severity": "info"
+     },
+     {
       "check": "csv_formula",
       "passed": true,
       "severity": "info"
@@ -1324,6 +1424,11 @@
      },
      {
       "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "text_content",
       "passed": true,
       "severity": "info"
      }

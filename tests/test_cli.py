@@ -63,9 +63,11 @@ def test_content_type_help_says_it_needs_an_allowlist(tmp_path):
 
 
 def test_readme_claim_about_yaml_numbers_holds():
-    # README, Policy File: an unquoted 010 is 8 and 1_000 is 1000 (YAML 1.1).
-    assert Policy.from_yaml("rules:\n  file_size:\n    max: 010\n").max_file_size == 8
-    assert Policy.from_yaml("rules:\n  file_size:\n    max: 1_000\n").max_file_size == 1000
+    # README, Policy File: 010 and 1_000 are refused rather than read as 8 and 1000 (YAML 1.1).
+    for number in ("010", "1_000"):
+        with pytest.raises(ValueError, match="plain decimal"):
+            Policy.from_yaml(f"rules:\n  file_size:\n    max: {number}\n")
+    assert Policy.from_yaml("rules:\n  file_size:\n    max: '010'\n").max_file_size == "010"
 
 
 def test_serve_requires_policy():
