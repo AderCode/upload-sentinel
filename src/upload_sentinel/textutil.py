@@ -6,7 +6,12 @@ platform's path library, so every port can implement the identical algorithm.
 
 from __future__ import annotations
 
+import codecs
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ASCII_WHITESPACE = " \t\n\r\f\v"
 
@@ -69,6 +74,62 @@ def entry_file_name(name: str) -> str:
     if _PARENT_PART.search(name, stop):
         return ".."
     return name[start:stop]
+
+
+# A parent reference part: a run of dots and spaces that is a whole part (between separators
+# or the ends). Only runs that start a part are tried, and each is read once, so a scan is
+# linear in the name.
+_DOT_SPACE_PART = re.compile(r"(?:^|(?<=[/\\]))[. ]+(?=[/\\]|\Z)")
+_ROOTED = re.compile(r"[/\\]|[A-Za-z]:")  # absolute, UNC (two separators) or drive start
+
+
+def has_parent_part(name: str) -> bool:
+    """True if a part of ``name`` (split on ``/`` and ``\\``) is a parent reference."""
+    return any(m.group().count(".") >= 2 for m in _DOT_SPACE_PART.finditer(name))
+
+
+def is_rooted(name: str) -> bool:
+    """True if ``name`` starts with ``/`` or ``\\`` (absolute or UNC) or a drive letter and
+    ``:``."""
+    return _ROOTED.match(name) is not None
+
+
+PERCENT_DECODE_ROUNDS = 3
+_ESCAPE = re.compile(rb"%(?=[0-9A-Fa-f]{2})")  # the % of a percent-escape
+_DECODE_CHUNK = 1 << 16
+
+
+def percent_decode(data: bytes) -> bytes:
+    """``data`` with each ``%`` and two hex digits (either case) turned into that byte, in one
+    pass of compiled code: each escape becomes a ``\\x`` escape (after doubling every
+    backslash already there) for ``codecs.escape_decode``. The work is done a piece at a time,
+    never cutting an escape, so the memory it needs beyond the result stays small."""
+    if not _ESCAPE.search(data):
+        return data
+    out: list[bytes] = []
+    i, n = 0, len(data)
+    while i < n:
+        j = min(i + _DECODE_CHUNK, n)
+        if j < n and (k := data.rfind(b"%", j - 2, j)) >= 0:
+            j = k  # an escape starting here would be cut
+        piece = _ESCAPE.sub(rb"\\x", data[i:j].replace(b"\\", b"\\\\"))
+        out.append(codecs.escape_decode(piece)[0])
+        i = j
+    return b"".join(out)
+
+
+def percent_decoded_forms(name: str) -> Iterator[str]:
+    """``name`` percent-decoded once, twice and three times, each form that differs from the
+    one before; decoding stops early once nothing changes. A decoded form that is not UTF-8
+    is read with each invalid byte as U+FFFD (ASCII characters are never lost), and the next
+    round decodes the bytes, not that reading."""
+    data = name.encode("utf-8", "surrogatepass")
+    for _ in range(PERCENT_DECODE_ROUNDS):
+        decoded = percent_decode(data)
+        if decoded == data:
+            return
+        data = decoded
+        yield data.decode("utf-8", "replace")
 
 
 def split_ext(name: str) -> tuple[str, str]:

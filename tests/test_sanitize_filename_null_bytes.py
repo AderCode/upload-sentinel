@@ -63,7 +63,7 @@ def test_random_names_pass_the_filename_checks():
     for _ in range(30_000):
         name = "".join(rng.choice(alphabet) for _ in range(rng.randrange(1, 12)))
         limit = rng.choice([255, rng.randrange(2, 12)])
-        replacement = rng.choice(["_", "-", "", "0", "%"])
+        replacement = rng.choice(["_", "-", "", "0"])
         out = sanitize_filename(name, max_length=limit, replacement=replacement)
         assert _failed_checks(out, limit) == [], (ascii(name), limit, replacement, ascii(out))
 

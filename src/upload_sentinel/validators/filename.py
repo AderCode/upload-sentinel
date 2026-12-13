@@ -12,6 +12,7 @@ OWASP Reference:
 from __future__ import annotations
 
 import re
+from itertools import chain
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
@@ -19,7 +20,10 @@ from upload_sentinel.textutil import (
     ascii_lower,
     ascii_upper,
     basename,
+    has_parent_part,
     is_parent_part,
+    is_rooted,
+    percent_decoded_forms,
     split_ext,
     utf8_len,
 )
@@ -174,6 +178,26 @@ class FilenameValidator:
                 owasp_reference=OWASP_REF,
                 passed=False,
                 details="Filename contains a directory component.",
+            )
+        # A server may percent-decode the name before using it, so each decoded form is judged
+        # too (and the name itself for a drive start).
+        for rounds, form in enumerate(chain([filename], percent_decoded_forms(filename))):
+            if rounds and any(p in ascii_lower(form) for p in PATH_TRAVERSAL_PATTERNS):
+                reason = "a traversal pattern"
+            elif rounds and has_parent_part(form):
+                reason = "a reference to the parent folder"
+            elif is_rooted(form):
+                reason = "an absolute or drive path"
+            else:
+                continue
+            after = f" after percent-decoding {rounds} time(s)" if rounds else ""
+            return ValidationFinding(
+                check="path_traversal",
+                severity=ValidationSeverity.CRITICAL,
+                message=f"Path traversal attempt detected in filename: '{quoted(filename)}'",
+                owasp_reference=OWASP_REF,
+                passed=False,
+                details=f"The name holds {reason}{after}.",
             )
         return ValidationFinding(
             check="path_traversal",

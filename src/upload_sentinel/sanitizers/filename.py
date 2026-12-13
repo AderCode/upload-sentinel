@@ -23,10 +23,11 @@ from upload_sentinel.validators.extension import (
 _RULES = _spec.rules()
 # Characters that are never kept: the spec's dangerous filename characters (separators and
 # Windows-reserved punctuation) and its control ranges (C0, DEL, C1 and invisible format
-# characters such as direction overrides and zero-width spaces).
+# characters such as direction overrides and zero-width spaces), and "%", so that no
+# percent-escape is left for a server to decode.
 _UNSAFE = re.compile(
     "["
-    + re.escape(_RULES["dangerous_filename_chars"])
+    + re.escape(_RULES["dangerous_filename_chars"] + "%")
     + "".join(f"\\U{lo:08x}-\\U{hi:08x}" for lo, hi in _RULES["dangerous_filename_control_ranges"])
     + "]"
 )
@@ -77,7 +78,7 @@ def sanitize_filename(
     This is the "keep the original name but clean it" approach.
     For maximum security, use generate_filename() instead.
 
-    The result has no path, separators or control characters, no ``..`` and no ``%00``, does
+    The result has no path, separators or control characters, no ``..`` and no ``%``, does
     not start with a dot, space or hyphen, does not end with a dot or space, is not a Windows
     device name, and is at most ``max_length`` UTF-8 bytes. A name with nothing left becomes a
     random one. A dangerous extension (``.php``, ``.html``...) is kept only as the final one
@@ -94,7 +95,7 @@ def sanitize_filename(
         A sanitized filename.
     """
     if _UNSAFE.search(replacement) or "." in replacement:
-        raise ValueError("replacement must not contain dots, separators or control characters")
+        raise ValueError("replacement must not contain dots, %, separators or control characters")
     # A lone surrogate has no UTF-8 form: encoding would turn it into "?", which the rules here
     # forbid, so it becomes U+FFFD before anything is measured or cut.
     filename = _SURROGATE.sub("\ufffd", filename)
