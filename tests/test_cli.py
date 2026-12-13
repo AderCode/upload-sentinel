@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from upload_sentinel.cli import main
+from upload_sentinel.policy import Policy
 
 
 def _scan(path, *args):
@@ -49,6 +50,22 @@ def test_json_output_exit_code_reflects_failure(tmp_path):
 def test_max_size_default_is_documented_in_help():
     result = CliRunner().invoke(main, ["scan", "--help"])
     assert "default: 10MB" in result.output
+
+
+def test_content_type_help_says_it_needs_an_allowlist(tmp_path):
+    result = CliRunner().invoke(main, ["scan", "--help"], terminal_width=200)
+    assert "content_types.allowed" in " ".join(result.output.split())
+    # As the help says: with no content-type allowlist the type is not checked at all.
+    f = tmp_path / "a.txt"
+    f.write_text("hello")
+    out = CliRunner().invoke(main, ["scan", "--json", "--content-type", "x/evil", str(f)])
+    assert not [c for c in json.loads(out.output)[0]["findings"] if "content_type" in c["check"]]
+
+
+def test_readme_claim_about_yaml_numbers_holds():
+    # README, Policy File: an unquoted 010 is 8 and 1_000 is 1000 (YAML 1.1).
+    assert Policy.from_yaml("rules:\n  file_size:\n    max: 010\n").max_file_size == 8
+    assert Policy.from_yaml("rules:\n  file_size:\n    max: 1_000\n").max_file_size == 1000
 
 
 def test_serve_requires_policy():

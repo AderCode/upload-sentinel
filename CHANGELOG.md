@@ -24,6 +24,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 
 ### Changed
 
+- The README and `scan --help` say that a Content-Type is checked only against a content-type allowlist (`content_types.allowed`), and the README says to write sizes in policies as quoted strings such as `"10MB"`, since YAML 1.1 reads an unquoted `010` as 8.
 - With `block_active_content`, the `startxref` offset that decides whether a ZIP is also a PDF is read as a whole number, leading zeros included, as PDF readers read it. The specification now spells out that test, and how `%00` is removed from a filename (one pass).
 - A ZIP entry named like a directory is read like any other entry, so a nested archive or a document stored in one is checked too, and entry names are the names stored in the archive on every platform (zipfile on Windows rewrites backslashes). The specification now says how CP437 names read control bytes, that a name flagged UTF-8 must be valid UTF-8, and what a directory entry is.
 - With `block_active_content`, the PDF pre-scan also fails a PDF whose `/Index` array holds anything but integers, or that ends with a `<<` or `[` still open, as the specification already said. The specification now defines the scan's tokens, literal strings, name escapes, stream data and the reading of `/Size`, `/Index` and `/Length` precisely enough to port.
