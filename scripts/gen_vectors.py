@@ -414,6 +414,13 @@ def write_files() -> None:
         "docx_normal.docx": make_zip(
             [("[Content_Types].xml", b"<Types/>"), ("word/document.xml", b"<w/>")]
         ),
+        "docx_embedded_xlsm.docx": make_zip(
+            [
+                ("[Content_Types].xml", b"<Types/>"),
+                ("word/document.xml", b"<w/>"),
+                ("word/embeddings/Microsoft_Excel_Macro-Enabled_Worksheet.xlsm", b"x"),
+            ]
+        ),
     }
     # An entry name with a NUL byte, built by patching a same-length placeholder in both the
     # local header and the central directory (zipfile itself would truncate the name).
@@ -461,7 +468,9 @@ def build_cases() -> None:
     case(s, "allowed", "allowed extension passes", "a.pdf", PDF, P)
     D = pol(magic=False, content=False, filename=False)  # no extension rules at all
     case(s, "default_blocks_phar", "the built-in list includes .phar", "x.phar", [t("x")], D)
-    for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp"):
+    for ext in (".svc", ".axd", ".mhtml", ".url", ".chm", ".sct", ".jnlp", ".appref-ms", ".adp",
+                ".iqy", ".settingcontent-ms", ".xll", ".desktop", ".command", ".apk", ".vhdx",
+                ".xlam", ".appinstaller", ".library-ms", ".dmg", ".appimage"):  # fmt: skip
         case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
              f"x{ext}", [t("x")], D)  # fmt: skip
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
@@ -2270,6 +2279,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "dangerous_exe", "dangerous entry extension", "a.zip", [fl("zip_dangerous_exe.zip")], C)
+    case(
+        s,
+        "dangerous_embedded_xlsm",
+        "a macro-enabled workbook inside an Office package is a dangerous entry",
+        "a.docx",
+        [fl("docx_embedded_xlsm.docx")],
+        C,
+    )
     case(
         s,
         "dangerous_upper",

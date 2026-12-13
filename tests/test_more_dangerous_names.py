@@ -5,18 +5,33 @@ from __future__ import annotations
 
 import pytest
 
-from upload_sentinel import UploadSentinel
+from upload_sentinel import UploadSentinel, _spec
 
 DEFAULT = UploadSentinel(check_content=False, check_magic_bytes=False)
 NEW = [".svc", ".soap", ".rem", ".axd", ".xamlx", ".master", ".mht", ".mhtml", ".url", ".chm",
        ".hlp", ".sct", ".jnlp", ".application", ".appref-ms", ".msp", ".mst", ".gadget", ".ws",
-       ".ade", ".adp"]  # fmt: skip
+       ".ade", ".adp", ".xll", ".iqy", ".slk", ".settingcontent-ms", ".docm", ".xlsm", ".pptm",
+       ".one", ".iso", ".img", ".vhd", ".vhdx", ".msix", ".appx", ".appxbundle", ".msixbundle",
+       ".desktop", ".command", ".apk", ".dotm", ".xltm", ".xlam", ".potm", ".ppsm", ".ppam",
+       ".sldm", ".appinstaller", ".library-ms", ".searchconnector-ms", ".diagcab", ".xbap", ".inf",
+       ".dmg", ".pkg", ".appimage"]  # fmt: skip
 
 
 @pytest.mark.parametrize("ext", NEW)
 def test_the_built_in_list_blocks(ext):
     result = DEFAULT.validate_bytes(b"x", "report" + ext.upper())
     assert any(f.check == "extension_blocklist" and not f.passed for f in result.findings)
+
+
+# Types the library knows (a Content-Type mapping or a signature) that the built-in list must
+# leave alone: all of them except the HTML-like types, which it blocks on purpose.
+SUPPORTED = sorted((set(_spec.mime_types()) | set(_spec.signatures())) - {".html", ".svg"})
+
+
+@pytest.mark.parametrize("ext", [*SUPPORTED, ".xml", ".xlsb", ".odt", ".ods", ".odp", ".epub"])
+def test_the_built_in_list_leaves_supported_types_alone(ext):
+    result = DEFAULT.validate_bytes(b"x", "report" + ext)
+    assert not any(f.check == "extension_blocklist" and not f.passed for f in result.findings)
 
 
 @pytest.mark.parametrize("name", ["CONIN$", "conout$.txt", "COM0.txt", "lpt0 .log"])
