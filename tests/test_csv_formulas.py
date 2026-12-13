@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.policy import Policy
 
@@ -145,10 +144,5 @@ def test_needs_content_checks():
     ],
 )
 def test_hostile_cells_take_time_in_proportion(shape):
-    def cpu(n: int) -> float:
-        data = shape(n)
-        start = time.process_time()
-        _csv(ON.validate_bytes(data, "a.csv"))
-        return time.process_time() - start
-
-    assert cpu(800_000) < 3 * max(cpu(400_000), 0.1)
+    small, large = shape(400_000), shape(800_000)
+    assert_proportional(lambda data: _csv(ON.validate_bytes(data, "a.csv")), small, large)

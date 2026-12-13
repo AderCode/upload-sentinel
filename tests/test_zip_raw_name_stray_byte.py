@@ -4,11 +4,11 @@ another byte in it is not UTF-8: extractors write the bytes as they are."""
 from __future__ import annotations
 
 import io
-import time
 import zipfile
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators.active_content import _has_multibyte_utf8
 
@@ -40,11 +40,10 @@ def test_a_plain_cp437_name_is_still_fine():
 
 
 def test_looking_for_utf8_is_linear():
-    def cpu(raw: bytes) -> float:
-        start = time.process_time()
+    def repeat(raw: bytes) -> None:
         for _ in range(5):
             _has_multibyte_utf8(raw)
-        return time.process_time() - start
 
     shape = b"\xe2\x80"  # a sequence cut one byte short, again and again
-    assert cpu(shape * 2_000_000) < 3 * max(cpu(shape * 1_000_000), 0.1)
+    small, large = shape * 1_000_000, shape * 2_000_000
+    assert_proportional(repeat, small, large)

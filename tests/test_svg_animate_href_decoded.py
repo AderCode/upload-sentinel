@@ -3,10 +3,9 @@ value in the file is judged, read with character references decoded too."""
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 
 S = UploadSentinel(allowed_extensions=[".svg"])
@@ -53,12 +52,6 @@ def test_href_fragments_still_pass():
     assert _passes('<use href="#a"><animate attributeName="href" values="#a;#b"/></use>')
 
 
-def _cpu(data: bytes) -> float:
-    start = time.process_time()
-    S.validate_bytes(data, "a.svg")
-    return time.process_time() - start
-
-
 @pytest.mark.parametrize(
     "unit",
     [b' attributeName="href"', b'<set attributeName="href" x="', b"<a '" * 2],
@@ -67,4 +60,5 @@ def test_finding_href_animations_is_linear(unit):
     def make(n: int) -> bytes:
         return H.encode() + unit * (n // len(unit))
 
-    assert _cpu(make(4_000_000)) < 3 * max(_cpu(make(2_000_000)), 0.1)
+    small, large = make(2_000_000), make(4_000_000)
+    assert_proportional(S.validate_bytes, small, large, "a.svg")

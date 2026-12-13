@@ -3,10 +3,9 @@ an animation that sets an href is judged by the values it sets."""
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 
 S = UploadSentinel(allowed_extensions=[".svg"])
@@ -40,10 +39,5 @@ def test_fragment_hrefs_and_ordinary_animations_pass():
 
 @pytest.mark.parametrize("unit", ['href="', "href='x", 'href="#"'])
 def test_many_hrefs_take_time_in_proportion(unit):
-    def cpu(n: int) -> float:
-        data = (X + unit * n).encode()
-        start = time.process_time()
-        S.validate_bytes(data, "a.svg")
-        return time.process_time() - start
-
-    assert cpu(400_000) < 3 * max(cpu(200_000), 0.1)
+    small, large = (X + unit * 200_000).encode(), (X + unit * 400_000).encode()
+    assert_proportional(S.validate_bytes, small, large, "a.svg")
