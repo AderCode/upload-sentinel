@@ -901,6 +901,7 @@ def _fail(
 _EOCD = b"PK\x05\x06"
 _CENTRAL_HEADER = b"PK\x01\x02"
 _EOCD_SEARCH = 22 + 0xFFFF
+_MAX_END_RECORDS = 64
 
 
 def check_limit(name: str, value: object) -> int:
@@ -937,6 +938,11 @@ def _has_zip_end_record(
     tail full of such records costs one pass over the whole rather than one per record.
     """
     start = max(0, len(data) - _EOCD_SEARCH)
+    # Judging each record costs Python work: past a few dozen, the data is taken to be a ZIP
+    # unread (no real data holds that many), which keeps the work per entry bounded. The
+    # signature cannot overlap itself, so count() sees every place one starts.
+    if data.count(_EOCD, start, len(data) - 18) > _MAX_END_RECORDS:
+        return True
     p = data.rfind(_EOCD, start)
     further_back: list[int] = []
     while p != -1:
