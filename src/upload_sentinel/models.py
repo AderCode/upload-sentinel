@@ -66,7 +66,16 @@ class UploadInput:
             raise
         with f:
             size = os.fstat(f.fileno()).st_size
-            data = f.read(max_bytes)
+            # Never ask for more than the file holds (plus one byte, to see it grew): read(n)
+            # sets aside n bytes first, which fails for a large limit even on a small file.
+            data = f.read(min(max_bytes, size + 1))
+            parts = [data]
+            got = len(data)
+            while got < max_bytes and (chunk := f.read(min(max_bytes - got, 1 << 20))):
+                parts.append(chunk)
+                got += len(chunk)
+            if len(parts) > 1:
+                data = b"".join(parts)
             # If we stopped at the cap, look for more. A file that grew after its size was
             # measured must not look complete, or content checks would vouch for a cut-off file.
             more = f.read(1) if len(data) >= max_bytes else b""

@@ -865,6 +865,15 @@ def build_cases() -> None:
         SZ,
         declared_size=5000,
     )
+    # The largest limit a policy may set (limits.max_size_setting, 2^53 bytes).
+    case(
+        s,
+        "largest_setting",
+        "file_size.max at limits.max_size_setting (8388608GB) is valid; a small file passes",
+        "a.bin",
+        [rep("41", 10)],
+        pol(size="8388608GB", magic=False, content=False, filename=False),
+    )
     # No file_size section: the 10 MB default applies.
     D = pol(magic=False, content=False, filename=False)
     ten_mb = 10 * 1024 * 1024
@@ -2213,6 +2222,17 @@ def build_cases() -> None:
         "a name whose raw bytes are UTF-8 for U+202E, without the UTF-8 flag",
         "a.zip",
         [h(raw_utf8.hex())],
+        C,
+    )
+    raw_utf8_stray = make_zip([("phXtoXXXgnp.txt", b"hi")]).replace(
+        b"phXtoXXXgnp", b"ph\xfftoXXXgnp".replace(b"XXX", b"\xe2\x80\xae")
+    )
+    case(
+        s,
+        "raw_utf8_name_with_a_stray_byte",
+        "a raw UTF-8 U+202E in a name that also has a byte that is not UTF-8",
+        "a.zip",
+        [h(raw_utf8_stray.hex())],
         C,
     )
     appended = make_zip([("shell.jsp", b"<% x %>" * 50)])
