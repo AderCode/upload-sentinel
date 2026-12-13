@@ -28,7 +28,13 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ASCII_WHITESPACE, basename, entry_file_name, type_ext
+from upload_sentinel.textutil import (
+    ASCII_WHITESPACE,
+    basename,
+    entry_file_name,
+    is_parent_part,
+    type_ext,
+)
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
     flat_odf_active_content,
@@ -866,13 +872,14 @@ def _shown(found: list[tuple[str, zipfile.ZipInfo]], limit: int = 5) -> list[str
 def _is_unsafe_entry(name: str) -> bool:
     """True if an archive entry name could extract outside the target directory.
 
-    Only a ".." path *component* counts (so "a..b.txt" is fine), plus absolute
+    Only a parent-folder path *component* counts (``..``, or any other made only of dots and
+    spaces with at least two dots, see ``is_parent_part``; "a..b.txt" is fine), plus absolute
     paths and Windows drive-letter paths. Both separators are considered.
     """
     normalized = name.replace("\\", "/")
     if normalized.startswith("/") or re.match(r"^[a-zA-Z]:", normalized):
         return True
-    return ".." in normalized.split("/")
+    return any(is_parent_part(part) for part in normalized.split("/"))
 
 
 def _fail(
