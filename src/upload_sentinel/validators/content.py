@@ -361,8 +361,6 @@ _SVG_HREF_RE = re.compile(
 _SVG_ANIMATES_HREF_RE = re.compile(
     rb"attributename[" + _WS + rb"]*=[" + _WS + rb"]*[\"'][ ]*(?:xlink:)?href[ ]*[\"']"
 )
-# The rest of a tag from its "<": quoted values may hold ">", so they are skipped whole.
-_SVG_TAG_RE = re.compile(rb"<(?:[^>\"']++|\"[^\"]*+\"|'[^']*+')*+>?")
 _SVG_ANIMATION_VALUE_RE = re.compile(
     rb"(?<![a-z0-9_.:-])(?:to|from|by|values)["
     + _WS
@@ -1615,19 +1613,13 @@ class ContentValidator:
             threats.append("xml-stylesheet processing instruction")
         ws = ASCII_WHITESPACE.encode("ascii")
         values = [m.group(1) for m in _SVG_HREF_RE.finditer(lowered)]
-        # An animation of an href, read with character references decoded: the values it can
-        # set are those of the same element (its tag, from its "<" to its ">").
-        at = 0
-        while (m := _SVG_ANIMATES_HREF_RE.search(decoded, at)) is not None:
-            start = max(decoded.rfind(b"<", at, m.start()), at)  # never back before ``at``
-            tag = _SVG_TAG_RE.match(decoded, start)
-            end = max(tag.end() if tag else m.end(), m.end())
+        # An animation of an href, found and read with character references decoded. Every
+        # animation value in the file is judged: these are byte patterns, not a parser, so the
+        # values are not tied to one element.
+        if _SVG_ANIMATES_HREF_RE.search(decoded):
             values += [
-                v
-                for found in _SVG_ANIMATION_VALUE_RE.finditer(decoded, start, end)
-                for v in found.group(1).split(b";")
+                v for m in _SVG_ANIMATION_VALUE_RE.finditer(decoded) for v in m.group(1).split(b";")
             ]
-            at = end
         if any(not v.strip(ws).startswith(b"#") for v in values):
             threats.append("href to external or non-fragment resource")
 

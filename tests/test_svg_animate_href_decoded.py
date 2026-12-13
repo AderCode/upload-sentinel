@@ -1,5 +1,5 @@
-"""An animation of an href is found with character references decoded, and only the values of
-that animation are judged."""
+"""An animation of an href is found with character references decoded, and then every animation
+value in the file is judged, read with character references decoded too."""
 
 from __future__ import annotations
 
@@ -34,12 +34,23 @@ def test_a_quoted_greater_than_does_not_end_the_tag():
     )
 
 
-def test_another_animation_beside_an_href_one_is_not_judged():
-    body = (
-        '<use href="#a"><animate attributeName="href" values="#a;#b"/>'
-        '<animateTransform attributeName="transform" type="rotate" by="90"/></use>'
+@pytest.mark.parametrize("between", ['x="&#60;"', 'x="&#34;>"', 'x="<"', "x='<y' "])
+def test_values_count_however_the_tag_around_them_is_spelled(between):
+    # Once a file animates an href, every animation value in it is judged.
+    assert not _passes(
+        f'<a href="#x"><set to="https://example.invalid/" {between} attributeName="href"/></a>'
     )
-    assert _passes(body)
+    assert not _passes(
+        f'<a href="#x"><set attributeName="href" {between} to="https://example.invalid/"/></a>'
+    )
+
+
+def test_a_value_written_as_a_reference_to_a_fragment_is_a_fragment():
+    assert _passes('<use href="#a"><set attributeName="href" to="&#35;b"/></use>')
+
+
+def test_href_fragments_still_pass():
+    assert _passes('<use href="#a"><animate attributeName="href" values="#a;#b"/></use>')
 
 
 def _cpu(data: bytes) -> float:
