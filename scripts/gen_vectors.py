@@ -1130,6 +1130,13 @@ def build_cases() -> None:
         return [h(build_pdf(*objs, **kw).hex())]
 
     js = b"<</S/JavaScript/JS(app.alert(1))>>"
+    pdf_listed_free = build_pdf(js, catalog=b"/OpenAction 3 0 R")
+    pdf_listed_free = pdf_listed_free.replace(
+        b"\x01" + pdf_listed_free.index(b"3 0 obj").to_bytes(4, "big") + b"\x00", b"\x00" * 6
+    )
+    pdf_not_listed = build_pdf(catalog=b"/OpenAction 9 0 R")
+    at = pdf_not_listed.rindex(b"startxref")
+    pdf_not_listed = pdf_not_listed[:at] + b"9 0 obj\n" + js + b"\nendobj\n" + pdf_not_listed[at:]
     for cid, desc, data in [
         ("pdf_clean", "a plain PDF passes", pdf_doc()),
         (
@@ -1208,6 +1215,16 @@ def build_cases() -> None:
             "pdf_encrypted",
             "an encrypted PDF fails closed",
             pdf_doc(b"<</Filter/Standard/V 1/R 2/O(x)/U(x)/P -1>>", trailer=b"/Encrypt 3 0 R"),
+        ),
+        (
+            "pdf_object_listed_free",
+            "an object the cross-reference stream lists as free",
+            [h(pdf_listed_free.hex())],
+        ),
+        (
+            "pdf_object_not_listed",
+            "an object numbered beyond the cross-reference data's /Size",
+            [h(pdf_not_listed.hex())],
         ),
         (
             "pdf_no_xref",
