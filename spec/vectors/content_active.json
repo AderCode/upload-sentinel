@@ -1199,6 +1199,132 @@
    }
   },
   {
+   "id": "content_active/pdf_object_listed_free",
+   "description": "an object the cross-reference stream lists as free",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "255044462d312e370a312030206f626a0a3c3c2f547970652f436174616c6f672f50616765732032203020522f4f70656e416374696f6e2033203020523e3e0a656e646f626a0a322030206f626a0a3c3c2f547970652f50616765732f4b6964735b5d2f436f756e7420303e3e0a656e646f626a0a332030206f626a0a3c3c2f532f4a6176615363726970742f4a53286170702e616c657274283129293e3e0a656e646f626a0a342030206f626a0a3c3c2f547970652f585265662f53697a6520352f575b31203420315d2f526f6f742031203020522f4c656e6774682033303e3e73747265616d0a0000000000ff01000000090001000000470000000000000001000000a7000a656e6473747265616d0a656e646f626a0a7374617274787265660a3136370a2525454f460a"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/pdf_object_not_listed",
+   "description": "an object numbered beyond the cross-reference data's /Size",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".pdf",
+       ".txt"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.pdf",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "255044462d312e370a312030206f626a0a3c3c2f547970652f436174616c6f672f50616765732032203020522f4f70656e416374696f6e2039203020523e3e0a656e646f626a0a322030206f626a0a3c3c2f547970652f50616765732f4b6964735b5d2f436f756e7420303e3e0a656e646f626a0a332030206f626a0a3c3c2f547970652f585265662f53697a6520342f575b31203420315d2f526f6f742031203020522f4c656e6774682032343e3e73747265616d0a0000000000ff0100000009000100000047000100000075000a656e6473747265616d0a656e646f626a0a392030206f626a0a3c3c2f532f4a6176615363726970742f4a53286170702e616c657274283129293e3e0a656e646f626a0a7374617274787265660a3131370a2525454f460a"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_active/pdf_no_xref",
    "description": "a PDF with no cross-reference data cannot be read",
    "policy": {
