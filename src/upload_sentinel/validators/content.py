@@ -53,6 +53,7 @@ from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
 from upload_sentinel.validators.pdf_active import pdf_active_content, set_qpdf_limits
+from upload_sentinel.validators.text_content import TEXT_EXTENSIONS, check_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -1058,6 +1059,8 @@ class ContentValidator:
             findings.extend(self._check_svg(data))
         if ext in _HTML_EXTS:
             findings.extend(self._check_html())
+        if ext in TEXT_EXTENSIONS:
+            findings.append(check_text(data, ext))
 
         if self.block_active_content:
             findings.extend(self._check_active_content(data, ext))
