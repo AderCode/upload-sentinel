@@ -1904,6 +1904,19 @@ def build_cases() -> None:
         [h(make_zip([("in.zip", make_zip([("x.jpg", b"MZ")]))]).hex())],
         C,
     )
+    elf = b"\x7fELF\x02\x01\x01" + bytes(9)
+    for cid, desc, entries in [
+        ("entry_text_elf", "an executable named .txt", [("notes.txt", elf)]),
+        ("entry_text_nul", "a NUL byte at the end of a .log", [("a.log", b"ok\n" * 900 + b"\0")]),
+        ("entry_text_utf16_bad", "a .csv with a UTF-16 mark that is not UTF-16",
+         [("a.csv", b"\xff\xfea")]),
+        ("nested_entry_text", "checked in nested zips too",
+         [("in.zip", make_zip([("x.json", b"\xca\xfe\xba\xbe\0\0\0\x02")]))]),
+        ("entry_text_ok", "UTF-8, cp1252 and UTF-16 text entries",
+         [("a.txt", "café\n".encode()), ("b.csv", b"Jos\xe9,1\n"),
+          ("c.md", b"\xff\xfe" + "hi\n".encode("utf-16-le"))]),
+    ]:  # fmt: skip
+        case(s, cid, desc, "a.zip", [h(make_zip(entries, compress=False).hex())], C)
     # The archive limits can be set per policy.
     rows = b"".join(b"row %d,%d,ok\n" % (i % 97, i % 13) for i in range(5000))  # about 17:1
     three = make_zip([("a.txt", b"x"), ("b.txt", b"x"), ("c.txt", b"x")])
