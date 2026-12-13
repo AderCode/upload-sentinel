@@ -431,6 +431,12 @@ def write_files() -> None:
         "zip_dangerous_upper.zip": make_zip([("shell.PHP", b"<?php ?>")]),
         "zip_dangerous_nested.zip": make_zip([("a/b/run.sh", b"#!/bin/sh")]),
         "zip_double_ext.zip": make_zip([("ok.txt", b"x"), ("img/shell.php.jpg", b"x")]),
+        "zip_entry_dot_part.zip": make_zip([("a/shell.php/.", b"<?php ?>")]),
+        "zip_entry_dot_parts_mixed.zip": make_zip([("./x.png\\./", b"<?php ?>")]),
+        "zip_entry_no_file_name.zip": make_zip([("./.", b"data")]),
+        "zip_entry_dot_dirs_ok.zip": make_zip(
+            [("docs/./", b""), ("photos.png/", b""), ("docs/a.txt", b"hello")]
+        ),
         "zip_multi_dot_ok.zip": make_zip(
             [("report.final.v2.pdf", b"%PDF-1.4\n%%EOF\n"), ("v1.2.3.txt", b"x")]
         ),
@@ -2557,6 +2563,13 @@ def build_cases() -> None:
         [fl("zip_double_ext.zip")],
         C,
     )
+    for name, desc in [
+        ("entry_dot_part", "an entry judged by its last part other than '.'"),
+        ("entry_dot_parts_mixed", "an entry's type from its last real part, mixed separators"),
+        ("entry_no_file_name", "an entry with data and no file name"),
+        ("entry_dot_dirs_ok", "empty directory entries, '.' parts dropped"),
+    ]:
+        case(s, name, desc, "a.zip", [fl(f"zip_{name}.zip")], C)
     case(
         s,
         "multi_dot_entry_ok",
