@@ -45,6 +45,13 @@ def entry_name_parts(name: str) -> list[str]:
     return [p for p in _SEPARATORS.split(name) if p == ".." or p.rstrip(". ")]
 
 
+def is_parent_part(part: str) -> bool:
+    """True if one part of a path refers to the parent folder: it is made only of dots and
+    spaces and has at least two dots (``..``, ``...``, ``.. ``, ``. .``). Windows drops trailing
+    dots and spaces from a part, so any of these can resolve to ``..``."""
+    return not part.strip(". ") and part.count(".") >= 2
+
+
 _PARENT_PART = re.compile(r"(?:^|[/\\])\.\.(?=[/\\]|$)")
 
 

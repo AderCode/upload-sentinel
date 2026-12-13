@@ -710,6 +710,8 @@ def build_cases() -> None:
         F,
     )
     case(s, "traversal_dotdot_name", "consecutive dots in a plain name", "a..b.pdf", PDF, F)
+    for i, name in enumerate((". .", ". . .", "a. .b.pdf")):
+        case(s, f"dot_space_name_{i}", f"name {name!r}", name, PDF, F)
     case(s, "separator_only", "directory component without ..", "uploads/a.pdf", PDF, F)
     case(s, "absolute_unix", "absolute path", "/etc/passwd", [t("x")], F)
     case(s, "absolute_windows", "absolute windows path", "C:\\Windows\\a.pdf", PDF, F)
@@ -2270,6 +2272,23 @@ def build_cases() -> None:
         C,
     )
     case(s, "slip_nested", "a/../../ entry", "a.zip", [fl("zip_slip_nested.zip")], C)
+    for i, part in enumerate(("...", ". .", ".. ", ". ")):
+        case(
+            s,
+            f"slip_dot_space_part_{i}",
+            f"entry with a part {part!r}",
+            "a.zip",
+            [h(make_zip([(f"a/{part}/{part}/evil.txt", b"x")]).hex())],
+            C,
+        )
+    case(
+        s,
+        "slip_dot_space_part_nested",
+        "entry with a part '. .' inside a zip inside the zip",
+        "a.zip",
+        [h(make_zip([("in.zip", make_zip([(". ./evil.txt", b"x")]))]).hex())],
+        C,
+    )
     case(s, "slip_absolute", "absolute entry", "a.zip", [fl("zip_slip_absolute.zip")], C)
     case(s, "slip_drive", "drive-letter entry", "a.zip", [fl("zip_slip_drive.zip")], C)
     case(
