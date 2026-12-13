@@ -41,8 +41,8 @@ _MACRO_PACKAGES = frozenset(_RULES["macro_package_extensions"])
 _ODF_SCRIPT_FOLDERS = frozenset(_RULES["odf_script_folders"])
 
 
-def _unicode_path_names(extra: bytes) -> list[str]:
-    """Names in Info-ZIP Unicode Path extra fields (0x7075: version, CRC-32, UTF-8 name).
+def unicode_path_bytes(extra: bytes) -> list[bytes]:
+    """The raw names in Info-ZIP Unicode Path extra fields (0x7075: version, CRC-32, UTF-8 name).
 
     Read here rather than taken from zipfile, which applies the field on some Python versions
     and not others. The CRC is not checked: an extractor that ignores it would use the name.
@@ -52,9 +52,13 @@ def _unicode_path_names(extra: bytes) -> list[str]:
         kind, size = struct.unpack_from("<HH", extra, i)
         body = extra[i + 4 : i + 4 + size]
         if kind == 0x7075 and len(body) > 5:
-            names.append(body[5:].decode("utf-8", "replace"))
+            names.append(body[5:])
         i += 4 + size
     return names
+
+
+def _unicode_path_names(extra: bytes) -> list[str]:
+    return [name.decode("utf-8", "replace") for name in unicode_path_bytes(extra)]
 
 
 # A well-formed UTF-8 sequence of two to four bytes: a name with one can show characters that

@@ -69,6 +69,27 @@ _DDE = re.compile(r"[\s{]DDE(?:AUTO)?(?![A-Za-z0-9_])", re.IGNORECASE)
 _CARRY = 16  # longer than any trigger or match
 
 
+# Real relationship types are URIs of under a hundred characters; a longer one is refused
+# rather than decoded, which bounds the memory decoding takes.
+MAX_TYPE_LENGTH = 4096
+_REL_ATTRS = frozenset({"Type", "TargetMode"})
+_REL_ATTRS_LOWER = frozenset({"type", "targetmode"})
+
+
+def _local_lower(key: str) -> str:
+    """An attribute's local name (expat reports "uri local" for one in a namespace), lowercased."""
+    return ascii_lower(key.rpartition(" ")[2])
+
+
+def _relationship_type(value: str) -> str:
+    """A relationship type as a URI is compared: trimmed, percent-decoded once, ASCII-lowercased,
+    without a query or fragment, and without trailing slashes."""
+    kind = ascii_lower(unquote(value.strip())).strip()
+    for mark in "?#":
+        kind = kind.partition(mark)[0]
+    return kind.rstrip("/").strip()
+
+
 class _Found(Exception):  # noqa: N818 - control flow: stop parsing at the first finding
     pass
 
@@ -135,8 +156,16 @@ class _Scan:
 
     def _watched(self, name: str, attrs: dict[str, str]) -> None:
         if name in _RELATIONSHIP:
+            if any(
+                key not in _REL_ATTRS and _local_lower(key) in _REL_ATTRS_LOWER for key in attrs
+            ):
+                raise _Found(
+                    f"it has a relationship attribute that cannot be judged ({self.shown})"
+                )
+            if len(attrs.get("Type", "")) > MAX_TYPE_LENGTH:
+                raise _Found(f"it has a relationship type too long to judge ({self.shown})")
             mode = ascii_lower(attrs.get("TargetMode", "").strip())
-            kind = ascii_lower(attrs.get("Type", "").strip())
+            kind = _relationship_type(attrs.get("Type", ""))
             if mode == "external" and kind.endswith(_REMOTE_TYPES):
                 raise _Found(f"it loads a template or object from elsewhere ({self.shown})")
             if kind.endswith(_MACRO_TYPES):

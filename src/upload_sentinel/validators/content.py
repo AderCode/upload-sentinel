@@ -40,6 +40,7 @@ from upload_sentinel.validators.active_content import (
     package_kind,
     read_entry,
     rtf_active_content,
+    unicode_path_bytes,
     zip_active_content,
 )
 from upload_sentinel.validators.csv_formula import CSV_EXTENSIONS, formula_cells
@@ -54,9 +55,10 @@ from upload_sentinel.validators.filename import unsafe_path_component
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
 from upload_sentinel.validators.pdf_active import pdf_active_content, set_qpdf_limits
+from upload_sentinel.validators.text_content import TEXT_EXTENSIONS, check_text, why_not_text
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 OWASP_REF = "File Content Validation"
 
@@ -84,17 +86,29 @@ _SIGNATURE_SPAN = max(off + len(sig) for _, parts in _UNINSPECTED_SIGNATURES for
 _READ_PIECE = 64 * 1024
 
 
-def _peek_entry(zf: zipfile.ZipFile, e: zipfile.ZipInfo) -> tuple[bytes, bytes]:
-    """The first ``_SIGNATURE_SPAN`` and last ``_EOCD_SEARCH`` bytes of an entry, read in
-    bounded pieces so a large entry is never held in memory whole."""
+def _peek_entry(
+    zf: zipfile.ZipFile, e: zipfile.ZipInfo, as_text: bool = False
+) -> tuple[bytes, bytes, str | None]:
+    """The first ``_SIGNATURE_SPAN`` and last ``_EOCD_SEARCH`` bytes of an entry, and, if
+    ``as_text``, why it is not plain text (None if it is), all in one pass over the entry in
+    bounded pieces, so it is never held in memory whole."""
     head = b""
     tail = b""
     with zf.open(e) as f:
-        while piece := f.read(_READ_PIECE):
-            if len(head) < _SIGNATURE_SPAN:
-                head += piece[: _SIGNATURE_SPAN - len(head)]
-            tail = (tail + piece)[-_EOCD_SEARCH:]
-    return head, tail
+
+        def pieces() -> Iterator[bytes]:
+            nonlocal head, tail
+            while piece := f.read(_READ_PIECE):
+                if len(head) < _SIGNATURE_SPAN:
+                    head += piece[: _SIGNATURE_SPAN - len(head)]
+                tail = (tail + piece)[-_EOCD_SEARCH:]
+                yield piece
+
+        read = pieces()
+        why = why_not_text(read) if as_text else None
+        for _ in read:  # the rest, for the tail
+            pass
+    return head, tail, why
 
 
 def _entry_bytes_at(
@@ -607,6 +621,10 @@ def _local_header_matches(data: bytes, e: zipfile.ZipInfo) -> bool:
     encoding = "utf-8" if e.flag_bits & 0x800 else "cp437"
     if data[off + _LOCAL_HEADER_SIZE : name_end] != e.orig_filename.encode(encoding):
         return False
+    # Readers that walk local headers take a Unicode Path name from there, the others from
+    # the central directory: both must give the entry the same names.
+    if unicode_path_bytes(data[name_end : name_end + elen]) != unicode_path_bytes(e.extra):
+        return False
     if e.flag_bits & 0x8:  # sizes follow the data, in a descriptor: the local ones are 0 or equal
         return all(
             local in (0, _ZIP64_MARKER, value)
@@ -1059,6 +1077,8 @@ class ContentValidator:
             findings.extend(self._check_svg(data))
         if ext in _HTML_EXTS:
             findings.extend(self._check_html())
+        if ext in TEXT_EXTENSIONS:
+            findings.append(check_text(data, ext))
 
         if self.block_active_content:
             findings.extend(self._check_active_content(data, ext))
@@ -1188,7 +1208,7 @@ class ContentValidator:
         if depth >= self.max_archive_depth:
             return kind is not None, None  # deeper ZIPs fail archive_nesting
         for e in entries:
-            head, tail = _peek_entry(zf, e)
+            head, tail, _ = _peek_entry(zf, e)
             inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
@@ -1287,8 +1307,11 @@ class ContentValidator:
             ):
                 continue  # the size and count findings fail it; read nothing more
             for e in level:
+                exts = [type_ext(basename(v.filename)) for v in name_views([e])]
                 try:
-                    head, tail = _peek_entry(zf, e)
+                    head, tail, not_text = _peek_entry(
+                        zf, e, any(x in TEXT_EXTENSIONS for x in exts)
+                    )
                     is_zip = head[:4] == b"PK\x03\x04" or _has_zip_end_record(
                         tail, functools.partial(_entry_bytes_at, zf, e), e.file_size
                     )
@@ -1302,16 +1325,15 @@ class ContentValidator:
                         )
                     ]
                 # The entry must be what its name says, like an upload (signatures only cover
-                # the start of a file, and the head read here is longer than any of them).
-                for view in name_views([e]):
-                    entry_ext = type_ext(basename(view.filename))
-                    if (
-                        entry_ext in SIGNATURES
-                        and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
-                        and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
-                    ):
-                        mistyped.append((prefix, e))
-                        break
+                # the start of a file, and the head read here is longer than any of them), and
+                # one named as text must hold text.
+                if not_text is not None or any(
+                    entry_ext in SIGNATURES
+                    and entry_ext not in _ENTRY_SIGNATURE_EXEMPT
+                    and signature_match(SIGNATURES[entry_ext], entry_ext, head) is None
+                    for entry_ext in exts
+                ):
+                    mistyped.append((prefix, e))
                 # By bytes: what an extractor will meet, whatever the entry is called.
                 if uninspected_archive_format(head):
                     nesting.append((prefix, e, "an archive format that cannot be inspected"))
@@ -1470,8 +1492,8 @@ class ContentValidator:
                     ValidationSeverity.HIGH,
                     f"Archive contains files that are not the type their name says: "
                     f"{[ascii(n) for n in _shown(mistyped)]}",
-                    "Their content does not start with the signature of their extension, as "
-                    "an uploaded file would have to.",
+                    "Their content does not start with the signature of their extension, or, "
+                    "for a text type, is not plain text, as an uploaded file would have to.",
                 )
             )
 

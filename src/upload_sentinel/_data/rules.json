@@ -245,6 +245,59 @@
     ".htm",
     ".xhtml"
   ],
+  "text_content": {
+    "description": "Extensions that name plain text. A file with one of them must not start like another type (an executable below, or a signature in signatures.json other than the exempt ones) and must not hold NUL bytes, read as UTF-16 or UTF-32 after a byte order mark.",
+    "extensions": [
+      ".txt",
+      ".text",
+      ".md",
+      ".markdown",
+      ".rst",
+      ".adoc",
+      ".tex",
+      ".csv",
+      ".tsv",
+      ".log",
+      ".json",
+      ".jsonl",
+      ".ndjson",
+      ".geojson",
+      ".yaml",
+      ".yml",
+      ".toml",
+      ".ini",
+      ".cfg",
+      ".conf",
+      ".properties",
+      ".env",
+      ".srt",
+      ".vtt",
+      ".diff",
+      ".patch"
+    ],
+    "executable_signatures": [
+      {"offset": 0, "hex": "7f454c46", "description": "ELF executable"},
+      {"offset": 0, "hex": "4d5a", "description": "Windows or DOS executable (MZ)"},
+      {"offset": 0, "hex": "feedface", "description": "Mach-O executable (32-bit)"},
+      {"offset": 0, "hex": "feedfacf", "description": "Mach-O executable (64-bit)"},
+      {"offset": 0, "hex": "cefaedfe", "description": "Mach-O executable (32-bit)"},
+      {"offset": 0, "hex": "cffaedfe", "description": "Mach-O executable (64-bit)"},
+      {"offset": 0, "hex": "cafebabe", "description": "Mach-O universal binary or Java class"},
+      {"offset": 0, "hex": "cafebabf", "description": "Mach-O universal binary (64-bit)"},
+      {"offset": 0, "hex": "bebafeca", "description": "Mach-O universal binary"},
+      {"offset": 0, "hex": "0061736d", "description": "WebAssembly binary"}
+    ],
+    "signature_exempt_description": "Signatures in signatures.json made only of characters ordinary text can start with. Real files of those types have NUL bytes in their headers.",
+    "signature_exempt": [
+      {"offset": 0, "hex": "424d"},
+      {"offset": 0, "hex": "494433"},
+      {"offset": 0, "hex": "52494646"},
+      {"offset": 4, "hex": "66747970"},
+      {"offset": 0, "hex": "3c3f786d6c"},
+      {"offset": 0, "hex": "3c737667"},
+      {"offset": 257, "hex": "7573746172"}
+    ]
+  },
   "active_content": {
     "description": "Opt-in (content.block_active_content). Names and parts that make a document run code, open other programs, fetch remote content or carry files. PDF names match whole, with #xx escapes decoded; ZIP part names compare ASCII-case-insensitively.",
     "pdf_names": [
@@ -294,7 +347,10 @@
       "vbaProject",
       "wordVbaData",
       "xlMacrosheet",
-      "xlIntlMacrosheet"
+      "xlIntlMacrosheet",
+      "dialogsheet",
+      "attachedToolbars",
+      "vbaProjectSignature"
     ],
     "macro_content_type_words": [
       "macroenabled",
