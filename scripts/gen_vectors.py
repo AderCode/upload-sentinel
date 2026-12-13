@@ -1611,6 +1611,13 @@ def build_cases() -> None:
         [h("612c2d" + "\u0661\u0662".encode().hex())],
         CF,
     )
+    case(s, "number_quote_then_space_ok", "a number, a quote, then a space", "a.csv",
+         [t('a,"-1" \n')], CF)  # fmt: skip
+    case(s, "number_space_then_quote", "a number, a space, then a quote", "a.csv",
+         [t('a,-1 "\n')], CF)  # fmt: skip
+    case(s, "number_nbsp", "a no-break space after a number is not white space", "a.csv",
+         [h("612c2d31" + "\u00a0".encode().hex())], CF)  # fmt: skip
+    case(s, "number_exponent_ok", "a signed exponent", "a.csv", [t("a,-1.5E+3\n")], CF)
     case(
         s,
         "off_by_default",
