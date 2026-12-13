@@ -1376,12 +1376,43 @@ def build_cases() -> None:
         AO,
     )
     ms_rels = b"http://schemas.microsoft.com/office/2006/relationships/"
-    for kind in (b"vbaProject", b"wordVbaData", b"xlMacrosheet", b"xlIntlMacrosheet"):
+    for kind in (
+        b"vbaProject",
+        b"wordVbaData",
+        b"xlMacrosheet",
+        b"xlIntlMacrosheet",
+        b"dialogsheet",
+        b"attachedToolbars",
+        b"vbaProjectSignature",
+    ):
         rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + kind
         case(s, f"macro_relationship_{kind.decode().lower()}", f"a {kind.decode()} relationship, "
              "whatever the part is called", "a.docx",
              ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
                    ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    for cid, spelled, what in (
+        ("relationship_type_query", b"vbaProject?x=1", "a query"),
+        ("relationship_type_fragment", b"vbaProject#x", "a fragment"),
+        ("relationship_type_slash", b"vbaProject/", "a trailing slash"),
+        ("relationship_type_percent", b"vba%50roject", "percent-encoding"),
+        ("relationship_type_case", b"VBAPROJECT", "another case"),
+    ):
+        rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' Type='" + ms_rels + spelled
+        case(s, cid, f"a vbaProject relationship type written with {what}", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    rel = b"<Relationships><Relationship Id='r1' Target='m/x.bin' TYPE='" + ms_rels + b"vbaProject"
+    case(s, "relationship_type_attribute_case", "a TYPE attribute cannot be judged", "a.docx",
+         ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+               ("word/m/x.bin", b"x")), AO)  # fmt: skip
+    rel = (
+        b"<Relationships><Relationship Id='r1' Target='c/c.xml' Type='"
+        + ms_rels
+        + b"ui/extensibility"
+    )
+    case(s, "relationship_customui_ok", "a ribbon customisation relationship passes", "a.docx",
+         ooxml(("_rels/.rels", rel + b"'/></Relationships>"), ("c/c.xml", b"<customUI/>")),
+         AO)  # fmt: skip
     for cid, ctype in (
         ("vba_content_type", b"application/vnd.ms-office.vbaProject"),
         ("macrosheet_content_type", b"application/vnd.ms-excel.macrosheet+xml"),
