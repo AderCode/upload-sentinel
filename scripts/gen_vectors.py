@@ -709,6 +709,20 @@ def build_cases() -> None:
         PDF,
         F,
     )
+    for i, name in enumerate(
+        (
+            "%2e %2e%5ca.pdf",
+            ".%2E%5Ca.pdf",
+            "%252e%252e%252fa.pdf",
+            "%25252E%25252E%25255Ca.pdf",
+            "%5c%5chost%5ca.pdf",
+            "c%3a%5ca.pdf",
+            "%c0%2e%2e%2fa.pdf",
+            "report%20final.pdf",
+            "100%.pdf",
+        )
+    ):
+        case(s, f"traversal_decoded_{i}", f"percent-decoded forms of {name!r}", name, PDF, F)
     case(s, "traversal_dotdot_name", "consecutive dots in a plain name", "a..b.pdf", PDF, F)
     for i, name in enumerate((". .", ". . .", "a. .b.pdf")):
         case(s, f"dot_space_name_{i}", f"name {name!r}", name, PDF, F)
