@@ -51,6 +51,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 - `upload-sentinel serve` refuses to listen on a non-loopback address without an API key (it used to warn). **Breaking** for the Docker image, which listens on `0.0.0.0`: set `UPLOAD_SENTINEL_API_KEY`, or pass `--allow-unauthenticated` when something in front of it already controls access.
 - The CLI shows control characters in file names, archive entry names, messages and policy errors as `\xNN`, so a scanned file cannot send escape sequences to the terminal, and with `rich` installed, `[...]` in a name is no longer read as markup.
 - **Breaking:** a policy that gives a key twice is an error; before, the last one won silently, so a second `content` mapping could turn the content checks off.
+- Data with more than 64 ZIP end record signatures in its last 65,557 bytes is taken to be a ZIP without each one being judged, so the archive checks apply (and fail it unless it is a well-formed ZIP). Judging thousands of them in every entry of an archive took several seconds of CPU.
 
 ### Added
 

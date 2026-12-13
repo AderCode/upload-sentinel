@@ -2371,6 +2371,12 @@ def build_cases() -> None:
         [h(stray.hex())],
         C,
     )
+    unreal = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 2, 2, 999, 123, 0)
+    for n, cid, what in (
+        (64, "stray_end_records_64_not_zip", "64 end-record signatures are each judged"),
+        (65, "stray_end_records_65_zip", "65 end-record signatures make it a ZIP"),
+    ):
+        case(s, cid, what, "notes.dat", [h((bytes(range(256)) * 12 + unreal * n).hex())], C)
     patched = bytearray(make_zip([("a.txt", b"hello")]))
     for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
         pos = patched.index(sig)

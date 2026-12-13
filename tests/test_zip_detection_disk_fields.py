@@ -118,3 +118,32 @@ def test_a_central_directory_far_back_among_decoys_is_still_found():
     )
     outer = zip_bytes(**{"notes.txt": entry})
     assert "archive_integrity" in failed(outer, "a.zip")
+
+
+UNREAL = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 1, 1, 0x7FFFFFF0, 0x7FFFFFF0, 0)
+
+
+def test_up_to_64_unreal_end_records_are_each_judged():
+    assert failed(os.urandom(3000) + UNREAL * 64, "data.bin") == set()
+
+
+def test_more_than_64_end_records_make_it_a_zip():
+    # Past 64 signatures each one is not judged: the data is taken to be a ZIP, which it is not.
+    assert "archive_integrity" in failed(os.urandom(3000) + UNREAL * 65, "data.bin")
+    assert "archive_integrity" in failed(os.urandom(3000) + b"PK\x05\x06" * 71, "data.bin")
+    inner = zip_bytes(**{"data.bin": os.urandom(3000) + UNREAL * 65})
+    assert "archive_integrity" in failed(inner, "a.zip")
+
+
+def test_entries_full_of_end_records_are_quick():
+    import time
+
+    # Every entry's last 64 KB is end record signatures; judging each one took seconds.
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+        for i in range(400):
+            z.writestr(f"f{i}.bin", (b"PK\x05\x06" * 17000)[:65557])
+        z.writestr("pad.bin", os.urandom(400 * 656))
+    start = time.process_time()
+    S.validate_bytes(b.getvalue(), "a.zip")
+    assert time.process_time() - start < 1.0
