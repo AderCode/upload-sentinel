@@ -7,11 +7,11 @@ from __future__ import annotations
 import io
 import os
 import tarfile
-import time
 import zipfile
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators.content import _is_tar
 
@@ -66,10 +66,9 @@ def test_text_and_random_bytes_are_not_tar():
 
 
 def test_looking_for_a_header_does_not_grow_with_the_file():
-    def cpu(data: bytes) -> float:
-        start = time.process_time()
+    def repeat(data: bytes) -> None:
         for _ in range(20):
             _is_tar(data)
-        return time.process_time() - start
 
-    assert cpu(b"\x80" * 4_000_000) < 3 * max(cpu(b"\x80" * 2_000_000), 0.1)
+    small, large = b"\x80" * 2_000_000, b"\x80" * 4_000_000
+    assert_proportional(repeat, small, large)
