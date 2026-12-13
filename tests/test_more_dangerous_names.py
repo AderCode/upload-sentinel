@@ -15,9 +15,13 @@ NEW = [".svc", ".soap", ".rem", ".axd", ".xamlx", ".master", ".mht", ".mhtml", "
        ".desktop", ".command", ".apk", ".dotm", ".xltm", ".xlam", ".potm", ".ppsm", ".ppam",
        ".sldm", ".appinstaller", ".library-ms", ".searchconnector-ms", ".diagcab", ".xbap", ".inf",
        ".dmg", ".pkg", ".appimage"]  # fmt: skip
+# Script, component and native-code types for browsers, web servers and desktops.
+NEW_SCRIPTING = [".htc", ".xbl", ".dhtml", ".jhtml", ".rhtml", ".erb", ".lasso", ".cfswf", ".php9",
+                 ".pgif", ".asis", ".pyw", ".pyc", ".ksh", ".zsh", ".csh", ".ps2", ".vbscript",
+                 ".wsb", ".xaml", ".xap", ".elf", ".so", ".sys", ".ocx", ".run"]  # fmt: skip
 
 
-@pytest.mark.parametrize("ext", NEW)
+@pytest.mark.parametrize("ext", NEW + NEW_SCRIPTING)
 def test_the_built_in_list_blocks(ext):
     result = DEFAULT.validate_bytes(b"x", "report" + ext.upper())
     assert any(f.check == "extension_blocklist" and not f.passed for f in result.findings)
