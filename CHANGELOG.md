@@ -113,6 +113,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 - `ClamdScanner` closes its socket when a scan's time runs out while it is still connecting. Before, each such scan left a socket open until garbage collection. The new ICAP scanner shares the fix.
 - `upload_sentinel.__version__` is read from the installed package's metadata, so it always matches the version `pip` reports.
 - `format_size` uses integer arithmetic, so it formats any size.
+- `validate_bytes` and `UploadInput` raise a `TypeError` naming the argument when one has the wrong type (`data` not bytes, `filename` not a string, `content_type` not a string or `None`, `size` not an integer), before any check runs. Before, a wrong type could surface as an `AttributeError` from inside a check, depending on the policy.
 
 ## [0.2.0] - 2026-12-09
 
