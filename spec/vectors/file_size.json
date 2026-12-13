@@ -639,6 +639,64 @@
    }
   },
   {
+   "id": "file_size/largest_setting",
+   "description": "file_size.max at limits.max_size_setting (8388608GB) is valid; a small file passes",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "file_size": {
+      "max": "8388608GB"
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a.bin",
+    "content_type": null,
+    "data": [
+     {
+      "repeat": {
+       "hex": "41",
+       "count": 10
+      }
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "file_size/default_exact",
    "description": "no limit set: exactly 10 MB passes",
    "policy": {

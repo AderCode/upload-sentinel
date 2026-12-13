@@ -55,9 +55,11 @@ These are deliberately independent of language, locale and platform path librari
 
 ## 3. Policy
 
-`policy.schema.json` is normative: unknown keys, wrong types, an empty allowlist, a `blocked` list
-in allowlist mode (or `allowed` in blocklist mode), a `mode` given without its list, etc. are
-errors. With no list at all, the extension check still runs in blocklist mode with the built-in
+`policy.schema.json` is normative: unknown keys, wrong types, an empty allowlist, a list key
+given with a `null` value (`allowed:` with nothing after it), an extension entry that is not a
+single extension (it must match `^\.?[A-Za-z0-9_+-]+$`, so `*.pdf`, `tar.gz` and `.pdf ` are
+errors), a `blocked` list in allowlist mode (or `allowed` in blocklist mode), a `mode` given
+without its list, etc. are errors. Only leaving a list's key out means "no list". With no list at all, the extension check still runs in blocklist mode with the built-in
 dangerous list. Defaults:
 
 | Setting | Default |
@@ -83,7 +85,10 @@ dangerous list. Defaults:
 Extensions in a policy get a leading `.` added if missing. A section that is `null`/empty means
 "all defaults". `file_size.max` is bytes or `<number><unit>` with unit `B|KB|MB|GB`
 (case-insensitive, binary multiples, decimal numbers allowed, value truncated toward zero; a bare
-number means bytes; ASCII digits only; surrounding ASCII whitespace allowed).
+number means bytes; ASCII digits only; surrounding ASCII whitespace allowed). `file_size.max` and
+`content.max_unpacked_size` must come to at least 1 byte and at most `limits.max_size_setting`
+(2^53 bytes, the largest integer every JSON reader holds exactly); a larger value is an invalid
+policy.
 
 Validators that are enabled, in this order (the pipeline):
 
