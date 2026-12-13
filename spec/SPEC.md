@@ -90,6 +90,14 @@ number means bytes; ASCII digits only; surrounding ASCII whitespace allowed). `f
 (2^53 bytes, the largest integer every JSON reader holds exactly); a larger value is an invalid
 policy.
 
+A number anywhere in a YAML policy must be a plain decimal, which every YAML version and JSON read
+alike: an integer is an optional sign and ASCII digits without a leading zero (`0` itself is
+fine); a float is an optional sign, digits with a `.` (`2.5`, `.5`, `2.`) and an optional
+exponent, or YAML's `.inf` and `.nan` (which the range checks then refuse). An unquoted scalar
+that YAML 1.1 reads as a number in any other form (octal `010`, hex `0x10`, binary `0b10`, base
+60 `1:00:00`, or with `_` as in `1_000`) makes the policy invalid, even where a string is
+allowed; quoted, it is a string.
+
 Validators that are enabled, in this order (the pipeline):
 
 1. **Extension** — always. Allowlist mode iff `extensions.allowed` is set; otherwise blocklist mode, with the dangerous list plus `extensions.blocked` if set.

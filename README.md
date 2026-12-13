@@ -356,7 +356,7 @@ rules:
     max_archive_depth: 3         # levels of ZIPs opened; the upload is level 1
 ```
 
-- **Write sizes as quoted strings**, such as `"10MB"`. Policies are read the way YAML 1.1 reads numbers, so an unquoted `010` is 8 and `1_000` is 1000.
+- **Write numbers as plain decimals**, such as `10` or `2.5`, and sizes as bytes or a quoted string such as `"10MB"`. YAML 1.1 would read `010` as 8, `0x10` as 16 and `1:00:00` as 3600, so a number written in octal, hex, binary or base 60, or with underscores (`1_000`), anywhere in a policy, is an error. Quote it if you meant text.
 - **The Content-Type is checked only against `content_types.allowed`.** Without that list, the type the client sent (`--content-type`, `content_type=`) is not checked at all. With it, a file sent without one fails, so the CLI needs `--content-type` and HTTP clients must send each part's type (see [HTTP Service](#http-service-any-language)).
 
 ## Malware Scanning (optional)
