@@ -71,7 +71,7 @@ Most file upload code checks one or two things, maybe the extension, maybe the s
 | Content-Type Validation | Header allowlist, extension cross-reference | ✅ Automated |
 | File Signature Validation | Magic bytes verification for every extension in [`spec/data/signatures.json`](spec/data/signatures.json); optionally, fail types that have no signature (`require_signature`) | ✅ Automated |
 | Filename Safety | Path traversal, dangerous chars, length, reserved names, safe name generation | ✅ Automated |
-| File Content Validation | SVG active-content patterns, image polyglot patterns, an image pixel limit read from the header (50 MP by default), ZIP checks under any name and in nested ZIPs (bombs with entries decompressed to confirm their sizes, Zip Slip, symlinks, unsafe or dangerous entry names, entries that are not their declared type), other archive formats rejected; optionally, active content in documents (`block_active_content`) and CSV formulas (`block_csv_formulas`) | ✅ Automated, with [limits](#limitations) |
+| File Content Validation | SVG active-content patterns, image polyglot patterns, an image pixel limit read from the header (50 MP by default), ZIP checks under any name and in nested ZIPs (bombs with entries decompressed to confirm their sizes, Zip Slip, symlinks, unsafe or dangerous entry names, entries that are not their declared type), other archive formats rejected, text types (`.txt`, `.csv`, `.json`, ...) that hold binary data or another type of file; optionally, active content in documents (`block_active_content`) and CSV formulas (`block_csv_formulas`) | ✅ Automated, with [limits](#limitations) |
 | Upload and Download Limits | Upload size limit, 10 MB by default (`max_file_size`, human-readable such as `"50MB"`), and empty files fail; download limits are your application's | ✅ Automated (uploads) |
 | Antivirus / Sandbox (recommended in the cheat sheet's introduction) | ClamAV daemon, your YARA rules, any ICAP antivirus server, a scanning API over HTTPS, a command-line scanner, or your own scanner, through the policy or the Python API | ⚙️ Optional, [opt-in](#malware-scanning-optional) |
 | File Storage Location | Guidance only (architectural decision) | 📋 Documented |
@@ -615,6 +615,7 @@ Examples of what fails (with the default severities):
 | `.exe` in a ZIP archive | Dangerous archive contents | HIGH |
 | A ZIP renamed `notes.txt` holding `../../evil.php` | Zip Slip detection (archives are found by their bytes) | CRITICAL |
 | A `.png` inside a ZIP that holds PHP | Archive entry type mismatch | HIGH |
+| An executable renamed `notes.txt` | Text content check | HIGH |
 | `invoice[U+202E]fdp.exe` (right-to-left override) | Dangerous filename characters | HIGH |
 | 500MB file on a 10MB limit | File size enforcement | HIGH |
 | `CON.txt` (Windows reserved name) | Reserved name check | HIGH |
@@ -636,11 +637,14 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **The built-in blocklist is a backstop, not a policy.**
 - With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
 - The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
-- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
+- **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rdf`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 
 **Signature checks only cover known types.**
 - Magic bytes are verified for the extensions listed in [`spec/data/signatures.json`](spec/data/signatures.json).
-- Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) passes with a LOW "cannot verify" finding. Allow only extensions you can verify, inspect the content yourself, or set `require_signature` to fail them.
+- Any other extension (such as `.txt`, `.csv`, `.json` or `.html`) gets a LOW "cannot verify" finding from this check. Allow only extensions you can verify, or set `require_signature` to fail them.
+- **Text types are checked by content instead** (`text_content`, on with the content checks). A `.txt`, `.md`, `.csv`, `.json`, `.yaml`, `.log` or other extension in `text_content` of [`spec/data/rules.json`](spec/data/rules.json) fails if it starts like another type (an executable, an image...), has a PDF header in its first 1 KB, or holds NUL bytes.
+- Text in UTF-8, or in a single-byte encoding such as Windows-1252 from a spreadsheet export, passes. UTF-16 and UTF-32 need a byte order mark; without one their NUL bytes fail the file.
+- It tells text from binary data; it does not judge what the text says (a script saved as `.txt` is still text).
 
 **Content scans mostly follow the file's extension.**
 - Images, SVG, HTML and CSV are inspected according to what the filename says, so use an allowlist rather than a blocklist alone.
@@ -650,9 +654,10 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **Archive checks read ZIPs, three levels deep.**
 - Every entry is decompressed (with a cap) to confirm the size and CRC it declares. Entry names follow the same rules as uploaded names.
 - ZIPs inside, found by their bytes, are opened the same way down to three levels, sharing one size, ratio and entry-count budget. Deeper ZIPs, or another archive format inside, fail `archive_nesting`.
-- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. One without a signature is not inspected: a renamed executable named `.txt` is not detected.
+- A file inside must match its extension's signature when it has one (`archive_type_mismatch`), so a `.png` entry holding PHP fails. `.xml` and `.svg` entries are exempt, since their signature (an XML declaration) is optional. Entries with a text extension (`.txt`, `.csv`, `.json`, ...) must hold text, as uploads must. Other entries without a signature are not type-checked.
 - **Some valid ZIPs fail `archive_integrity`:** encrypted entries, compression other than stored or deflate, and stored entries followed by a data descriptor, as streaming writers make them (Go's `zip.Store`, Python's `zipfile` writing to a stream). Deflated entries with a data descriptor pass.
 - **Other formats are not parsed;** they fail `content_not_inspected`, also when renamed. Recognised by their bytes: gzip, 7-Zip, RAR, xz, raw LZMA, Zstandard, bzip2, tar (any format), Cabinet, ARJ, lzip, Unix compress, ar and Debian packages, cpio, LZ4, LHA and ISO images. Use a document sanitiser or antivirus for what is inside.
+- **A few uncompressed TIFFs fail `content_not_inspected`:** a small share, mostly synthetic or very dark images from some writers, can be taken for a raw LZMA stream, which is not parsed.
 
 **`validate_bytes` cannot cap what you already read.**
 - Uploads over `max_file_size` (10 MB by default) fail, and `validate(path)` and the HTTP service never read past that limit.

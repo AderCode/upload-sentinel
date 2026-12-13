@@ -63,7 +63,7 @@ def test_renamed_arj_fails():
 def test_arj_with_a_wrong_header_crc_is_not_an_arj():
     data = bytearray(arj())
     data[-3] ^= 0xFF  # inside the CRC
-    assert S.validate_bytes(bytes(data), "notes.txt").passed
+    assert S.validate_bytes(bytes(data), "notes.bin").passed
 
 
 def test_lzma_inside_a_zip_is_not_opened():
@@ -77,7 +77,7 @@ def test_lzma_inside_a_zip_is_not_opened():
 
 
 def test_text_and_random_bytes_are_not_taken_for_lzma_or_arj():
-    assert S.validate_bytes(b"]\x00\x00\x80\x00 not really", "notes.txt").passed
+    assert S.validate_bytes(b"]\x00\x00\x80\x00 not really", "notes.bin").passed
     assert S.validate_bytes("`ê looks like ARJ".encode("latin-1"), "notes.txt").passed
     rng = random.Random(5)  # noqa: S311
     for _ in range(300):
