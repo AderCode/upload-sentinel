@@ -52,6 +52,7 @@ New opt-in checks (`require_signature`, `block_active_content`, `block_csv_formu
 ### Security
 
 - The filename and extension checks take time in proportion to the name's length in compiled code (about 0.08 s for a name of a million characters, from up to 1.6 s), and their messages quote at most 200 characters of the name and list at most 20 characters or extensions. A name over `max_length` still fails `filename_length`.
+- `sanitize_filename` replaces the dot before any dangerous extension other than the final one it keeps from the original name (`payload.php.jpg` becomes `payload_php.jpg`), including one left by removing `%00` or a character or by cutting to length, so its result passes the double-extension and blocklist checks unless the original's own final extension is dangerous.
 - A ZIP entry name stored without the UTF-8 flag is also checked as UTF-8 when it holds UTF-8, even if another byte in it is not (that byte reads as U+FFFD), so one stray byte no longer hides an invisible or direction-changing character.
 - With `block_active_content`, OpenDocument packages are recognised and checked whatever way their entry names are spelled (`./`, `//`, `\`), and a flat OpenDocument file (`.fodt` and friends, or XML in the OpenDocument namespace under any name) fails if it holds scripts or macro bindings.
 - `sanitize_filename` repeats its clean-up until the name settles, so its result never contains `%00` and passes the library's own filename and `null_byte_injection` checks.
