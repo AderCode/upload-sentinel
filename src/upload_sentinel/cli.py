@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from typing import Any
 
 import click
@@ -321,7 +320,8 @@ def scan(
     help="Maximum file size.",
     prompt="Maximum file size (e.g., 10MB)",
 )
-def init(output: str, extensions: str, max_size: str) -> None:
+@click.option("--force", is_flag=True, help="Overwrite the output file if it already exists.")
+def init(output: str, extensions: str, max_size: str, force: bool) -> None:
     """Generate a starter policy file."""
     try:
         parse_size(max_size)
@@ -340,9 +340,23 @@ def init(output: str, extensions: str, max_size: str) -> None:
         check_null_bytes=True,
     )
 
-    Path(output).write_text(policy.to_yaml())
-    click.echo(f"✓ Policy written to {output}")
-    click.echo(f"  Run: upload-sentinel scan -p {output} <file>")
+    text = policy.to_yaml()
+    try:
+        Policy.from_yaml(text)  # never write a policy that scan -p would refuse
+    except ValueError as e:
+        raise click.UsageError(_term(str(e))) from e
+    try:
+        # "x" fails if the path exists, even as a dangling link: nothing is overwritten unasked.
+        with open(output, "w" if force else "x", encoding="utf-8") as f:
+            f.write(text)
+    except FileExistsError as e:
+        raise click.UsageError(
+            _term(f"{output} already exists; pass --force to overwrite it")
+        ) from e
+    except OSError as e:
+        raise click.ClickException(_term(f"Cannot write {output}: {e}")) from e
+    click.echo(f"✓ Policy written to {_term(output)}")
+    click.echo(f"  Run: upload-sentinel scan -p {_term(output)} <file>")
 
 
 @main.command()
