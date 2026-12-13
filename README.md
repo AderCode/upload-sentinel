@@ -257,7 +257,7 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 | `POST /v1/validate` | multipart form, field `file`. Returns the same JSON as `scan --json` (one object). **Always 200 when the request was valid; check `passed`.** |
 | `GET /healthz` | Liveness check, never needs a key. |
 
-Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field (or a part with an empty filename).
+Status codes: `401` bad or missing API key, `413` body larger than the policy's `file_size.max` (default 10MB), `422` no `file` field (or a part with an empty filename, or one that names its filename more than once or in the `filename*` form). The filename checked is the one the client sent, before the multipart parser shortens a Windows path.
 
 **Safe defaults**
 
