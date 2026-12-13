@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ASCII_WHITESPACE, basename, type_ext
+from upload_sentinel.textutil import ASCII_WHITESPACE, basename, entry_file_name, type_ext
 from upload_sentinel.validators.active_content import (
     CFB_SIGNATURE,
     flat_odf_active_content,
@@ -1208,7 +1208,7 @@ class ContentValidator:
             return kind is not None, None  # deeper ZIPs fail archive_nesting
         for e in entries:
             head, tail, _ = _peek_entry(zf, e)
-            inner_exts = [type_ext(basename(v.filename)) for v in name_views([e])]
+            inner_exts = [type_ext(entry_file_name(v.filename)) for v in name_views([e])]
             scannable = [x for x in inner_exts if is_pdf(head, x) or is_rtf(head, x)]
             if not (
                 scannable
@@ -1305,7 +1305,12 @@ class ContentValidator:
             ):
                 continue  # the size and count findings fail it; read nothing more
             for e in level:
-                exts = [type_ext(basename(v.filename)) for v in name_views([e])]
+                # An empty directory entry holds nothing to mismatch, so it has no type here.
+                exts = [
+                    type_ext(entry_file_name(v.filename))
+                    for v in name_views([e])
+                    if e.file_size or not v.filename.endswith("/")
+                ]
                 try:
                     head, tail, not_text = _peek_entry(
                         zf, e, any(x in TEXT_EXTENSIONS for x in exts)
@@ -1408,7 +1413,7 @@ class ContentValidator:
 
         # Check for dangerous file types in archive
         def dangerous_entry(name: str) -> bool:
-            base = basename(name).replace("\x00", "").replace("%00", "")
+            base = entry_file_name(name.replace("\x00", "").replace("%00", ""))
             return (
                 cut_at_separator(type_ext(base)) in DANGEROUS_EXTENSIONS
                 or is_dangerous_name(base)
@@ -1446,6 +1451,8 @@ class ContentValidator:
 
         # Names an extractor cannot write safely, or that disguise what they are: the same
         # rules as an uploaded file name, for every folder and file name in the entry's path.
+        # An entry that holds data but has no file name once its name is resolved (".", "./")
+        # cannot be extracted as a file, so it fails closed.
         unsafe_names = [
             (p, e)
             for p, e in entries
@@ -1455,6 +1462,7 @@ class ContentValidator:
                 for p in re.split(r"[/\\]", view.filename)
                 if p
             )
+            or (e.file_size and any(not entry_file_name(v.filename) for v in name_views([e])))
         ]
         if unsafe_names:
             findings.append(
@@ -1465,7 +1473,7 @@ class ContentValidator:
                     f"{[ascii(n) for n in _shown(unsafe_names)]}",
                     "An entry uses a Windows device name (CON, NUL, COM1...), a character "
                     "Windows forbids, or a control or invisible character that can hide its "
-                    "real name.",
+                    "real name, or holds data under a name with no file name in it.",
                 )
             )
 

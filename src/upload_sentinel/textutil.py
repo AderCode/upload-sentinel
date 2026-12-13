@@ -34,6 +34,36 @@ def basename(filename: str) -> str:
     return filename[max(filename.rfind("/"), filename.rfind("\\")) + 1 :]
 
 
+_SEPARATORS = re.compile(r"[/\\]")
+
+
+def entry_name_parts(name: str) -> list[str]:
+    """An archive entry name's parts as extractors resolve it: split on ``/`` and ``\\``,
+    with each part that is empty or only dots and spaces dropped (``.``, ``...``, ``. ``;
+    Windows removes trailing dots and spaces), except ``..``, which is kept so that the
+    path traversal rule still sees it. ``./a//b/.`` is ``a/b``."""
+    return [p for p in _SEPARATORS.split(name) if p == ".." or p.rstrip(". ")]
+
+
+_PARENT_PART = re.compile(r"(?:^|[/\\])\.\.(?=[/\\]|$)")
+
+
+def entry_file_name(name: str) -> str:
+    """The name an extractor writes an archive entry under: the last part ``entry_name_parts``
+    keeps, or ``""`` if it keeps none. Found from the end of the name without splitting all
+    of it, so a long run of ``./`` costs no work per part."""
+    end = len(name.rstrip("/\\. "))  # the last character of the last part that is not dropped
+    if end == 0:
+        return ".." if _PARENT_PART.search(name) else ""
+    start = max(name.rfind("/", 0, end), name.rfind("\\", 0, end)) + 1
+    stops = [i for i in (name.find("/", end), name.find("\\", end)) if i >= 0]
+    stop = min(stops) if stops else len(name)
+    # After it come only separators, dots and spaces, which are dropped except a ".." part.
+    if _PARENT_PART.search(name, stop):
+        return ".."
+    return name[start:stop]
+
+
 def split_ext(name: str) -> tuple[str, str]:
     """Split a base name into ``(stem, extension)``.
 
