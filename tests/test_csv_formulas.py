@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tracemalloc
+
 import pytest
 
 from tests.timing import assert_proportional
@@ -146,3 +148,79 @@ def test_needs_content_checks():
 def test_hostile_cells_take_time_in_proportion(shape):
     small, large = shape(400_000), shape(800_000)
     assert_proportional(lambda data: _csv(ON.validate_bytes(data, "a.csv")), small, large)
+
+
+@pytest.mark.parametrize("unit", [b"ab\n", b"ab,", b"ab\r\n,"])
+def test_many_short_rows_or_cells_use_memory_in_proportion(unit):
+    data = unit * 1_000_000
+    tracemalloc.start()
+    try:
+        result = ON.validate_bytes(data, "a.csv")
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert _csv(result)[0].passed
+    # a few bytes per input byte; a list of every row or cell took about 18 times the input
+    assert peak < 4 * len(data) + (4 << 20), peak
+
+
+def test_rows_and_cells_are_the_same_as_a_plain_split():
+    import random
+    import re
+
+    from upload_sentinel.validators import csv_formula
+
+    rng = random.Random(1201)  # noqa: S311 - reproducible test data
+    alphabet = [
+        "a",
+        "1",
+        "-",
+        "=",
+        "+",
+        "@",
+        " ",
+        '"',
+        "\r",
+        "\n",
+        "\r\n",
+        ",",
+        ";",
+        "\t",
+        "|",
+        "~",
+    ]
+    seps = [csv_formula._LINES, csv_formula._SEPARATORS, re.compile("[,~]")]
+    for _ in range(5_000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 40)))
+        for pattern in seps:
+            for size in (1, 2, 3, 7, 1 << 16):
+                pieces = list(csv_formula._pieces(pattern, text, size))
+                assert pieces == pattern.split(text), (pattern, text, size)
+        prefix = "sep=~\n" if rng.random() < 0.3 else ""
+        data = (prefix + text).encode()
+        expected = _split_formula_cells(csv_formula, data)
+        assert csv_formula.formula_cells(data, limit=50) == expected, data
+
+
+def _split_formula_cells(mod, data):
+    """The rule as written before rows and cells were streamed: split into lists."""
+    import re
+
+    lines = mod._LINES.split(mod._decode(data))
+    extra = mod._sep_directive(lines[0])
+    if extra is None:
+        return None
+    seps = (
+        re.compile("[" + re.escape(mod._SEPARATOR_CHARS + extra) + "]")
+        if extra
+        else mod._SEPARATORS
+    )
+    found = []
+    for line_no, line in enumerate(lines, 1):
+        for cell_no, cell in enumerate(seps.split(line), 1):
+            cell = cell.lstrip(mod._CELL_START)
+            if len(cell) > 1 and cell[0] in mod._PREFIXES and not mod._NUMBER.fullmatch(cell):
+                found.append((line_no, cell_no))
+                if len(found) >= 50:
+                    return found
+    return found
