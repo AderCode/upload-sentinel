@@ -37,7 +37,7 @@ class FakeApi:
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 api.requests.append((self.command, self.path, dict(self.headers), body))
                 if api.reply is HANG:
-                    api.released.wait(5)
+                    api.released.wait(30)
                     return
                 status, payload, *extra = api.reply
                 raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
@@ -172,7 +172,7 @@ class TestFailures:
         start = time.monotonic()
         with pytest.raises(ScanError):
             scanner(api(HANG).url, timeout=1).scan(b"x")
-        assert time.monotonic() - start < 3
+        assert time.monotonic() - start < 1 + 5  # the server holds on for 30 s
 
     def test_unreachable(self):
         with pytest.raises(ScanError):

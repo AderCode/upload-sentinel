@@ -4,11 +4,10 @@ file counts as one."""
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from tests.pdfbuild import build_pdf
+from tests.timing import assert_proportional, assert_quick
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators import pdf_active
 
@@ -45,11 +44,9 @@ def test_values_inside_object_streams_count_too(monkeypatch):
 
 
 def test_a_huge_array_is_refused_quickly():
-    data = build_pdf(b"<</X [" + b"0 " * 1_100_000 + b"]>>")
-    start = time.process_time()
-    finding = _active(data)
-    assert not finding.passed
-    assert time.process_time() - start < 2
+    small, large = (build_pdf(b"<</X [" + b"0 " * n + b"]>>") for n in (1_100_000, 2_200_000))
+    assert not _active(small).passed and not _active(large).passed
+    assert_proportional(_active, small, large)
 
 
 EF = b"<</Type/Filespec/F(a.txt)/EF<</F 4 0 R>>>>"
@@ -80,9 +77,8 @@ def test_links_and_navigation_pass(action):
 def test_qpdf_flate_limit_stops_an_object_stream_bomb():
     # 150 MB of spaces in about 150 KB: qpdf's per-stream limit (100 MB) stops decoding.
     data = build_pdf(packed=(b"<<>>" + b" " * (150 << 20),))
-    start = time.process_time()
     assert not _active(data).passed
-    assert time.process_time() - start < 3
+    assert_quick(_active, data, limit=1)  # about 0.1 s
 
 
 def _xref_bomb(entries: int, size_key: bytes = b"/Size") -> bytes:
@@ -115,7 +111,6 @@ def _xref_bomb(entries: int, size_key: bytes = b"/Size") -> bytes:
 def test_a_declared_object_count_over_the_limit_fails_before_qpdf_reads_it(key):
     data = _xref_bomb(1_000_000, key)
     assert len(data) < 20_000
-    start = time.process_time()
     finding = _active(data)
     assert not finding.passed and "objects" in finding.message
-    assert time.process_time() - start < 0.5
+    assert_quick(_active, data, limit=0.5)  # under 1 ms

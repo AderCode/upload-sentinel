@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import io
 import os
-import time
 import tracemalloc
 import zipfile
 
 import pytest
 
+from tests.timing import assert_quick
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators import active_content, content
 
@@ -56,10 +56,9 @@ def reads(monkeypatch):
 
 def test_bzip2_bomb_is_not_decompressed(reads):
     data = z([("a.bin", b"\0" * (64 << 20))], zipfile.ZIP_BZIP2)
-    start = time.process_time()
     result = ON.validate_bytes(data, "a.zip")
-    assert time.process_time() - start < 0.5
     assert reads[0] == 0
+    assert_quick(ON.validate_bytes, data, "a.zip", limit=0.1)  # under 1 ms; 0.16 s when read
     assert "archive_bomb" in _failed(result)
 
 

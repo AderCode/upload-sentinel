@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import io
 import random
-import time
 import zipfile
 
 import pytest
 
+from tests.timing import assert_quick
 from upload_sentinel import UploadSentinel
 from upload_sentinel.validators.filename import (
     CONTROL_RANGES,
@@ -55,12 +55,10 @@ def test_random_names_agree_with_the_rule(seed):
 
 def test_long_entry_names_are_checked_quickly():
     # 120 entries with 60,000-character names: 7 MB of names. The per-character Python loop
-    # this replaces took about 5 s for this; it now takes about 0.2 s.
+    # this replaces took about 5 s for this; it now takes about 0.6 s.
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         for i in range(120):
             z.writestr("n" * 60_000 + f"{i}.txt", b"")
     s = UploadSentinel(allowed_extensions=[".zip"], max_file_size=32 << 20)
-    start = time.process_time()
-    s.validate_bytes(b.getvalue(), "a.zip")
-    assert time.process_time() - start < 3
+    assert_quick(s.validate_bytes, b.getvalue(), "a.zip", limit=3)

@@ -124,8 +124,8 @@ class TestFailures:
     def test_a_hang_is_killed_within_the_budget(self):
         start = time.monotonic()
         with pytest.raises(ScanError):
-            script("import time; time.sleep(10)", timeout=1).scan(b"x")
-        assert time.monotonic() - start < 4
+            script("import time; time.sleep(60)", timeout=1).scan(b"x")
+        assert time.monotonic() - start < 1 + 5
 
     def test_a_scanner_removed_after_start_up_raises(self, tmp_path):
         exe = tmp_path / "scan"

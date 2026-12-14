@@ -4,10 +4,10 @@ what it returns always passes the library's own filename checks."""
 from __future__ import annotations
 
 import random
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel.models import UploadInput
 from upload_sentinel.sanitizers import sanitize_filename
 from upload_sentinel.validators.extension import ExtensionValidator
@@ -70,11 +70,9 @@ def test_random_names_pass_the_filename_checks():
 
 @pytest.mark.parametrize("piece", ["%0", "%0.", "%0\x85"])
 def test_deeply_nested_markers_take_little_time(piece):
-    times = []
+    def name(n: int) -> str:
+        return piece * n + "0" * n + ".txt"
+
     for n in (20_000, 40_000, 80_000):
-        name = piece * n + "0" * n + ".txt"
-        start = time.process_time()
-        out = sanitize_filename(name, replacement="")
-        times.append(time.process_time() - start)
-        assert "%00" not in out
-    assert times[-1] < 0.5, times
+        assert "%00" not in sanitize_filename(name(n), replacement="")
+    assert_proportional(lambda s: sanitize_filename(s, replacement=""), name(40_000), name(80_000))

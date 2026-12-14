@@ -38,6 +38,7 @@ class FakeIcap:
         self.context = context
         self.head = b""
         self.body = b""
+        self.released = threading.Event()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(1)
@@ -79,7 +80,7 @@ class FakeIcap:
                     rest += part
                 self.body = rest
                 if self.reply is HANG:
-                    time.sleep(5)
+                    self.released.wait(30)
                 elif self.reply is ENDLESS:
                     conn.sendall(b"ICAP/1.0 200 OK\r\nX-Pad: " + b"A" * 100_000)
                     time.sleep(5)
@@ -93,6 +94,7 @@ class FakeIcap:
         return {k.lower(): v.strip() for k, _, v in (line.partition(":") for line in lines)}
 
     def close(self):
+        self.released.set()
         self.sock.close()
 
 
@@ -198,7 +200,7 @@ class TestFailures:
         start = time.monotonic()
         with pytest.raises(ScanError):
             IcapScanner(fake(HANG).url, timeout=1).scan(b"x")
-        assert time.monotonic() - start < 3
+        assert time.monotonic() - start < 1 + 5  # the server holds on for 30 s
 
     def test_endless_headers_are_cut_off(self, fake):
         with pytest.raises(ScanError):

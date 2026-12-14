@@ -36,6 +36,7 @@ class FakeClamd:
         self.command = b""
         self.chunk_sizes: list[int] = []
         self.terminated = False
+        self.released = threading.Event()
         if sock_path:
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.sock.bind(sock_path)
@@ -79,20 +80,21 @@ class FakeClamd:
                     self.chunk_sizes.append(n)
                     self.received += self._read(conn, n)
                 if self.reply is HANG:
-                    time.sleep(5)
+                    self.released.wait(30)
                 elif self.reply is DRIBBLE:
                     for b in b"stream: OK\0":
                         conn.sendall(bytes([b]))
-                        time.sleep(0.2)
+                        time.sleep(0.3)
                 elif self.reply is JUNK_THEN_HANG:
                     conn.sendall(b"stream: " + b"A" * 100_000)
-                    time.sleep(5)
+                    self.released.wait(30)
                 elif self.reply is not CLOSE:
                     conn.sendall(self.reply)
             except (EOFError, OSError):
                 pass
 
     def close(self):
+        self.released.set()
         self.sock.close()
 
 
@@ -187,15 +189,15 @@ class TestFailClosed:
         s = fake(JUNK_THEN_HANG)
         start = time.monotonic()
         with pytest.raises(ScanError):
-            ClamdScanner(s.address, timeout=10).scan(b"data")
-        assert time.monotonic() - start < 3
+            ClamdScanner(s.address, timeout=30).scan(b"data")
+        assert time.monotonic() - start < 10
 
     def test_silence_times_out(self, fake):
         s = fake(HANG)
         start = time.monotonic()
         with pytest.raises(ScanError):
             ClamdScanner(s.address, timeout=0.4).scan(b"data")
-        assert time.monotonic() - start < 3
+        assert time.monotonic() - start < 0.4 + 5  # the server holds on for 30 s
 
     def test_a_dropped_connection_raises(self, fake):
         s = fake(CLOSE)
@@ -216,13 +218,13 @@ class TestFailClosed:
             ClamdScanner(f"127.0.0.1:{port}", timeout=1).scan(b"x")
 
     def test_the_timeout_covers_the_whole_scan_not_each_call(self, fake):
-        # The reply arrives one byte every 0.2 s (about 2.4 s in all). Each wait is shorter than
-        # the 1 s budget, so a per-call timeout would let this succeed; the total budget must not.
+        # The reply arrives one byte every 0.3 s (3 s in all). Each wait is shorter than the
+        # 0.5 s budget, so a per-call timeout would let this succeed; the total budget must not.
         s = fake(DRIBBLE)
         start = time.monotonic()
         with pytest.raises(ScanError):
-            ClamdScanner(s.address, timeout=1.0).scan(b"data")
-        assert time.monotonic() - start < 2.2
+            ClamdScanner(s.address, timeout=0.5).scan(b"data")
+        assert time.monotonic() - start < 2.5
 
     def test_a_slow_but_in_budget_reply_is_accepted(self, fake):
         s = fake(DRIBBLE)

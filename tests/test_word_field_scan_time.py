@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import io
 import os
-import time
 import zipfile
 
 import pytest
@@ -131,18 +130,12 @@ def padded(*parts: tuple[str, bytes]) -> bytes:
     return package(*parts, ("pad.bin", os.urandom(size // 50)))
 
 
-def _cpu(data: bytes) -> float:
-    start = time.process_time()
-    ON.validate_bytes(data, "a.docx")
-    return time.process_time() - start
-
-
 @pytest.mark.parametrize(
     "unit", [b"<w:instrText x>", b"<w:instrText>", b"<w:instrText ", b"<Relationship "]
 )
 def test_crafted_documents_are_checked_quickly(unit):
-    data = padded(("word/document.xml", unit * 200_000))
-    assert _cpu(data) < 2.0
+    small, large = (padded(("word/document.xml", unit * n)) for n in (100_000, 200_000))
+    assert_proportional(ON.validate_bytes, small, large, "a.docx")
 
 
 def test_many_small_elements_cost_time_in_proportion():

@@ -6,11 +6,12 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
 import yaml
+
+from tests.timing import assert_quick
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/pr-description.yml"
@@ -94,7 +95,6 @@ def test_the_body_is_never_part_of_the_script():
 
 
 def test_a_hostile_description_is_checked_quickly():
-    start = time.perf_counter()
     body = "<!--" * 8_000 + "## Abuse review\n" * 1_000 + "## x\n" * 1_000  # GitHub caps at 65,536
     assert run_check(body).returncode == 1
-    assert time.perf_counter() - start < 5
+    assert_quick(run_check, body, limit=1, wall=True)  # a new Python process: about 0.03 s

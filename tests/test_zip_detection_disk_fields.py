@@ -12,6 +12,7 @@ import os
 import struct
 import zipfile
 
+from tests.timing import assert_quick
 from upload_sentinel import UploadSentinel
 
 S = UploadSentinel(allowed_extensions=[".txt", ".zip", ".bin"])
@@ -90,7 +91,6 @@ def test_following_a_directory_back_does_not_hold_the_entry_in_memory():
 
 def test_many_end_records_pointing_far_back_cost_one_pass():
     import random
-    import time
 
     # Thousands of end records in an entry's last 64 KB, each sending the reader 70 KB back,
     # into text that inflates slowly. Read once per record, this took minutes.
@@ -98,9 +98,7 @@ def test_many_end_records_pointing_far_back_cost_one_pass():
     body = bytes(rng.choices(b"abcdefghijklmnopqrstuvwxyz ", k=12 << 20))
     record = b"PK\x05\x06" + struct.pack("<HHHHIIH", 1, 1, 1, 1, 70_000, 0, 0)
     outer = zip_bytes(**{"notes.txt": body + record * 2900})
-    start = time.perf_counter()
-    S.validate_bytes(outer, "a.zip")
-    assert time.perf_counter() - start < 5.0
+    assert_quick(S.validate_bytes, outer, "a.zip", limit=5)  # about 0.15 s
 
 
 def test_a_central_directory_far_back_among_decoys_is_still_found():
@@ -136,14 +134,10 @@ def test_more_than_64_end_records_make_it_a_zip():
 
 
 def test_entries_full_of_end_records_are_quick():
-    import time
-
     # Every entry's last 64 KB is end record signatures; judging each one took seconds.
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         for i in range(400):
             z.writestr(f"f{i}.bin", (b"PK\x05\x06" * 17000)[:65557])
         z.writestr("pad.bin", os.urandom(400 * 656))
-    start = time.process_time()
-    S.validate_bytes(b.getvalue(), "a.zip")
-    assert time.process_time() - start < 1.0
+    assert_quick(S.validate_bytes, b.getvalue(), "a.zip", limit=1)  # about 0.04 s
