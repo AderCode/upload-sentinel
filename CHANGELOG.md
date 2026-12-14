@@ -7,7 +7,7 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-13
+## [0.3.0] - 2026-12-14
 
 ### Upgrading from 0.2
 
