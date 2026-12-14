@@ -10,6 +10,7 @@ import zipfile
 import pytest
 
 from tests.pdfbuild import build_pdf
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 
 pytest.importorskip("pikepdf")
@@ -53,15 +54,11 @@ def test_a_zip_of_stored_pdfs_is_judged_as_a_zip():
     assert ON.validate_bytes(data, "papers.zip").passed
 
 
-def _kinds_cpu(data: bytes) -> float:
-    import time
-
+def _kinds(data: bytes) -> None:
     from upload_sentinel.validators.content import _document_kinds
 
-    start = time.process_time()
     for _ in range(50):
         _document_kinds(data, ".zip")
-    return time.process_time() - start
 
 
 def test_telling_kinds_apart_does_not_grow_with_the_file():
@@ -71,7 +68,7 @@ def test_telling_kinds_apart_does_not_grow_with_the_file():
         return body + b"startxref 9" + b"PK\x05\x06" + b"\0" * 18
 
     small, large = shape(1_000_000), shape(2_000_000)
-    assert _kinds_cpu(large) < 3 * max(_kinds_cpu(small), 0.1)
+    assert_proportional(_kinds, small, large)
 
 
 @pytest.mark.parametrize("width", [1, 13, 30])

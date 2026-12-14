@@ -4,10 +4,10 @@ replacement, and takes time in proportion to the name."""
 from __future__ import annotations
 
 import random
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel.sanitizers import sanitize_filename
 from upload_sentinel.textutil import ascii_upper, utf8_len
 from upload_sentinel.validators.filename import RESERVED_NAMES, unsafe_path_component
@@ -50,6 +50,7 @@ def test_random_names_keep_every_guarantee():
 
 
 def test_a_long_run_of_spaces_takes_little_time():
-    start = time.process_time()
-    sanitize_filename("a" + " " * 80_000 + "b.txt")  # was 27 s
-    assert time.process_time() - start < 0.5
+    def name(n: int) -> str:
+        return "a" + " " * n + "b.txt"
+
+    assert_proportional(sanitize_filename, name(40_000), name(80_000))  # 80,000 took 27 s

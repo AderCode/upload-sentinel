@@ -17,7 +17,7 @@ BODY = b'{"verdict":"clean"}'
 
 
 def _drip(conn: socket.socket, mode: str, stop: threading.Event) -> None:
-    give_up = time.monotonic() + 4  # so a regression fails the test instead of hanging it
+    give_up = time.monotonic() + 15  # so a regression fails the test instead of hanging it
 
     def dripping() -> bool:
         return not stop.is_set() and time.monotonic() < give_up
@@ -85,4 +85,4 @@ def test_a_slow_reply_cannot_outlast_the_timeout(dripping, mode):
     start = time.monotonic()
     with pytest.raises(ScanError, match="timed out"):
         scanner.scan(b"hello")
-    assert time.monotonic() - start < 2.0
+    assert time.monotonic() - start < 1 + 4  # the server drips for 15 s

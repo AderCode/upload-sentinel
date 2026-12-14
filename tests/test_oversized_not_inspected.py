@@ -4,8 +4,7 @@ than the bytes given."""
 
 from __future__ import annotations
 
-import time
-
+from tests.timing import assert_quick
 from upload_sentinel import UploadInput, UploadSentinel
 
 
@@ -41,9 +40,7 @@ def test_an_oversized_upload_is_not_sent_to_the_scanner():
 def test_a_huge_oversized_upload_costs_no_more_than_one_at_the_limit():
     s = UploadSentinel(allowed_extensions=[".svg"])  # 10 MB limit
     data = b"<svg>" + b"<!doctype " * 6_000_000  # 60 MB
-    start = time.process_time()
-    s.validate_bytes(data, "a.svg")
-    assert time.process_time() - start < 1.5
+    assert_quick(s.validate_bytes, data, "a.svg", limit=0.5)  # a few ms; 2 s when inspected
 
 
 def test_a_size_smaller_than_the_data_is_not_believed():

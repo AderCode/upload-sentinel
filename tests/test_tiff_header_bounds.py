@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import io
 import struct
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel.validators.image_header import image_size
 
 
@@ -56,10 +56,9 @@ def _overlapping(k: int, n: int) -> bytes:
 
 
 def test_overlapping_ifds_are_unreadable_and_quick():
-    data = _overlapping(500, 32000)  # was about 7 s
-    start = time.process_time()
-    assert image_size(".tif", data) is None
-    assert time.process_time() - start < 0.5
+    small, large = _overlapping(250, 16000), _overlapping(500, 32000)  # the large took 7 s
+    assert image_size(".tif", small) is None and image_size(".tif", large) is None
+    assert_proportional(lambda data: image_size(".tif", data), small, large)
 
 
 def test_real_multi_page_and_tiled_tiffs_are_read():

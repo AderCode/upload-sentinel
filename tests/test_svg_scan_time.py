@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import random
 import re
-import time
 
 import pytest
 
+from tests.timing import assert_proportional
 from upload_sentinel import UploadSentinel
 from upload_sentinel.textutil import ASCII_WHITESPACE
 from upload_sentinel.validators.content import _find_xml_decl_encoding, _has_svg_event_handler
@@ -45,13 +45,14 @@ def test_declaration_scan_agrees_with_the_regex(seed):
 
 
 @pytest.mark.parametrize(
-    "body",
-    [b":ona" * 100_000, b" onclick" * 50_000, b"<?xml " * 70_000, b"<?xml encoding='" * 25_000],
+    "unit,count",
+    [(b":ona", 100_000), (b" onclick", 50_000), (b"<?xml ", 70_000), (b"<?xml encoding='", 25_000)],
 )
-def test_crafted_svgs_are_checked_quickly(body):
-    start = time.perf_counter()
-    UploadSentinel().validate_bytes(b"<svg>" + body + b"</svg>", "a.svg")
-    assert time.perf_counter() - start < 2.0
+def test_crafted_svgs_are_checked_quickly(unit, count):
+    def check(n: int) -> None:
+        UploadSentinel().validate_bytes(b"<svg>" + unit * n + b"</svg>", "a.svg")
+
+    assert_proportional(check, count // 2, count)
 
 
 def test_event_handlers_are_still_found():
