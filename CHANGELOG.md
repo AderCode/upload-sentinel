@@ -7,6 +7,8 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Upgrading from 0.2
 
 0.3.0 has breaking changes. In short:
@@ -188,6 +190,7 @@ First release (alpha).
 - Content checks are on by default.
 - Validators take an `UploadInput` (filename, bytes, content type) instead of a path.
 
-[Unreleased]: https://github.com/AderCode/upload-sentinel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AderCode/upload-sentinel/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AderCode/upload-sentinel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AderCode/upload-sentinel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AderCode/upload-sentinel/releases/tag/v0.1.0
