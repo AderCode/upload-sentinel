@@ -1,0 +1,71 @@
+name: Mirror to GitLab
+
+# Pushes main and the release tags to a read-only copy on GitLab, so the code and its
+# history survive if GitHub is unavailable. Only git data is copied: issues, pull
+# requests, advisories and release pages stay on GitHub (release files are on PyPI).
+#
+# Setup (maintainer, once):
+#   1. Create an empty GitLab project. Turn off issues and merge requests there.
+#   2. Make an SSH key pair just for this: ssh-keygen -t ed25519 -N "" -f mirror_key
+#   3. In the GitLab project, Settings > Repository > Deploy keys: add mirror_key.pub
+#      and tick "Grant write permissions to this key".
+#   4. In this GitHub repository, Settings > Secrets and variables > Actions:
+#        secret   GITLAB_MIRROR_KEY = contents of mirror_key (the private key)
+#        variable GITLAB_MIRROR_URL = ssh://git@gitlab.com/<namespace>/<project>.git
+#      Then delete both key files from your computer.
+# Until the variable is set, the job is skipped.
+#
+# It never force-pushes or deletes: if the GitLab copy was changed by hand and no
+# longer matches, the push fails and the run shows why.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-to-gitlab
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'AderCode/upload-sentinel' && vars.GITLAB_MIRROR_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Push main and tags to GitLab
+        env:
+          MIRROR_URL: ${{ vars.GITLAB_MIRROR_URL }}
+          MIRROR_KEY: ${{ secrets.GITLAB_MIRROR_KEY }}
+        run: |
+          set -euo pipefail
+          case "$MIRROR_URL" in
+            ssh://git@gitlab.com/*.git) ;;
+            *) echo "GITLAB_MIRROR_URL must look like ssh://git@gitlab.com/<namespace>/<project>.git"; exit 1 ;;
+          esac
+          if [ -z "$MIRROR_KEY" ]; then
+            echo "The GITLAB_MIRROR_KEY secret is not set"; exit 1
+          fi
+
+          dir="$RUNNER_TEMP/mirror-ssh"
+          mkdir -m 700 "$dir"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$MIRROR_KEY" > "$dir/key"
+          chmod 600 "$dir/key"
+          # GitLab.com's published ed25519 host key
+          # (SHA256:eUXGGm1YGsMAS7vkcx6JOJdOGHPem5gQp4taiCfCLB8).
+          echo 'gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf' > "$dir/known_hosts"
+
+          export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts -o HostKeyAlgorithms=ssh-ed25519 -o BatchMode=yes"
+
+          git push "$MIRROR_URL" "refs/remotes/origin/main:refs/heads/main"
+          git push "$MIRROR_URL" "refs/tags/v*:refs/tags/v*"
