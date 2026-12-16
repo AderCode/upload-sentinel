@@ -576,9 +576,10 @@ def vectors_changed(numstat: str) -> bool:
 
 # --------------------------------------------------------------------------- checks
 
-# Every check the pre-push gate runs, by name; the commit hook runs the same ones.
+# Every check the pre-push gate needs, by name; the commit hook runs the same ones.
 GATE_CHECKS = ("ruff-format", "ruff-check", "spec-sync", "pytest")
 COMMIT_CHECKS = GATE_CHECKS
+TREE_RE = re.compile(r"^[0-9a-f]{40,64}$")
 CHECK_TIMEOUT = 240
 
 
@@ -628,23 +629,94 @@ def _report(failures: dict[str, str], skipped: list[str], action: str) -> str | 
 
 
 def run_precommit_checks(root: str) -> str | None:
-    """Run the quick checks CI runs. Returns a failure report, or None if all passed."""
+    """Run the quick checks CI runs. Returns a failure report, or None if all passed.
+
+    A pass is recorded in the gate cache for the tree being committed, so the pre-push gate
+    does not run the same checks again."""
+    tree = worktree_tree(root)
+    passed: list[str] = []
     failures: dict[str, str] = {}
     skipped: list[str] = []
     for name in COMMIT_CHECKS:
         status, out = run_check(name, root, root)
-        if status == "skip":
-            skipped.append(name)
-        elif status == "fail":
+        {"pass": passed, "skip": skipped}.get(status, []).append(name)
+        if status == "fail":
             failures[name] = out
-    return _report(failures, skipped, "committing")
+    report = _report(failures, skipped, "committing")
+    # Only trust the result if the tree did not change while the checks ran.
+    if report is None and tree and worktree_tree(root) == tree:
+        cache_record(root, tree, passed)
+    return report
 
 
-# --------------------------------------------------------------------------- pre-push gate
+# --------------------------------------------------------------------------- gate cache
 
 
 class GateError(Exception):
     """The gate could not set up a check; the push is refused."""
+
+
+def cache_dir(root: str) -> str | None:
+    """``<git common dir>/upload-sentinel-gate``, shared by every worktree of the repository."""
+    common = _git(root, "rev-parse", "--git-common-dir")
+    if not common:
+        return None
+    path = os.path.join(root, common, "upload-sentinel-gate")
+    with contextlib.suppress(OSError):
+        os.makedirs(path, exist_ok=True)
+    return path if os.path.isdir(path) else None
+
+
+def _write_json(path: str, value: object) -> None:
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(value, f)
+        os.replace(tmp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+
+
+def cache_passed(root: str, tree: str) -> set[str]:
+    """Checks already recorded as passed for a tree."""
+    cache = cache_dir(root)
+    if not cache or not TREE_RE.match(tree):
+        return set()
+    try:
+        with open(os.path.join(cache, tree), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return set()
+    passed = data.get("passed") if isinstance(data, dict) else None
+    return {p for p in passed if p in GATE_CHECKS} if isinstance(passed, list) else set()
+
+
+def cache_record(root: str, tree: str, passed: list[str]) -> None:
+    cache = cache_dir(root)
+    if cache and TREE_RE.match(tree) and passed:
+        merged = sorted(cache_passed(root, tree) | set(passed))
+        _write_json(os.path.join(cache, tree), {"passed": merged})
+
+
+def worktree_tree(root: str) -> str | None:
+    """The tree a commit of everything in the working tree would have (ignored files left out).
+
+    Built in a throwaway copy of the index, so the user's staging area is never touched."""
+    index = _git(root, "rev-parse", "--git-path", "index")
+    tmp = tempfile.mkdtemp(prefix="upload-sentinel-index-")
+    try:
+        copy = os.path.join(tmp, "index")
+        src = os.path.join(root, index) if index else ""
+        if src and os.path.exists(src):
+            shutil.copyfile(src, copy)
+        env = {**os.environ, "GIT_INDEX_FILE": copy}
+        if _run(["git", "add", "-A"], root, timeout=60, env=env)[0] != 0:
+            return None
+        code, tree = _run(["git", "write-tree"], root, timeout=30, env=env)
+        return tree if code == 0 and TREE_RE.match(tree) else None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 @contextlib.contextmanager
@@ -666,22 +738,32 @@ def checkout(root: str, sha: str, in_place: bool) -> Iterator[str]:
         _run(["git", "worktree", "prune"], root, timeout=30)
 
 
+# --------------------------------------------------------------------------- pre-push gate
+
+
 def gate_commit(root: str, sha: str) -> str | None:
-    """Run the gate's checks on a commit. Returns a failure report or None."""
+    """Run the checks a commit has not passed yet. Returns a failure report or None."""
+    tree = _git(root, "rev-parse", f"{sha}^{{tree}}")
+    if not TREE_RE.match(tree):
+        return f"Could not read commit {sha[:12]} for the pre-push checks."
+    need = [c for c in GATE_CHECKS if c not in cache_passed(root, tree)]
+    if not need:
+        return None
     code, status = _run(["git", "status", "--porcelain"], root, timeout=30)
     clean = code == 0 and not status and _git(root, "rev-parse", "HEAD") == sha
+    passed: list[str] = []
     failures: dict[str, str] = {}
     skipped: list[str] = []
     try:
         with checkout(root, sha, in_place=clean) as workdir:
-            for name in GATE_CHECKS:
+            for name in need:
                 result, out = run_check(name, root, workdir)
-                if result == "skip":
-                    skipped.append(name)
-                elif result == "fail":
+                {"pass": passed, "skip": skipped}.get(result, []).append(name)
+                if result == "fail":
                     failures[name] = out
     except GateError as exc:
         return str(exc)
+    cache_record(root, tree, passed)
     report = _report(failures, skipped, "pushing")
     return report and f"Pre-push gate, commit {sha[:12]}: {report}"
 
