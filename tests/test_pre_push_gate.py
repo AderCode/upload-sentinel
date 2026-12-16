@@ -6,6 +6,7 @@ checks, what it trusts from its cache and which pushes it refuses, not the test 
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -111,16 +112,34 @@ def checks(monkeypatch):
 
 
 @posix_only
-def test_a_failing_check_refuses_the_push_and_a_missing_tool_does_not(repo, checks):
+def test_a_passing_commit_is_cached_and_a_failing_one_is_not(repo, checks):
     calls, results = checks
     root, sha = str(repo), git(repo, "rev-parse", "HEAD")
-    assert guard.gate_commit(root, sha) is None
-    assert [n for n, _ in calls] == list(guard.GATE_CHECKS)
-    assert all(w == root for _, w in calls)  # clean tree at HEAD: checked in place
     results["pytest"] = "fail"
     assert "pytest" in guard.gate_commit(root, sha)
-    results["pytest"] = "skip"
-    assert guard.gate_commit(root, sha) is None  # warned about, enforced by CI
+    assert [n for n, _ in calls] == list(guard.GATE_CHECKS)
+    assert all(w == root for _, w in calls)  # clean tree at HEAD: checked in place
+    calls.clear()
+    assert "pytest" in guard.gate_commit(root, sha)
+    assert [n for n, _ in calls] == ["pytest"]  # only the failing check runs again
+    results.clear()
+    calls.clear()
+    assert guard.gate_commit(root, sha) is None
+    assert [n for n, _ in calls] == ["pytest"]
+    calls.clear()
+    assert guard.gate_commit(root, sha) is None
+    assert calls == []  # warm cache
+
+
+@posix_only
+def test_a_skipped_tool_is_never_recorded_as_passed(repo, checks):
+    calls, results = checks
+    results["ruff-check"] = "skip"
+    sha = git(repo, "rev-parse", "HEAD")
+    assert guard.gate_commit(str(repo), sha) is None
+    calls.clear()
+    guard.gate_commit(str(repo), sha)
+    assert [n for n, _ in calls] == ["ruff-check"]
 
 
 @posix_only
@@ -141,6 +160,32 @@ def test_a_dirty_tree_is_not_trusted(repo, checks):
     assert all(w != str(repo) for _, w in calls)
     assert (repo / "a.txt").read_text() == "uncommitted\n"
     assert len(git(repo, "worktree", "list").splitlines()) == 1  # temporary worktree removed
+
+
+@posix_only
+def test_a_commit_hook_pass_makes_the_push_gate_quick(repo, checks):
+    calls, _ = checks
+    (repo / "b.txt").write_text("two\n")
+    assert guard.run_precommit_checks(str(repo)) is None
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "two")
+    calls.clear()
+    assert guard.gate_commit(str(repo), git(repo, "rev-parse", "HEAD")) is None
+    assert calls == []
+
+
+@posix_only
+def test_a_corrupt_cache_entry_is_ignored(repo, checks):
+    calls, _ = checks
+    sha = git(repo, "rev-parse", "HEAD")
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+    cache = Path(guard.cache_dir(str(repo)))
+    for content in ("not json", json.dumps({"passed": "pytest"}), json.dumps(["pytest"])):
+        (cache / tree).write_text(content)
+        calls.clear()
+        guard.gate_commit(str(repo), sha)
+        assert len(calls) == len(guard.GATE_CHECKS)
+        (cache / tree).unlink()
 
 
 @posix_only
