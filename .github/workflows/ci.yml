@@ -99,8 +99,12 @@ jobs:
       - name: Check linting
         run: ruff check src/ tests/
 
+  # The built image, run as docker-compose.yml runs it, answers a fixed set of uploads as
+  # tests/e2e/cases.json says: once with the example policy and no key, once with
+  # tests/e2e/policy.yaml and an API key.
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,14 +113,49 @@ jobs:
       - name: Build image
         run: docker build -t upload-sentinel .
 
-      - name: Smoke test
+      - name: Start the service twice
         run: |
-          docker run -d --name sentinel -p 8080:8080 -e UPLOAD_SENTINEL_API_KEY=ci-key upload-sentinel
-          for i in $(seq 1 20); do
-            curl -fs http://127.0.0.1:8080/healthz && break || sleep 1
+          # A throwaway key made for this run; not a secret.
+          key="$(openssl rand -hex 24)"
+          echo "E2E_API_KEY=$key" >> "$GITHUB_ENV"
+          hardening=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true)
+          docker run -d --name sentinel-default "${hardening[@]}" -p 127.0.0.1:8080:8080 \
+            upload-sentinel upload-sentinel serve --host 0.0.0.0 --port 8080 --allow-unauthenticated
+          docker run -d --name sentinel-keyed "${hardening[@]}" -p 127.0.0.1:8081:8080 \
+            -e UPLOAD_SENTINEL_API_KEY="$key" \
+            -v "$PWD/tests/e2e/policy.yaml:/etc/upload-sentinel/policy.yaml:ro" upload-sentinel
+          for port in 8080 8081; do
+            for i in $(seq 1 30); do
+              curl -fsS "http://127.0.0.1:$port/healthz" && break
+              [ "$i" = 30 ] && { echo "::error::service on $port did not become healthy"; exit 1; }
+              sleep 1
+            done
           done
-          printf '%%PDF-1.4\n%%%%EOF\n' > ok.pdf
-          test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@ok.pdf http://127.0.0.1:8080/v1/validate)" = 401
-          curl -fs -H 'X-API-Key: ci-key' -F file=@ok.pdf http://127.0.0.1:8080/v1/validate | tee out.json
-          grep -q '"passed":true' out.json
 
+      - name: End-to-end cases, example policy, no key
+        run: python3 tests/e2e/check_service.py --run default --url http://127.0.0.1:8080
+
+      - name: End-to-end cases, API key
+        run: python3 tests/e2e/check_service.py --run keyed --url http://127.0.0.1:8081
+
+      # OWASP ZAP's API scan of the service with the example policy and no key, driven by
+      # tests/e2e/openapi.yaml. Medium and high alerts fail unless tests/e2e/zap-rules.tsv
+      # ignores the rule and says why. Runs with the same read-only token and no secrets.
+      - name: ZAP API scan
+        env:
+          # The "stable" tag (ZAP 2.17.1) as of 2026-12-16, pinned by digest.
+          ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+        run: |
+          # ZAP runs as its own user and writes its report into the mounted folder.
+          mkdir -m 777 zap
+          cp tests/e2e/openapi.yaml tests/e2e/zap-rules.tsv zap/
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi -O http://127.0.0.1:8080 \
+            -c zap-rules.tsv -J zap-report.json -I
+          python3 tests/e2e/zap_check.py zap/zap-report.json tests/e2e/zap-rules.tsv
+
+      - name: Service logs
+        if: always()
+        run: |
+          docker logs sentinel-default 2>&1 | tail -n 50
+          docker logs sentinel-keyed 2>&1 | tail -n 50
