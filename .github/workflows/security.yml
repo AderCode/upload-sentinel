@@ -146,6 +146,14 @@ jobs:
           "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
 
+      - name: Where each reported package is in the image
+        if: failure()
+        run: |
+          "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --skip-db-update --quiet --format json \
+            | jq -r '.Results[]? | .Target as $t | .Vulnerabilities[]?
+                | "\(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) \($t) \(.PkgPath // "")"'
+
   # Audits the GitHub Actions workflows themselves (injection, permissions, pinning).
   zizmor:
     runs-on: ubuntu-latest
