@@ -1,0 +1,51 @@
+# The service's endpoints, for the ZAP scan in CI (the service itself serves no OpenAPI
+# document). Keep in step with src/upload_sentinel/server.py and the README's HTTP Service.
+openapi: 3.0.3
+info:
+  title: Upload Sentinel
+  version: "1"
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: The service is up.
+  /v1/validate:
+    post:
+      security:
+        - apiKey: []
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+            encoding:
+              file:
+                contentType: application/pdf
+      responses:
+        "200":
+          description: The verdict; check passed.
+        "401":
+          description: Missing or wrong API key.
+        "413":
+          description: Larger than the policy's file_size.max.
+        "422":
+          description: Not exactly one file part with one filename.
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    bearer:
+      type: http
+      scheme: bearer
