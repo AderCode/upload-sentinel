@@ -1,0 +1,11 @@
+# Findings the Trivy job in .github/workflows/security.yml ignores. Each entry names the package
+# (purl), says why it does not affect the image, and expires, so it is reviewed again.
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    statement: >-
+      Reported from pip's own SBOM (pip/_vendor/bom.cdx.json). pip vendors only pkg_resources
+      from setuptools 70.3.0, not setuptools.package_index where this CVE is, and the service
+      never runs pip. No setuptools is installed in the image.
+    expired_at: 2027-06-30

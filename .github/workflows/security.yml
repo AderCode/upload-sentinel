@@ -1,0 +1,181 @@
+name: Security
+
+# Security scans of the code, its dependencies, the Docker image and these workflows. Each tool
+# is its own job, so a failure names the tool. Results are printed to the job log only: nothing
+# is uploaded as an artifact or to code scanning. The weekly run catches advisories published
+# after a change was merged.
+#
+# A false positive is suppressed where it is, with a reason, never by lowering a threshold:
+#   pip-audit  .github/pip-audit-ignore.txt (one advisory ID per line, then the reason)
+#   Semgrep    "# nosemgrep: <rule-id>" on the line, with the reason in a comment above
+#   bandit     "# nosec <test-id>" on the line, with the reason in a comment above
+#   Trivy      .trivyignore.yaml (ID, the package's purl, a statement and an expiry date)
+#   zizmor     "# zizmor: ignore[<audit>]" on the line, with the reason
+# Tool versions are pinned; bump them deliberately in their own pull request.
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+  push:
+    branches: [main, "release/**"]
+  schedule:
+    - cron: "23 7 * * 1" # Mondays, 07:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Known vulnerabilities in every dependency the package can install (all extras, resolved).
+  pip-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Resolve the dependencies of every extra
+        run: |
+          python -m venv "$RUNNER_TEMP/target"
+          "$RUNNER_TEMP/target/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/target/bin/python" -m pip install ".[dev,serve,pdf,image,rich,yara]"
+          "$RUNNER_TEMP/target/bin/python" -m pip freeze --exclude-editable \
+            | grep -iv '^upload[-_]sentinel' > "$RUNNER_TEMP/resolved.txt"
+          cat "$RUNNER_TEMP/resolved.txt"
+
+      - name: Install pip-audit
+        run: python -m pip install "pip-audit==2.10.1"
+
+      - name: Audit
+        run: |
+          args=()
+          while read -r id reason || [ -n "$id" ]; do
+            case "$id" in ''|'#'*) continue ;; esac
+            if [ -z "$reason" ]; then
+              echo "::error::$id in .github/pip-audit-ignore.txt has no reason"; exit 1
+            fi
+            args+=(--ignore-vuln "$id")
+          done < .github/pip-audit-ignore.txt
+          pip-audit --requirement "$RUNNER_TEMP/resolved.txt" --no-deps --disable-pip \
+            --progress-spinner off --desc on "${args[@]}"
+
+  # Static analysis with Semgrep's community rules; a finding at ERROR fails the job.
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: python -m pip install "semgrep==1.189.0"
+
+      - name: Scan src/
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          semgrep scan --config p/python --config p/security-audit --severity ERROR \
+            --error --metrics off --disable-version-check src/
+
+  # Python security linter at medium severity and above.
+  bandit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install bandit
+        run: python -m pip install "bandit==1.9.4"
+
+      - name: Scan src/upload_sentinel
+        run: bandit -r src/upload_sentinel -ll
+
+  # The Docker image as published: base image packages and installed Python packages. Fails on
+  # a HIGH or CRITICAL vulnerability that has a fix available.
+  trivy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TRIVY_VERSION: "0.77.0"
+      # sha256 of trivy_0.77.0_Linux-64bit.tar.gz, from the release's checksums file
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: |
+          docker build -t upload-sentinel:scan .
+          docker save upload-sentinel:scan -o "$RUNNER_TEMP/image.tar"
+
+      - name: Install Trivy (checksum verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          tar -xzf trivy.tar.gz trivy
+
+      - name: Scan the image
+        run: |
+          "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            --ignorefile .trivyignore.yaml
+
+      - name: Where each reported package is in the image
+        if: failure()
+        run: |
+          "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --skip-db-update --quiet --format json \
+            --ignorefile .trivyignore.yaml \
+            | jq -r '.Results[]? | .Target as $t | .Vulnerabilities[]?
+                | "\(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) \($t) \(.PkgPath // "")"'
+
+  # Audits the GitHub Actions workflows themselves (injection, permissions, pinning).
+  zizmor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install zizmor
+        run: python -m pip install "zizmor==1.33.1"
+
+      - name: Audit .github/workflows
+        env:
+          # Read-only token for the online audits (are pinned commits real, known-vulnerable
+          # actions); it is only used to read public GitHub data.
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --min-severity medium .github/workflows
