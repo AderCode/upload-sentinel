@@ -153,6 +153,7 @@ jobs:
             --severity HIGH,CRITICAL --ignore-unfixed --skip-db-update --quiet --format json \
             | jq -r '.Results[]? | .Target as $t | .Vulnerabilities[]?
                 | "\(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) \($t) \(.PkgPath // "")"'
+          docker run --rm --entrypoint sh upload-sentinel:scan -c 'find / -xdev \( -iname "*setuptools*" -o -iname "*.spdx.json" -o -iname "*.cdx.json" -o -iname "*sbom*" \) 2>/dev/null'
 
   # Audits the GitHub Actions workflows themselves (injection, permissions, pinning).
   zizmor:
