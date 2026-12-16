@@ -1,0 +1,158 @@
+"""Tests for the pre-push gate in the Claude Code guard (.claude/hooks/guard.py).
+
+The checks themselves are replaced by a recorder: these tests cover which commits the gate
+checks, what it trusts from its cache and which pushes it refuses, not the test suite."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+GUARD = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "guard.py"
+spec = importlib.util.spec_from_file_location("guard_gate", GUARD)
+assert spec is not None and spec.loader is not None
+guard = importlib.util.module_from_spec(spec)
+sys.modules["guard_gate"] = guard
+spec.loader.exec_module(guard)
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the hook runs on POSIX shells")
+ALIASES = {"p": "push"}
+
+
+def ctx(branch="fix/x", **kw):
+    kw.setdefault("is_tag", lambda name: name.startswith("v") or name == "nightly")
+    kw.setdefault("git_alias", ALIASES.get)
+    return guard.Context(branch=branch, **kw)
+
+
+def decide(command, **kw):
+    return guard.decide_bash(command, ctx(**kw))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push",
+        "git push -u origin fix/x",
+        "git push origin HEAD",
+        "env X=1 git push",
+        "git -C /some/dir push",
+        "git -c push.negotiate=true push -q -u origin fix/x",
+        "git p",
+        "bash -c 'cd /d && git push'",
+        "git push origin fix/x 2>&1 | tail -1",
+        "git push -o ci.skip origin fix/x",
+    ],
+)
+def test_every_spelling_of_a_push_reaches_the_gate(command):
+    d = decide(command)
+    assert d.block is None
+    assert [(t.src, t.dst) for t in d.gate] == [("fix/x", "fix/x")]
+
+
+def test_a_push_after_a_commit_in_the_same_command_is_refused():
+    # The gate runs before the command, so it cannot see the commit that would be pushed.
+    for first in ("git commit -m x", "git merge main", "git pull --ff-only"):
+        assert "own command" in decide(f"{first} && git push").block
+    assert decide("git switch fix/y && git push").gate[0].src == "fix/y"
+
+
+def test_deletions_and_ordinary_tags_push_no_commit_to_check():
+    for command in (
+        "git push origin :fix/x",
+        "git push --delete origin fix/x",
+        "git push origin nightly",
+        "git push origin refs/tags/v1.0.0",
+    ):
+        d = decide(command)
+        assert d.block is None and d.gate == []
+
+
+def test_a_branch_made_from_a_release_tag_is_a_branch_push():
+    d = decide("git push origin v0.1.0:refs/heads/release/0.1.x", branch="main")
+    assert d.block is None and [t.src for t in d.gate] == ["v0.1.0"]
+
+
+# --------------------------------------------------------------------------- cache and runner
+
+
+def git(repo, *args):
+    cmd = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args]
+    return subprocess.run(cmd, cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    (root / "a.txt").write_text("one\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "init")
+    return root
+
+
+@pytest.fixture
+def checks(monkeypatch):
+    """Replace every check with a recorder; ``results`` sets a check's outcome."""
+    calls: list[tuple[str, str]] = []
+    results: dict[str, str] = {}
+
+    def fake(name, root, workdir):
+        calls.append((name, workdir))
+        return results.get(name, "pass"), f"{name} output"
+
+    monkeypatch.setattr(guard, "run_check", fake)
+    return calls, results
+
+
+@posix_only
+def test_a_failing_check_refuses_the_push_and_a_missing_tool_does_not(repo, checks):
+    calls, results = checks
+    root, sha = str(repo), git(repo, "rev-parse", "HEAD")
+    assert guard.gate_commit(root, sha) is None
+    assert [n for n, _ in calls] == list(guard.GATE_CHECKS)
+    assert all(w == root for _, w in calls)  # clean tree at HEAD: checked in place
+    results["pytest"] = "fail"
+    assert "pytest" in guard.gate_commit(root, sha)
+    results["pytest"] = "skip"
+    assert guard.gate_commit(root, sha) is None  # warned about, enforced by CI
+
+
+@posix_only
+def test_a_dirty_tree_is_not_trusted(repo, checks):
+    calls, _ = checks
+    sha = git(repo, "rev-parse", "HEAD")
+    (repo / "a.txt").write_text("uncommitted\n")
+    seen = []
+
+    def fake(name, root, workdir):
+        seen.append(Path(workdir, "a.txt").read_text())
+        calls.append((name, workdir))
+        return "pass", ""
+
+    guard.run_check = fake  # restored by the checks fixture's monkeypatch
+    assert guard.gate_commit(str(repo), sha) is None
+    assert set(seen) == {"one\n"}  # the committed file, not the edit
+    assert all(w != str(repo) for _, w in calls)
+    assert (repo / "a.txt").read_text() == "uncommitted\n"
+    assert len(git(repo, "worktree", "list").splitlines()) == 1  # temporary worktree removed
+
+
+@posix_only
+def test_commits_the_remote_already_has_are_skipped_unless_always_checked(repo, checks):
+    calls, _ = checks
+    sha = git(repo, "rev-parse", "HEAD")
+    git(repo, "update-ref", "refs/remotes/origin/fix/x", sha)
+    target = guard.GateTarget("HEAD", "origin", "fix/x")
+    assert guard.run_push_gate(str(repo), [target]) is None
+    assert calls == []
+    release = guard.GateTarget(
+        sha, "origin", "fix/x", always=True
+    )  # same commit, but must be checked
+    assert guard.run_push_gate(str(repo), [release]) is None
+    assert len(calls) == len(guard.GATE_CHECKS)

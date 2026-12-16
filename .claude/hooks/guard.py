@@ -18,6 +18,7 @@ lets the action continue rather than blocking all work.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -25,12 +26,14 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 PROTECTED = {"main", "master"}
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
@@ -62,7 +65,20 @@ class Context:
     branch_pushed: Callable[[], bool] = lambda: False
     diff_lines: Callable[[], int] = lambda: 0
     vectors_changed: Callable[[], bool] = lambda: False
+    is_tag: Callable[[str], bool] = lambda name: False
     git_alias: Callable[[str], str | None] = lambda name: None
+
+
+@dataclass(frozen=True)
+class GateTarget:
+    """A commit the pre-push gate must check: ``src`` as pushed to ``remote``/``dst``.
+
+    ``always`` targets are checked even when the remote already has them."""
+
+    src: str
+    remote: str
+    dst: str
+    always: bool = False
 
 
 @dataclass
@@ -70,6 +86,7 @@ class Decision:
     block: str | None = None
     notes: list[str] = field(default_factory=list)
     run_checks: bool = False
+    gate: list[GateTarget] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- parsing
@@ -197,9 +214,72 @@ def _short_flags(args: list[str]) -> str:
 # --------------------------------------------------------------------------- decisions
 
 
-def _check_push(args: list[str], ctx: Context) -> str | None:
-    if any(a in ("--all", "--mirror") for a in args):
-        return "git push --all/--mirror is not allowed; push the current branch by name."
+_PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+# git subcommands that move HEAD to a commit the hook cannot see before the command runs.
+_HISTORY_WRITERS = {"commit", "merge", "pull", "cherry-pick", "revert", "am", "rebase", "reset"}
+# Subcommands the guard reads; git never lets an alias shadow a built-in command.
+_GUARDED = {"push", "commit", "switch", "checkout", "rebase"} | _HISTORY_WRITERS
+
+
+@dataclass(frozen=True)
+class PushRef:
+    src: str  # empty for a deletion
+    dst: str
+    explicit_dst: bool
+    to_branch: bool = False  # dst was spelled refs/heads/...
+
+
+def parse_push(args: list[str], branch: str) -> tuple[str, list[PushRef], set[str]]:
+    """Return (remote, refspecs, flags) for ``git push`` arguments."""
+    flags: set[str] = set()
+    positional: list[str] = []
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word in _PUSH_VALUE_OPTS:
+            i += 2
+            continue
+        if word == "--":
+            positional += args[i + 1 :]
+            break
+        if word.startswith("-"):
+            flags.add(word)
+        else:
+            positional.append(word)
+        i += 1
+    delete = "--delete" in flags or "d" in _short_flags(sorted(flags))
+    refs: list[PushRef] = []
+    for spec in positional[1:]:
+        spec = spec.removeprefix("+")
+        src, colon, dst = spec.partition(":")
+        if not colon:
+            dst = src
+        if delete:
+            src, dst = "", dst or src
+        to_branch = dst.startswith("refs/heads/")
+        dst = dst.removeprefix("refs/heads/")
+        refs.append(PushRef(src, branch if dst in ("HEAD", "") else dst, bool(colon), to_branch))
+    if not positional[1:] and not flags & {"--tags", "--follow-tags"}:
+        refs.append(PushRef("HEAD", branch, False))
+    return (positional[0] if positional else "origin"), refs, flags
+
+
+def _tag_of(ref: PushRef, ctx: Context) -> str | None:
+    """The tag a refspec creates on the remote, or None for a branch."""
+    if ref.to_branch:
+        return None
+    if ref.dst.startswith("refs/tags/"):
+        return ref.dst.removeprefix("refs/tags/")
+    src_is_tag = ref.src.startswith("refs/tags/") or (bool(ref.src) and ctx.is_tag(ref.src))
+    if src_is_tag and not ref.dst.startswith("refs/"):
+        return ref.dst.removeprefix("refs/tags/")
+    return None
+
+
+def _check_push(args: list[str], ctx: Context) -> tuple[str | None, list[GateTarget]]:
+    """Refuse forbidden pushes; otherwise list the commits the pre-push gate must check."""
+    if any(a in ("--all", "--mirror", "--branches") for a in args):
+        return "git push --all/--mirror is not allowed; push the current branch by name.", []
     if (
         any(a == "--force" or a.startswith("--force-with-lease") for a in args)
         or "f" in _short_flags(args)
@@ -208,26 +288,19 @@ def _check_push(args: list[str], ctx: Context) -> str | None:
         return (
             "Force-pushing is not allowed (CONTRIBUTING.md > Branching and workflow). "
             "Merge main into the branch instead of rewriting pushed history."
-        )
-    positional = [a for a in args if not a.startswith("-")]
-    refspecs = positional[1:]  # first positional is the remote
-    targets: list[str] = []
-    for spec in refspecs:
-        dst = spec.split(":", 1)[1] if ":" in spec else spec
-        dst = dst.removeprefix("refs/heads/")
-        targets.append(ctx.branch if dst in ("HEAD", "") else dst)
-    if not refspecs:
-        targets.append(ctx.branch)
-    if any(t in PROTECTED for t in targets):
+        ), []
+    remote, refs, flags = parse_push(args, ctx.branch)
+    if any(not r.src.startswith("refs/tags/") and r.dst in PROTECTED for r in refs):
         return (
             "Pushing to main is not allowed. Push a feature branch and open a pull request "
             "(CONTRIBUTING.md > Branching and workflow)."
-        )
-    return None
-
-
-# Subcommands the guard reads; git never lets an alias shadow a built-in command.
-_GUARDED = {"push", "commit", "switch", "checkout", "rebase"}
+        ), []
+    gate: list[GateTarget] = []
+    for ref in refs:
+        if ref.src and _tag_of(ref, ctx) is None:  # deletions and tags push no new commit
+            src = ctx.branch if ref.src == "HEAD" and ctx.branch else ref.src
+            gate.append(GateTarget(src, remote, ref.dst))
+    return None, gate
 
 
 def _expand_alias(
@@ -328,7 +401,9 @@ def _check_pr_create(ctx: Context) -> tuple[str | None, list[str]]:
 def decide_bash(command: str, ctx: Context) -> Decision:
     """Decide what to do with a Bash command. Pure: all repository state is in ``ctx``."""
     decision = Decision()
-    for tokens in split_commands(command):
+    moved_head: str | None = None
+    for simple in simple_commands(command):
+        tokens = simple.tokens
         parts = git_parts(tokens)
         if parts:
             config, sub, args = parts
@@ -341,7 +416,13 @@ def decide_bash(command: str, ctx: Context) -> Decision:
                     "Fix the failing check instead."
                 )
             elif sub == "push":
-                decision.block = _check_push(args, ctx)
+                decision.block, gate = _check_push(args, ctx)
+                if gate and moved_head and not decision.block:
+                    decision.block = (
+                        f"Run `git push` as its own command after `git {moved_head}`, so the "
+                        "pre-push checks see the commit that is actually pushed."
+                    )
+                decision.gate += gate
             elif sub == "commit":
                 if ctx.branch in PROTECTED or _is_release_branch(ctx.branch):
                     decision.block = (
@@ -360,6 +441,8 @@ def decide_bash(command: str, ctx: Context) -> Decision:
                     "Do not rebase a branch that has been pushed; merge main into it instead "
                     "(CONTRIBUTING.md > Branching and workflow)."
                 )
+            if sub in _HISTORY_WRITERS:
+                moved_head = sub
         elif len(tokens) >= 3 and tokens[0] == "gh" and tokens[1] == "pr" and tokens[2] == "create":
             decision.block, notes = _check_pr_create(ctx)
             decision.notes += notes
@@ -413,10 +496,12 @@ def relevant_for_edit(path: str, root: str) -> list[str]:
 # --------------------------------------------------------------------------- environment
 
 
-def _run(cmd: list[str], cwd: str, timeout: int = 100) -> tuple[int, str]:
+def _run(
+    cmd: list[str], cwd: str, timeout: int = 100, env: dict[str, str] | None = None
+) -> tuple[int, str]:
     try:
         p = subprocess.run(  # noqa: S603
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False
+            cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False, env=env
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 127, str(exc)
@@ -461,6 +546,7 @@ def real_context(root: str) -> Context:
         branch_pushed=pushed,
         diff_lines=lambda: review_lines(numstat()),
         vectors_changed=lambda: vectors_changed(numstat()),
+        is_tag=lambda name: bool(_git(root, "show-ref", "--verify", f"refs/tags/{name}")),
         git_alias=lambda name: _git(root, "config", "--get", f"alias.{name}") or None,
     )
 
@@ -488,34 +574,141 @@ def vectors_changed(numstat: str) -> bool:
     return any(path.startswith(VECTORS_PREFIX) for _, _, path in _numstat_rows(numstat))
 
 
+# --------------------------------------------------------------------------- checks
+
+# Every check the pre-push gate runs, by name; the commit hook runs the same ones.
+GATE_CHECKS = ("ruff-format", "ruff-check", "spec-sync", "pytest")
+COMMIT_CHECKS = GATE_CHECKS
+CHECK_TIMEOUT = 240
+
+
+def _src_env(workdir: str) -> dict[str, str]:
+    """Environment that imports upload_sentinel from ``workdir``, not an installed copy."""
+    paths = [os.path.join(workdir, "src"), os.environ.get("PYTHONPATH", "")]
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in paths if p)}
+
+
+def _step_command(name: str, root: str, workdir: str) -> list[str] | None:
+    """The command for one check, or None when its tool is not installed."""
+    py = find_python(root)
+    if name in ("ruff-format", "ruff-check"):
+        ruff = _tool(root, "ruff")
+        sub = ["format", "--check"] if name == "ruff-format" else ["check"]
+        return ruff and [*ruff, *sub, "src/", "tests/"]
+    if name == "spec-sync":
+        return [py, "scripts/sync_spec_data.py", "--check"]
+    if name == "pytest":
+        probe = [py, "-c", "import pytest, upload_sentinel"]
+        if _run(probe, workdir, timeout=20, env=_src_env(workdir))[0] != 0:
+            return None
+        return [py, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-W", "error"]
+    raise ValueError(name)
+
+
+def run_check(name: str, root: str, workdir: str) -> tuple[str, str]:
+    """Run one check in ``workdir``: ("pass" | "fail" | "skip", output)."""
+    cmd = _step_command(name, root, workdir)
+    if cmd is None:
+        return "skip", ""
+    rc, out = _run(cmd, workdir, timeout=CHECK_TIMEOUT, env=_src_env(workdir))
+    return ("pass" if rc == 0 else "fail"), out
+
+
+def _report(failures: dict[str, str], skipped: list[str], action: str) -> str | None:
+    if skipped:
+        print(
+            f"[guard] warning: skipped (tool not installed): {', '.join(skipped)}; "
+            "CI still runs them.",
+            file=sys.stderr,
+        )
+    if not failures:
+        return None
+    body = "\n\n".join(f"--- {n} failed ---\n{out[-1500:]}" for n, out in failures.items())
+    return f"Checks failed; fix them before {action}:\n\n{body}"
+
+
 def run_precommit_checks(root: str) -> str | None:
     """Run the quick checks CI runs. Returns a failure report, or None if all passed."""
-    failures: list[str] = []
+    failures: dict[str, str] = {}
     skipped: list[str] = []
-    py = find_python(root)
-    steps: list[tuple[str, list[str] | None]] = []
-    ruff = _tool(root, "ruff")
-    steps.append(("ruff format --check", ruff and [*ruff, "format", "--check", "src/", "tests/"]))
-    steps.append(("ruff check", ruff and [*ruff, "check", "src/", "tests/"]))
-    steps.append(("spec data sync", [py, "scripts/sync_spec_data.py", "--check"]))
-    code, _ = _run([py, "-c", "import pytest, upload_sentinel"], root, timeout=20)
-    steps.append(
-        (
-            "pytest",
-            [py, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"] if code == 0 else None,
-        )
-    )
-    for name, cmd in steps:
-        if cmd is None:
+    for name in COMMIT_CHECKS:
+        status, out = run_check(name, root, root)
+        if status == "skip":
             skipped.append(name)
-            continue
-        rc, out = _run(cmd, root)
-        if rc != 0:
-            failures.append(f"--- {name} failed ---\n{out[-1500:]}")
-    if skipped:
-        print(f"[guard] skipped (tool not installed): {', '.join(skipped)}", file=sys.stderr)
-    if failures:
-        return "Checks failed; fix them before committing:\n\n" + "\n\n".join(failures)
+        elif status == "fail":
+            failures[name] = out
+    return _report(failures, skipped, "committing")
+
+
+# --------------------------------------------------------------------------- pre-push gate
+
+
+class GateError(Exception):
+    """The gate could not set up a check; the push is refused."""
+
+
+@contextlib.contextmanager
+def checkout(root: str, sha: str, in_place: bool) -> Iterator[str]:
+    """A directory holding exactly commit ``sha``: ``root`` itself, or a temporary worktree."""
+    if in_place:
+        yield root
+        return
+    tmp = tempfile.mkdtemp(prefix="upload-sentinel-gate-")
+    workdir = os.path.join(tmp, "tree")
+    try:
+        code, out = _run(["git", "worktree", "add", "--detach", "-q", workdir, sha], root, 60)
+        if code != 0:
+            raise GateError(f"could not check out {sha[:12]} for the pre-push checks: {out}")
+        yield workdir
+    finally:
+        _run(["git", "worktree", "remove", "--force", workdir], root, timeout=60)
+        shutil.rmtree(tmp, ignore_errors=True)
+        _run(["git", "worktree", "prune"], root, timeout=30)
+
+
+def gate_commit(root: str, sha: str) -> str | None:
+    """Run the gate's checks on a commit. Returns a failure report or None."""
+    code, status = _run(["git", "status", "--porcelain"], root, timeout=30)
+    clean = code == 0 and not status and _git(root, "rev-parse", "HEAD") == sha
+    failures: dict[str, str] = {}
+    skipped: list[str] = []
+    try:
+        with checkout(root, sha, in_place=clean) as workdir:
+            for name in GATE_CHECKS:
+                result, out = run_check(name, root, workdir)
+                if result == "skip":
+                    skipped.append(name)
+                elif result == "fail":
+                    failures[name] = out
+    except GateError as exc:
+        return str(exc)
+    report = _report(failures, skipped, "pushing")
+    return report and f"Pre-push gate, commit {sha[:12]}: {report}"
+
+
+def run_push_gate(root: str, targets: list[GateTarget]) -> str | None:
+    """Check every commit a push sends that the remote does not already have."""
+    started = time.monotonic()
+    shas: list[str] = []
+    for t in targets:
+        sha = _git(root, "rev-parse", "--verify", "--quiet", f"{t.src}^{{commit}}")
+        if not sha:
+            continue  # git itself refuses a source that does not exist
+        tracking = f"refs/remotes/{t.remote}/{t.dst}"
+        if (
+            not t.always
+            and _git(root, "rev-parse", "--verify", "--quiet", tracking)
+            and _run(["git", "merge-base", "--is-ancestor", sha, tracking], root)[0] == 0
+        ):
+            continue  # nothing new to push
+        if sha not in shas:
+            shas.append(sha)
+    for sha in shas:
+        problem = gate_commit(root, sha)
+        if problem:
+            return problem
+    if shas:
+        print(f"[guard] pre-push gate passed in {time.monotonic() - started:.1f}s", file=sys.stderr)
     return None
 
 
@@ -582,6 +775,8 @@ def main(argv: list[str]) -> int:
         decision = decide_bash(command, real_context(root))
         if decision.block is None and decision.run_checks:
             decision.block = run_precommit_checks(root)
+        if decision.block is None and decision.gate:
+            decision.block = run_push_gate(root, decision.gate)
         if decision.block:
             print(decision.block, file=sys.stderr)
             return 2
