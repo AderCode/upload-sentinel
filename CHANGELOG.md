@@ -10,6 +10,7 @@ breaking changes, which are called out here.
 ### Added
 
 - CI tests the Docker image end to end: it starts the service with the example policy, and again with an API key, uploads clean and hostile files (all built at test time from harmless payloads) and checks every verdict and status code against `tests/e2e/cases.json`.
+- CI scans the running service with OWASP ZAP's API scan, from a small OpenAPI document of its endpoints (`tests/e2e/openapi.yaml`); a medium or high alert fails the build unless `tests/e2e/zap-rules.tsv` ignores that rule and says why.
 
 ## [0.3.0] - 2026-12-14
 
