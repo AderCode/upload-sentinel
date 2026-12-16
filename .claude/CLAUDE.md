@@ -51,10 +51,11 @@ CI runs the tests on every Python version from 3.11 to the newest stable release
 
 `.claude/settings.json` registers `.claude/hooks/guard.py`:
 
-- before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest before `git commit`, blocks `gh pr create` past 500 counted lines, and reminds you to include the vector summary when `spec/vectors/` changed;
+- before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest (`-W error`) before `git commit`, blocks `gh pr create` past 500 counted lines, and reminds you to include the vector summary when `spec/vectors/` changed;
+- before `git push` (the **pre-push gate**): runs the same checks on the commit being pushed, unless the remote already has it. With uncommitted changes the checks run in a temporary worktree of the commit, never on your edits. Push as its own command, not chained after `git commit`. A tool that is not installed is skipped with a warning (CI runs it). A push of a new commit takes about two minutes; the hook timeout is 600 seconds;
 - after an Edit or Write: lints edited Python, re-syncs edited `spec/data`, and reminds you to update the spec and vectors when behaviour files change.
 
-When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong.
+When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong. The hooks are a convenience gate, not a security boundary (a push inside a script is not seen); CI and branch protection enforce the rules.
 
 Skills (slash commands in `.claude/skills/`): `/abuse-review` (try to exploit a change and write up the result), `/pre-pr` (checks, size, self-review, description before opening a PR), `/change-behaviour` (the spec-first workflow for a check), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small PRs), `/release-check` (the release-readiness gate, run before any release). Use them; they encode the rules above.
 

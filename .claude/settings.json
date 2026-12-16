@@ -8,7 +8,7 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.py pre-bash",
-            "timeout": 180
+            "timeout": 600
           }
         ]
       }

@@ -99,6 +99,8 @@ mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py --check
 ```
 
+Run them on what you push, not on uncommitted edits: a clean `git status` means the checks saw the commit you are sending.
+
 CI runs the tests on every Python version from 3.11 to the newest stable release (the matrix in `.github/workflows/ci.yml`). If you can, run them on the oldest and newest you have; the code must not use syntax or standard-library features newer than 3.11. CI also fails on any warning (`pytest -W error`), so fix a deprecation when it appears instead of letting it pile up.
 
 **When a new Python version is released,** add it to that matrix and to the `Programming Language :: Python` classifiers in `pyproject.toml` in one pull request. If the tests pass on it, merge it; if they do not, fix the cause first. `tests/test_supported_pythons.py` fails when the two lists disagree.
@@ -180,10 +182,10 @@ AI assistants are welcome here and we encourage you to use them: for drafting co
 This repository is set up and optimised for [Claude Code](https://claude.com/claude-code), and we recommend it. Everything a session needs is committed under `.claude/`:
 
 - **`.claude/CLAUDE.md`** gives the agent the project's commands, layout and rules, so it starts every session knowing them.
-- **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit, a size limit on pull requests, and reminders to update the spec and conformance vectors.
+- **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit and again on each new commit before a push (checked out cleanly if the working tree has uncommitted changes), a size limit on pull requests, and reminders to update the spec and conformance vectors.
 - **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/abuse-review` (try to exploit a change before it is merged), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small pull requests) and `/release-check` (the release-readiness gate).
 
-The hooks only guard the agent; they do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.
+The hooks are a convenience for the agent, not a security boundary: a command that hides `git push` (a script, a shell function) is not seen. They do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.
 
 You do not need to disclose that you used an AI tool, but saying so in the description (and what you checked by hand) helps reviewers know where to look.
 
