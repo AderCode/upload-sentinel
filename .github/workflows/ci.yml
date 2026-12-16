@@ -138,6 +138,23 @@ jobs:
       - name: End-to-end cases, API key
         run: python3 tests/e2e/check_service.py --run keyed --url http://127.0.0.1:8081
 
+      # OWASP ZAP's API scan of the service with the example policy and no key, driven by
+      # tests/e2e/openapi.yaml. Medium and high alerts fail unless tests/e2e/zap-rules.tsv
+      # ignores the rule and says why. Runs with the same read-only token and no secrets.
+      - name: ZAP API scan
+        env:
+          ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable
+        run: |
+          mkdir -m 777 zap
+          cp tests/e2e/openapi.yaml tests/e2e/zap-rules.tsv zap/
+          docker pull -q "$ZAP_IMAGE"
+          docker inspect --format '{{json .RepoDigests}} {{index .Config.Labels "org.opencontainers.image.version"}}' "$ZAP_IMAGE"
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap.sh -version || true
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi -O http://127.0.0.1:8080 \
+            -c zap-rules.tsv -J zap-report.json -I
+          python3 tests/e2e/zap_check.py zap/zap-report.json tests/e2e/zap-rules.tsv
+
       - name: Service logs
         if: always()
         run: |
