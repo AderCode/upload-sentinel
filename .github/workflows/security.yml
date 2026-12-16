@@ -9,7 +9,7 @@ name: Security
 #   pip-audit  .github/pip-audit-ignore.txt (one advisory ID per line, then the reason)
 #   Semgrep    "# nosemgrep: <rule-id>" on the line, with the reason in a comment above
 #   bandit     "# nosec <test-id>" on the line, with the reason in a comment above
-#   Trivy      .trivyignore (one ID per line, the reason in a comment above it)
+#   Trivy      .trivyignore.yaml (ID, the package's purl, a statement and an expiry date)
 #   zizmor     "# zizmor: ignore[<audit>]" on the line, with the reason
 # Tool versions are pinned; bump them deliberately in their own pull request.
 
@@ -141,19 +141,19 @@ jobs:
           tar -xzf trivy.tar.gz trivy
 
       - name: Scan the image
-        # Reads .trivyignore from the repository root, if there is one.
         run: |
           "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
-            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            --ignorefile .trivyignore.yaml
 
       - name: Where each reported package is in the image
         if: failure()
         run: |
           "$RUNNER_TEMP/trivy" image --input "$RUNNER_TEMP/image.tar" --scanners vuln \
             --severity HIGH,CRITICAL --ignore-unfixed --skip-db-update --quiet --format json \
+            --ignorefile .trivyignore.yaml \
             | jq -r '.Results[]? | .Target as $t | .Vulnerabilities[]?
                 | "\(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) \($t) \(.PkgPath // "")"'
-          docker run --rm --entrypoint sh upload-sentinel:scan -c 'find / -xdev \( -iname "*setuptools*" -o -iname "*.spdx.json" -o -iname "*.cdx.json" -o -iname "*sbom*" \) 2>/dev/null'
 
   # Audits the GitHub Actions workflows themselves (injection, permissions, pinning).
   zizmor:
