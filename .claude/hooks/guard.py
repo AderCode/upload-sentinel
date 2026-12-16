@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -576,9 +577,9 @@ def vectors_changed(numstat: str) -> bool:
 
 # --------------------------------------------------------------------------- checks
 
-# Every check the pre-push gate needs, by name; the commit hook runs the same ones.
-GATE_CHECKS = ("ruff-format", "ruff-check", "spec-sync", "pytest")
-COMMIT_CHECKS = GATE_CHECKS
+# Every check the pre-push gate needs, by name; the commit hook runs the first four.
+GATE_CHECKS = ("ruff-format", "ruff-check", "spec-sync", "pytest", "mypy", "bandit")
+COMMIT_CHECKS = GATE_CHECKS[:4]
 TREE_RE = re.compile(r"^[0-9a-f]{40,64}$")
 CHECK_TIMEOUT = 240
 
@@ -603,11 +604,16 @@ def _step_command(name: str, root: str, workdir: str) -> list[str] | None:
         if _run(probe, workdir, timeout=20, env=_src_env(workdir))[0] != 0:
             return None
         return [py, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-W", "error"]
+    if name == "bandit":
+        bandit = _tool(root, "bandit")
+        return bandit and [*bandit, "-r", "src/upload_sentinel", "-ll"]  # as CI runs it
     raise ValueError(name)
 
 
 def run_check(name: str, root: str, workdir: str) -> tuple[str, str]:
     """Run one check in ``workdir``: ("pass" | "fail" | "skip", output)."""
+    if name == "mypy":
+        return mypy_check(root, workdir)
     cmd = _step_command(name, root, workdir)
     if cmd is None:
         return "skip", ""
@@ -647,6 +653,81 @@ def run_precommit_checks(root: str) -> str | None:
     if report is None and tree and worktree_tree(root) == tree:
         cache_record(root, tree, passed)
     return report
+
+
+# --------------------------------------------------------------------------- mypy baseline
+
+
+def normalize_mypy(output: str) -> list[str]:
+    """mypy error lines without line and column numbers, so unrelated edits do not shift them."""
+    return [
+        re.sub(r"^([^:\n]+):[0-9]+(?::[0-9]+)?: ", r"\1: ", line)
+        for line in output.splitlines()
+        if ": error:" in line
+    ]
+
+
+def new_mypy_errors(branch: list[str], baseline: list[str]) -> list[str]:
+    """Errors in ``branch`` beyond those in ``baseline``, counting repeats."""
+    return list((Counter(branch) - Counter(baseline)).elements())
+
+
+def _mypy_run(mypy: list[str], workdir: str, no_site: bool) -> tuple[int, str]:
+    cmd = [*mypy, "src/upload_sentinel", "--ignore-missing-imports"]
+    return _run(cmd + (["--no-site-packages"] if no_site else []), workdir, timeout=CHECK_TIMEOUT)
+
+
+def mypy_check(root: str, workdir: str) -> tuple[str, str]:
+    """Pass when mypy finds no errors beyond those of the commit's merge base with main."""
+    mypy = _tool(root, "mypy")
+    if not mypy:
+        return "skip", ""
+    no_site = False
+    rc, out = _mypy_run(mypy, workdir, no_site)
+    if "prevented further checking" in out:
+        # A broken third-party stub in this environment stops mypy before it reads our code.
+        no_site = True
+        rc, out = _mypy_run(mypy, workdir, no_site)
+    if rc not in (0, 1):
+        return "fail", out
+    errors = normalize_mypy(out)
+    if not errors:
+        return "pass", out
+    base = baseline_mypy(root, workdir, mypy, no_site)
+    if base is None:
+        return "fail", "could not compute main's mypy baseline:\n" + out
+    new = new_mypy_errors(errors, base)
+    return ("fail", "new mypy errors:\n" + "\n".join(new)) if new else ("pass", out)
+
+
+def baseline_mypy(root: str, workdir: str, mypy: list[str], no_site: bool) -> list[str] | None:
+    """mypy errors at the merge base of ``workdir``'s HEAD and origin/main (cached by tree)."""
+    main_ref = (
+        "origin/main" if _git(root, "rev-parse", "--verify", "--quiet", "origin/main") else "main"
+    )
+    base = _git(workdir, "merge-base", "HEAD", main_ref)
+    tree = base and _git(root, "rev-parse", f"{base}^{{tree}}")
+    if not tree or not TREE_RE.match(tree):
+        return None
+    cache = cache_dir(root)
+    path = cache and os.path.join(cache, f"mypy-{tree}-{'nosite' if no_site else 'site'}.json")
+    if path and os.path.exists(path):
+        with contextlib.suppress(OSError, ValueError):
+            with open(path, encoding="utf-8") as f:
+                cached = json.load(f)
+            if isinstance(cached, list) and all(isinstance(e, str) for e in cached):
+                return cached
+    try:
+        with checkout(root, base, in_place=False) as base_dir:
+            rc, out = _mypy_run(mypy, base_dir, no_site)
+    except GateError:
+        return None
+    if rc not in (0, 1):
+        return None
+    errors = normalize_mypy(out)
+    if path:
+        _write_json(path, errors)
+    return errors
 
 
 # --------------------------------------------------------------------------- gate cache

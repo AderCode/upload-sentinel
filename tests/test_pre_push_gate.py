@@ -171,7 +171,7 @@ def test_a_commit_hook_pass_makes_the_push_gate_quick(repo, checks):
     git(repo, "commit", "-q", "-m", "two")
     calls.clear()
     assert guard.gate_commit(str(repo), git(repo, "rev-parse", "HEAD")) is None
-    assert calls == []
+    assert [n for n, _ in calls] == ["mypy", "bandit"]  # the checks a commit does not run
 
 
 @posix_only
@@ -201,3 +201,77 @@ def test_commits_the_remote_already_has_are_skipped_unless_always_checked(repo, 
     )  # same commit, but must be checked
     assert guard.run_push_gate(str(repo), [release]) is None
     assert len(calls) == len(guard.GATE_CHECKS)
+
+
+# --------------------------------------------------------------------------- mypy baseline
+
+
+def test_only_mypy_errors_beyond_the_baseline_count():
+    main = "src/a.py:10: error: X  [x]\nsrc/a.py:20: error: X  [x]\nsrc/b.py:1: note: n\n"
+    moved = "src/a.py:12: error: X  [x]\nsrc/a.py:30: error: X  [x]\n"
+    base = guard.normalize_mypy(main)
+    assert guard.new_mypy_errors(guard.normalize_mypy(moved), base) == []
+    worse = moved + "src/a.py:40:5: error: X  [x]\n"
+    assert guard.new_mypy_errors(guard.normalize_mypy(worse), base) == ["src/a.py: error: X  [x]"]
+
+
+@pytest.fixture
+def fake_mypy(monkeypatch):
+    """mypy that reports the lines of ``mypy.txt`` in the directory it runs in."""
+    runs: list[tuple[str, bool]] = []
+    real_tool = guard._tool
+
+    def run(mypy, workdir, no_site):
+        runs.append((workdir, no_site))
+        out = Path(workdir, "mypy.txt").read_text()
+        if not no_site and "BROKEN-STUB" in out:
+            return 2, "site-packages/x.pyi:1: error: bad\nerrors prevented further checking"
+        return (1 if ": error:" in out else 0), out
+
+    monkeypatch.setattr(guard, "_mypy_run", run)
+    monkeypatch.setattr(
+        guard, "_tool", lambda root, m: ["mypy"] if m == "mypy" else real_tool(root, m)
+    )
+    return runs
+
+
+def branch_with(repo, main_errors, branch_errors):
+    (repo / "mypy.txt").write_text(main_errors)
+    git(repo, "commit", "-qam", "main")
+    git(repo, "switch", "-qc", "fix/x")
+    (repo / "mypy.txt").write_text(branch_errors)
+    git(repo, "commit", "-qam", "branch")
+
+
+@posix_only
+def test_mypy_passes_with_mains_errors_and_fails_on_a_new_one(repo, fake_mypy):
+    (repo / "mypy.txt").write_text("")
+    git(repo, "add", "-A")
+    old = "src/a.py:3: error: old  [x]\n"
+    branch_with(repo, old, "src/a.py:9: error: old  [x]\n")
+    assert guard.mypy_check(str(repo), str(repo))[0] == "pass"
+    assert len(fake_mypy) == 2  # the branch, then its merge base in a temporary worktree
+    (repo / "mypy.txt").write_text(old + "src/a.py:4: error: new  [y]\n")
+    git(repo, "commit", "-qam", "new error")
+    status, out = guard.mypy_check(str(repo), str(repo))
+    assert status == "fail" and "new  [y]" in out
+    assert len(fake_mypy) == 3  # the baseline came from the cache
+
+
+@posix_only
+def test_a_broken_environment_falls_back_without_hiding_errors(repo, fake_mypy):
+    (repo / "mypy.txt").write_text("")
+    git(repo, "add", "-A")
+    branch_with(repo, "BROKEN-STUB\n", "BROKEN-STUB\nsrc/a.py:1: error: new  [y]\n")
+    status, out = guard.mypy_check(str(repo), str(repo))
+    assert status == "fail" and "new  [y]" in out
+    assert [no_site for _, no_site in fake_mypy] == [False, True, True]
+
+
+def test_bandit_runs_as_ci_runs_it_and_is_skipped_when_missing(monkeypatch, tmp_path):
+    workflow = GUARD.parent.parent.parent / ".github" / "workflows" / "security.yml"
+    monkeypatch.setattr(guard, "_tool", lambda root, m: ["bandit"] if m == "bandit" else None)
+    cmd = guard._step_command("bandit", str(tmp_path), str(tmp_path))
+    assert " ".join(cmd) in workflow.read_text()
+    monkeypatch.setattr(guard, "_tool", lambda root, m: None)
+    assert guard.run_check("bandit", str(tmp_path), str(tmp_path))[0] == "skip"

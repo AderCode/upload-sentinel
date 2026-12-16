@@ -97,6 +97,7 @@ ruff check src/ tests/
 ruff format --check src/ tests/      # `ruff format src/ tests/` to fix
 mypy src/upload_sentinel --ignore-missing-imports
 python scripts/sync_spec_data.py --check
+bandit -r src/upload_sentinel -ll    # security lint, medium and above, as CI runs it
 ```
 
 Run them on what you push, not on uncommitted edits: a clean `git status` means the checks saw the commit you are sending.
@@ -197,7 +198,7 @@ AI assistants are welcome here and we encourage you to use them: for drafting co
 This repository is set up and optimised for [Claude Code](https://claude.com/claude-code), and we recommend it. Everything a session needs is committed under `.claude/`:
 
 - **`.claude/CLAUDE.md`** gives the agent the project's commands, layout and rules, so it starts every session knowing them.
-- **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit and again on each new commit before a push (checked out cleanly if the working tree has uncommitted changes, and remembered in `.git/upload-sentinel-gate/` so each commit is checked once), a size limit on pull requests, and reminders to update the spec and conformance vectors.
+- **Hooks** (`.claude/settings.json`, `.claude/hooks/guard.py`) enforce the workflow as the agent works: no commits or pushes on `main`, no force-pushes or `--no-verify`, branch naming, lint, the spec-data sync check and the tests before every commit and again, with mypy (no errors beyond `main`'s) and bandit, on each new commit before a push (checked out cleanly if the working tree has uncommitted changes, and remembered in `.git/upload-sentinel-gate/` so each commit is checked once), a size limit on pull requests, and reminders to update the spec and conformance vectors.
 - **Skills** (`.claude/skills/`) are slash commands for the common jobs: `/pre-pr` (check a branch before opening a pull request), `/abuse-review` (try to exploit a change before it is merged), `/change-behaviour` (change a check the spec-first way), `/review-vectors` (review the regenerated conformance vectors), `/split-pr` (break a large branch into small pull requests) and `/release-check` (the release-readiness gate).
 
 The hooks are a convenience for the agent, not a security boundary: a command that hides `git push` (a script, a shell function) is not seen. They do not replace review, CI or branch protection, and everything above still applies to you as the author. Personal settings go in the gitignored `.claude/settings.local.json`. Other tools are welcome, and the same rules apply to them.

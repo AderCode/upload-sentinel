@@ -11,6 +11,7 @@ pip install -e ".[dev]"                      # Python 3.11+ only
 pytest                                       # whole suite, about a second
 ruff check src/ tests/ && ruff format --check src/ tests/
 mypy src/upload_sentinel --ignore-missing-imports
+bandit -r src/upload_sentinel -ll            # security lint, medium and above (CI's security job)
 python scripts/sync_spec_data.py             # copy spec/data/*.json into src/upload_sentinel/_data/
 python scripts/sync_spec_data.py --check     # CI runs this
 python scripts/gen_vectors.py --table        # regenerate spec/vectors/ and print a review table
@@ -52,7 +53,7 @@ CI runs the tests on every Python version from 3.11 to the newest stable release
 `.claude/settings.json` registers `.claude/hooks/guard.py`:
 
 - before a Bash command: blocks the git rules above, runs ruff, the spec-data sync check and pytest (`-W error`) before `git commit`, blocks `gh pr create` past 500 counted lines, and reminds you to include the vector summary when `spec/vectors/` changed;
-- before `git push` (the **pre-push gate**): runs the same checks on the commit being pushed, unless the remote already has it. Results are cached per tree in `.git/upload-sentinel-gate/`, and a passing `git commit` records its checks there, so the push after it is quick. With uncommitted changes the checks run in a temporary worktree of the commit, never on your edits. Push as its own command, not chained after `git commit`. A tool that is not installed is skipped with a warning (CI runs it). A new commit takes about two minutes, a cached one well under a second; the hook timeout is 600 seconds;
+- before `git push` (the **pre-push gate**): runs the same checks on the commit being pushed, plus mypy (no errors beyond those at the commit's merge base with `origin/main`, computed and cached rather than kept in a baseline file) and bandit as CI runs it, unless the remote already has the commit. Results are cached per tree in `.git/upload-sentinel-gate/`, and a passing `git commit` records its checks there, so the push after it only runs mypy and bandit. With uncommitted changes the checks run in a temporary worktree of the commit, never on your edits. Push as its own command, not chained after `git commit`. A tool that is not installed is skipped with a warning (CI runs it). A new commit takes about two minutes, a cached one well under a second; the hook timeout is 600 seconds;
 - after an Edit or Write: lints edited Python, re-syncs edited `spec/data`, and reminds you to update the spec and vectors when behaviour files change.
 
 When a hook blocks you, fix the cause; do not look for a way around it. Tell the maintainer if a hook is wrong. The hooks are a convenience gate, not a security boundary (a push inside a script is not seen); CI and branch protection enforce the rules.

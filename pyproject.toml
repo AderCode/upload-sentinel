@@ -44,6 +44,7 @@ dev = [
     "pytest-cov>=4.0",
     "ruff==0.16.9",  # same as the CI lint job; bump both together
     "mypy>=1.0",
+    "bandit==1.9.4",  # same as the CI security job; bump both together
     "Pillow>=10.0",
     "types-PyYAML",
     "fastapi>=0.110",
