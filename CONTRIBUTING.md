@@ -203,7 +203,7 @@ You do not need to disclose that you used an AI tool, but saying so in the descr
 | `spec/vectors/` | The conformance vectors: the exact expected findings for each input |
 | `scripts/` | `sync_spec_data.py` (copy `spec/data/` into the package), `gen_vectors.py` (write the vectors), `review_vectors.py` (summarise vector changes for a pull request) |
 | `tests/` | Unit tests plus the conformance runner |
-| `tests/e2e/` | The end-to-end test CI's `docker` job runs against the built image: `cases.json` holds every expected answer, `fixtures.py` builds the uploads (harmless payloads only), `check_service.py` sends them with curl |
+| `tests/e2e/` | The end-to-end test CI's `docker` job runs against the built image: `cases.json` holds every expected answer, `fixtures.py` builds the uploads (harmless payloads only), `check_service.py` sends them with curl; the same job runs an OWASP ZAP scan from `openapi.yaml`, and `zap-rules.tsv` lists any rule it ignores, with the reason |
 
 ### The spec is the source of truth
 

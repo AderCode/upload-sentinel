@@ -29,6 +29,9 @@ def ignored_rules(path: Path) -> set[str]:
 def main(report: str, rules: str) -> int:
     ignored = ignored_rules(Path(rules))
     data = json.loads(Path(report).read_text())
+    if not data.get("site"):
+        print("::error::the ZAP report names no site: the scan did not reach the service")
+        return 1
     alerts = [a for site in data.get("site", []) for a in site.get("alerts", [])]
     failing = 0
     for alert in alerts:
