@@ -25,9 +25,12 @@ import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PROTECTED = {"main", "master"}
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
@@ -59,6 +62,7 @@ class Context:
     branch_pushed: Callable[[], bool] = lambda: False
     diff_lines: Callable[[], int] = lambda: 0
     vectors_changed: Callable[[], bool] = lambda: False
+    git_alias: Callable[[str], str | None] = lambda name: None
 
 
 @dataclass
@@ -71,32 +75,119 @@ class Decision:
 # --------------------------------------------------------------------------- parsing
 
 
+# Separators and redirections the shell lexer splits out of a command line.
+_PUNCT = ";&|()<>\n"
+_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# Commands that run the rest of their arguments as another command.
+_WRAPPERS = {"command", "builtin", "exec", "nohup", "sudo", "time", "stdbuf", "nice", "timeout"}
+_WRAPPER_VALUE_OPTS = {"-n", "-u", "-g", "-s", "-k", "-i", "-o", "-e", "-C", "-S"}
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+
+
+@dataclass
+class Simple:
+    """One simple command: its words and the ``VAR=value`` assignments in front of it."""
+
+    tokens: list[str]
+    env: dict[str, str] = field(default_factory=dict)
+
+
+def _lex(part: str) -> list[str]:
+    lex = shlex.shlex(part, posix=True, punctuation_chars=_PUNCT)
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    return list(lex)
+
+
+def _unwrap(tokens: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Strip assignments and wrappers (``env``, ``command``, ``timeout 5`` ...) off a command."""
+    env: dict[str, str] = {}
+    while tokens:
+        word = tokens[0]
+        if _ASSIGN_RE.match(word):
+            key, value = word.split("=", 1)
+            env[key] = value
+            tokens = tokens[1:]
+            continue
+        base = os.path.basename(word)
+        if base != "env" and base not in _WRAPPERS:
+            break
+        tokens = tokens[1:]
+        while tokens and tokens[0].startswith("-") and tokens[0] != "-":
+            tokens = tokens[2:] if tokens[0] in _WRAPPER_VALUE_OPTS else tokens[1:]
+        if base == "timeout" and tokens:
+            tokens = tokens[1:]  # the duration
+    return tokens, env
+
+
+def _pieces(command: str) -> list[list[str]]:
+    """Token lists between shell separators; redirections and their targets are dropped."""
+    try:
+        words = _lex(command)
+    except ValueError:  # unbalanced quotes: fall back to a rough split
+        words = []
+        for part in re.split(r"&&|\|\||;|\||\n", command):
+            words += part.replace('"', " ").replace("'", " ").split() + [";"]
+    pieces: list[list[str]] = [[]]
+    skip = False
+    for word in words:
+        if skip:
+            skip = False
+        elif word and all(c in "<>&" for c in word) and ("<" in word or ">" in word):
+            skip = True  # the redirection target
+            if pieces[-1] and pieces[-1][-1].isdigit():
+                pieces[-1].pop()  # 2>&1: the descriptor number
+        elif word and all(c in _PUNCT for c in word):
+            pieces.append([])
+        else:
+            pieces[-1].append(word)
+    return [p for p in pieces if p]
+
+
+def simple_commands(command: str, depth: int = 0) -> list[Simple]:
+    """Split a shell command line into simple commands, following ``sh -c '...'``."""
+    out: list[Simple] = []
+    command = HEREDOC_RE.sub("\n", command)  # heredoc bodies are data, not commands
+    for piece in _pieces(command):
+        tokens, env = _unwrap(piece)
+        if not tokens:
+            continue
+        if depth < 3 and os.path.basename(tokens[0]) in _SHELLS and "-c" in tokens[1:-1]:
+            for inner in simple_commands(tokens[tokens.index("-c") + 1], depth + 1):
+                out.append(Simple(inner.tokens, {**env, **inner.env}))
+            continue
+        out.append(Simple(tokens, env))
+    return out
+
+
 def split_commands(command: str) -> list[list[str]]:
     """Split a shell command line into simple commands, each as a token list."""
-    out: list[list[str]] = []
-    command = HEREDOC_RE.sub("\n", command)  # heredoc bodies are data, not commands
-    for part in re.split(r"&&|\|\||;|\||\n", command):
-        try:
-            tokens = shlex.split(part)
-        except ValueError:
-            tokens = part.split()
-        while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
-            tokens = tokens[1:]  # leading VAR=value assignments
-        if tokens:
-            out.append(tokens)
-    return out
+    return [s.tokens for s in simple_commands(command)]
+
+
+_GIT_VALUE_OPTS = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
+
+
+def git_parts(tokens: list[str]) -> tuple[dict[str, str], str, list[str]] | None:
+    """Return (inline ``-c`` config, subcommand, args) for ``git [opts] <sub> ...`` or None."""
+    if not tokens or os.path.basename(tokens[0]) != "git":
+        return None
+    config: dict[str, str] = {}
+    i = 1
+    while i < len(tokens) and tokens[i].startswith("-"):
+        if tokens[i] == "-c" and i + 1 < len(tokens):
+            key, _, value = tokens[i + 1].partition("=")
+            config[key.lower()] = value
+        i += 2 if tokens[i] in _GIT_VALUE_OPTS else 1
+    if i >= len(tokens):
+        return None
+    return config, tokens[i], tokens[i + 1 :]
 
 
 def git_subcommand(tokens: list[str]) -> tuple[str, list[str]] | None:
     """Return (subcommand, args) for ``git [opts] <sub> ...`` or None."""
-    if not tokens or os.path.basename(tokens[0]) != "git":
-        return None
-    i = 1
-    while i < len(tokens) and tokens[i].startswith("-"):
-        i += 2 if tokens[i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
-    if i >= len(tokens):
-        return None
-    return tokens[i], tokens[i + 1 :]
+    parts = git_parts(tokens)
+    return None if parts is None else (parts[1], parts[2])
 
 
 def _short_flags(args: list[str]) -> str:
@@ -133,6 +224,41 @@ def _check_push(args: list[str], ctx: Context) -> str | None:
             "(CONTRIBUTING.md > Branching and workflow)."
         )
     return None
+
+
+# Subcommands the guard reads; git never lets an alias shadow a built-in command.
+_GUARDED = {"push", "commit", "switch", "checkout", "rebase"}
+
+
+def _expand_alias(
+    sub: str, args: list[str], config: dict[str, str], ctx: Context
+) -> tuple[str, list[str], str | None]:
+    """Resolve git aliases; returns (sub, args, problem)."""
+    for _ in range(5):
+        if sub in _GUARDED:
+            break
+        expansion = config.get(f"alias.{sub.lower()}") or ctx.git_alias(sub)
+        if not expansion:
+            break
+        if expansion.startswith("!"):
+            if re.search(r"\b(push|commit)\b", expansion):
+                return (
+                    sub,
+                    args,
+                    (
+                        f"git alias '{sub}' runs a shell command that pushes or commits, which the "
+                        "guard cannot check. Run `git push` / `git commit` directly."
+                    ),
+                )
+            break
+        try:
+            words = shlex.split(expansion)
+        except ValueError:
+            words = expansion.split()
+        if not words:
+            break
+        sub, args = words[0], words[1:] + args
+    return sub, args, None
 
 
 def _check_branch_creation(sub: str, args: list[str]) -> str | None:
@@ -203,9 +329,12 @@ def decide_bash(command: str, ctx: Context) -> Decision:
     """Decide what to do with a Bash command. Pure: all repository state is in ``ctx``."""
     decision = Decision()
     for tokens in split_commands(command):
-        git = git_subcommand(tokens)
-        if git:
-            sub, args = git
+        parts = git_parts(tokens)
+        if parts:
+            config, sub, args = parts
+            sub, args, decision.block = _expand_alias(sub, args, config, ctx)
+            if decision.block:
+                return decision
             if "--no-verify" in args or (sub == "commit" and "n" in _short_flags(args)):
                 decision.block = (
                     "Do not bypass git hooks or checks (--no-verify / -n). "
@@ -332,6 +461,7 @@ def real_context(root: str) -> Context:
         branch_pushed=pushed,
         diff_lines=lambda: review_lines(numstat()),
         vectors_changed=lambda: vectors_changed(numstat()),
+        git_alias=lambda name: _git(root, "config", "--get", f"alias.{name}") or None,
     )
 
 
