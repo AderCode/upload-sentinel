@@ -107,6 +107,21 @@ Then try to abuse the change and write up the result (see [Abuse review](#abuse-
 
 Keep each pull request to one logical change, and describe what changed and why. If the change alters behaviour (a check starts failing, a severity changes), say so explicitly in the description.
 
+### What runs in CI
+
+| Workflow | Check | What it does |
+| --- | --- | --- |
+| `ci.yml` | `test (3.11)` … `test (3.15)`, `test-os (macos-latest)`, `test-os (windows-latest)` | tests, spec-data sync, mypy (on 3.12) |
+| `ci.yml` | `lint`, `docker` | ruff; builds the image and smoke-tests the service |
+| `pr-description.yml` | `pr-description` | the description keeps the template's four sections |
+| `security.yml` | `pip-audit` | known vulnerabilities in the dependencies of every extra |
+| `security.yml` | `semgrep` | Semgrep `p/python` and `p/security-audit` rules on `src/`, fails at ERROR |
+| `security.yml` | `bandit` | bandit on `src/upload_sentinel`, fails at medium or above |
+| `security.yml` | `trivy` | the Docker image, fails on a fixable HIGH or CRITICAL vulnerability |
+| `security.yml` | `zizmor` | the workflows in `.github/workflows`, fails at medium or above |
+
+`security.yml` also runs every Monday, so an advisory published after a merge still shows up. A new advisory can make it fail on a pull request that did not cause it; fix it (usually a dependency or base-image bump) in its own pull request. A false positive is suppressed where it occurs, with a reason, never by lowering a threshold; the top of `security.yml` lists how for each tool. Scan results go to the job log only.
+
 ## Pull request descriptions
 
 Every description starts from [the template](.github/pull_request_template.md), so reviewers find the same things in the same place:

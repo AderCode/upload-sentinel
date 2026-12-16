@@ -1,0 +1,5 @@
+# Advisories pip-audit should ignore, read by .github/workflows/security.yml.
+# One per line: the advisory ID (GHSA-..., PYSEC-... or CVE-...), a space, then why it does not
+# affect Upload Sentinel. A line without a reason fails the job. Remove the line once the
+# dependency is fixed. Example:
+#   GHSA-xxxx-xxxx-xxxx only reachable through an API this project never calls
