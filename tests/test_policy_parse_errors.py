@@ -9,6 +9,7 @@ from click.testing import CliRunner
 
 from upload_sentinel import Policy
 from upload_sentinel.cli import main
+from upload_sentinel.policy import _load_yaml
 from upload_sentinel.validators.file_size import parse_size
 
 
@@ -24,6 +25,23 @@ from upload_sentinel.validators.file_size import parse_size
 def test_a_repeated_key_is_an_error(text):
     with pytest.raises(ValueError, match="duplicate key"):
         Policy.from_yaml(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x: !!python/object/apply:builtins.len [[1, 2]]\n",
+        "x: !!python/name:builtins.len\n",
+        "x: !!python/tuple [1, 2]\n",
+    ],
+)
+def test_python_tags_are_refused(text):
+    # The loader subclasses yaml.SafeLoader (bandit B506 is suppressed on that basis), so a
+    # policy can never construct Python objects or call anything.
+    with pytest.raises(ValueError, match="Invalid policy"):
+        _load_yaml(text, "Invalid policy")
+    with pytest.raises(ValueError, match="Invalid policy"):
+        Policy.from_yaml("version: '1'\n" + text)
 
 
 def test_the_cli_reports_yaml_errors_without_a_traceback(tmp_path):

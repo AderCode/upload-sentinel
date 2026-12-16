@@ -12,6 +12,10 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
+
+# Expat with any DTD or entity declaration refused (``_refuse`` below), so neither external
+# entities nor entity expansion can happen; defusedxml would add a dependency for the same.
+# nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from xml.parsers import expat
 
 from upload_sentinel import _spec

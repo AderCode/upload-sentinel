@@ -377,7 +377,9 @@ _UniqueKeyLoader.add_constructor(
 def _load_yaml(text: str, what: str) -> Any:
     """Parse YAML safely; a syntax error or a duplicate key is a clean ValueError."""
     try:
-        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - a SafeLoader subclass
+        # _UniqueKeyLoader subclasses yaml.SafeLoader, so no Python object can be built
+        # (tests/test_policy_parse_errors.py checks this).
+        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506  # nosec B506
     except yaml.YAMLError as exc:
         raise ValueError(f"{what}: {exc}") from exc
     except RecursionError:

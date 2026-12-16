@@ -247,6 +247,8 @@ def flat_odf_active_content(data: bytes, ext: str) -> tuple[bool, str | None]:
     event bindings). The XML is parsed with namespaces; one that is not well-formed, declares
     a DTD or entities, or has too many elements fails, unless it turns out not to be a flat
     OpenDocument file at all."""
+    # DTDs and entity declarations are refused below, so no external entity or expansion.
+    # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
     from xml.parsers import expat
 
     parser = expat.ParserCreate(namespace_separator=" ")

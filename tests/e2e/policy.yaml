@@ -1,0 +1,28 @@
+# The end-to-end test's second policy: examples/policy.yaml plus text, SVG and ZIP, so the
+# text, SVG and archive checks run on those uploads instead of the extension allowlist
+# stopping them first.
+version: "1"
+rules:
+  extensions:
+    mode: allowlist
+    allowed: [.pdf, .png, .jpg, .jpeg, .gif, .txt, .svg, .zip]
+    check_double_extensions: true
+    check_null_bytes: true
+  content_types:
+    allowed:
+      - application/pdf
+      - image/png
+      - image/jpeg
+      - image/gif
+      - text/plain
+      - image/svg+xml
+      - application/zip
+  file_size:
+    max: "10MB"
+  filename:
+    check: true
+    max_length: 200
+  magic_bytes:
+    enabled: true
+  content:
+    check: true

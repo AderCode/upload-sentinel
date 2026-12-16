@@ -1,0 +1,2 @@
+# ZAP rules for the CI scan (zap-api-scan.py -c): rule id, action, (reason).
+# Every IGNORE needs its reason; tests/e2e/zap_check.py enforces it.
