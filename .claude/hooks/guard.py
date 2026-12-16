@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -59,6 +60,15 @@ REGEN_HINT_PATHS = ("src/upload_sentinel/validators/", "src/upload_sentinel/poli
 
 
 @dataclass
+class TagInfo:
+    """A local tag: the commit it points at and, for an annotated tag, the tagger's email."""
+
+    commit: str
+    annotated: bool
+    tagger_email: str = ""
+
+
+@dataclass
 class Context:
     """What the pure decision logic needs to know about the repository."""
 
@@ -68,13 +78,16 @@ class Context:
     vectors_changed: Callable[[], bool] = lambda: False
     is_tag: Callable[[str], bool] = lambda name: False
     git_alias: Callable[[str], str | None] = lambda name: None
+    tag_info: Callable[[str], TagInfo | None] = lambda name: None
+    on_main: Callable[[str], bool] = lambda sha: False
+    file_at: Callable[[str, str], str | None] = lambda sha, path: None
 
 
 @dataclass(frozen=True)
 class GateTarget:
     """A commit the pre-push gate must check: ``src`` as pushed to ``remote``/``dst``.
 
-    ``always`` targets are checked even when the remote already has them."""
+    ``always`` targets (release tags) are checked even when the remote already has them."""
 
     src: str
     remote: str
@@ -215,6 +228,10 @@ def _short_flags(args: list[str]) -> str:
 # --------------------------------------------------------------------------- decisions
 
 
+RELEASE_MARKER = "UPLOAD_SENTINEL_RELEASE_TAG"
+NOREPLY_RE = re.compile(
+    r"(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?@users\.noreply\.github\.com"
+)
 _PUSH_VALUE_OPTS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 # git subcommands that move HEAD to a commit the hook cannot see before the command runs.
 _HISTORY_WRITERS = {"commit", "merge", "pull", "cherry-pick", "revert", "am", "rebase", "reset"}
@@ -277,7 +294,49 @@ def _tag_of(ref: PushRef, ctx: Context) -> str | None:
     return None
 
 
-def _check_push(args: list[str], ctx: Context) -> tuple[str | None, list[GateTarget]]:
+def _project_version(pyproject: str) -> str | None:
+    try:
+        data = tomllib.loads(pyproject)
+    except tomllib.TOMLDecodeError:
+        return None
+    version = data.get("project", {}).get("version")
+    return version if isinstance(version, str) else None
+
+
+def check_release_tag(tag: str, marker: str | None, ctx: Context) -> str | None:
+    """Why a release tag push is refused, or None when it is a deliberate, consistent release."""
+    if marker != tag:
+        return (
+            f"'{tag}' is a release tag. Release tags are pushed only when the maintainer asks "
+            "for that release in the current conversation. If he has, mark the command with the "
+            f"tag: `{RELEASE_MARKER}={tag} git push origin {tag}` (one release tag per push)."
+        )
+    info = ctx.tag_info(tag)
+    if info is None:
+        return f"Tag '{tag}' does not exist locally; create it on the release commit first."
+    if info.annotated and not NOREPLY_RE.fullmatch(info.tagger_email):
+        return (
+            f"Tag '{tag}' is annotated with the tagger email <{info.tagger_email}>, which would "
+            "be published. Recreate it as a lightweight tag, or with a GitHub no-reply email "
+            "(user.email = ID+name@users.noreply.github.com)."
+        )
+    if not ctx.on_main(info.commit):
+        return f"Tag '{tag}' points at {info.commit[:12]}, which is not on origin/main (fetch?)."
+    version = tag.removeprefix("v")
+    found = _project_version(ctx.file_at(info.commit, "pyproject.toml") or "")
+    if found != version:
+        return f"pyproject.toml at '{tag}' has version {found!r}, not {version!r}."
+    heading = re.compile(
+        rf"^## \[{re.escape(version)}\] - [0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}[ \t]*$", re.M
+    )
+    if not heading.search(ctx.file_at(info.commit, "CHANGELOG.md") or ""):
+        return f"CHANGELOG.md at '{tag}' has no `## [{version}] - YYYY-MM-DD` heading."
+    return None
+
+
+def _check_push(
+    args: list[str], ctx: Context, env: dict[str, str] | None = None
+) -> tuple[str | None, list[GateTarget]]:
     """Refuse forbidden pushes; otherwise list the commits the pre-push gate must check."""
     if any(a in ("--all", "--mirror", "--branches") for a in args):
         return "git push --all/--mirror is not allowed; push the current branch by name.", []
@@ -291,16 +350,28 @@ def _check_push(args: list[str], ctx: Context) -> tuple[str | None, list[GateTar
             "Merge main into the branch instead of rewriting pushed history."
         ), []
     remote, refs, flags = parse_push(args, ctx.branch)
+    if flags & {"--tags", "--follow-tags"}:
+        return "Push tags one at a time by name, not with --tags or --follow-tags.", []
     if any(not r.src.startswith("refs/tags/") and r.dst in PROTECTED for r in refs):
         return (
             "Pushing to main is not allowed. Push a feature branch and open a pull request "
             "(CONTRIBUTING.md > Branching and workflow)."
         ), []
     gate: list[GateTarget] = []
+    marker = (env or {}).get(RELEASE_MARKER)
     for ref in refs:
-        if ref.src and _tag_of(ref, ctx) is None:  # deletions and tags push no new commit
+        if not ref.src:
+            continue  # a deletion pushes no commit
+        tag = _tag_of(ref, ctx)
+        if tag is None:
             src = ctx.branch if ref.src == "HEAD" and ctx.branch else ref.src
             gate.append(GateTarget(src, remote, ref.dst))
+        elif tag.startswith("v"):
+            problem = check_release_tag(tag, marker, ctx)
+            info = ctx.tag_info(tag)
+            if problem or info is None:
+                return problem or f"Tag '{tag}' does not exist locally.", []
+            gate.append(GateTarget(info.commit, remote, f"refs/tags/{tag}", always=True))
     return None, gate
 
 
@@ -417,7 +488,7 @@ def decide_bash(command: str, ctx: Context) -> Decision:
                     "Fix the failing check instead."
                 )
             elif sub == "push":
-                decision.block, gate = _check_push(args, ctx)
+                decision.block, gate = _check_push(args, ctx, simple.env)
                 if gate and moved_head and not decision.block:
                     decision.block = (
                         f"Run `git push` as its own command after `git {moved_head}`, so the "
@@ -542,6 +613,27 @@ def real_context(root: str) -> Context:
         )
         return _git(root, "diff", "--numstat", f"{base}...HEAD")
 
+    def tag_info(name: str) -> TagInfo | None:
+        ref = f"refs/tags/{name}"
+        commit = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if not commit:
+            return None
+        if _git(root, "cat-file", "-t", ref) != "tag":
+            return TagInfo(commit, annotated=False)
+        header = _git(root, "cat-file", "tag", ref).split("\n\n", 1)[0]
+        email = re.search(r"^tagger .*?<([^>]*)>", header, re.M)
+        return TagInfo(commit, annotated=True, tagger_email=email.group(1) if email else "")
+
+    def on_main(sha: str) -> bool:
+        return (
+            _run(["git", "merge-base", "--is-ancestor", sha, "refs/remotes/origin/main"], root)[0]
+            == 0
+        )
+
+    def file_at(sha: str, path: str) -> str | None:
+        code, out = _run(["git", "show", f"{sha}:{path}"], root, timeout=20)
+        return out if code == 0 else None
+
     return Context(
         branch=branch,
         branch_pushed=pushed,
@@ -549,6 +641,9 @@ def real_context(root: str) -> Context:
         vectors_changed=lambda: vectors_changed(numstat()),
         is_tag=lambda name: bool(_git(root, "show-ref", "--verify", f"refs/tags/{name}")),
         git_alias=lambda name: _git(root, "config", "--get", f"alias.{name}") or None,
+        tag_info=tag_info,
+        on_main=on_main,
+        file_at=file_at,
     )
 
 

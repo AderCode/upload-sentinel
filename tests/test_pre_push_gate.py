@@ -21,6 +21,7 @@ sys.modules["guard_gate"] = guard
 spec.loader.exec_module(guard)
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the hook runs on POSIX shells")
+SHA = "a" * 40
 ALIASES = {"p": "push"}
 
 
@@ -67,7 +68,7 @@ def test_deletions_and_ordinary_tags_push_no_commit_to_check():
         "git push origin :fix/x",
         "git push --delete origin fix/x",
         "git push origin nightly",
-        "git push origin refs/tags/v1.0.0",
+        "git push origin refs/tags/build-1",
     ):
         d = decide(command)
         assert d.block is None and d.gate == []
@@ -275,3 +276,89 @@ def test_bandit_runs_as_ci_runs_it_and_is_skipped_when_missing(monkeypatch, tmp_
     assert " ".join(cmd) in workflow.read_text()
     monkeypatch.setattr(guard, "_tool", lambda root, m: None)
     assert guard.run_check("bandit", str(tmp_path), str(tmp_path))[0] == "skip"
+
+
+def test_bulk_tag_pushes_are_refused():
+    assert decide("git push --tags").block
+    assert decide("git push --follow-tags origin fix/x").block
+
+
+# --------------------------------------------------------------------------- release tags
+
+PYPROJECT = '[project]\nname = "upload-sentinel"\nversion = "0.3.1"\n'
+CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n## [0.3.1] - 2026-12-15\n\n- things\n"
+
+
+def release_ctx(email="", files=None, on_main=True):
+    files = {"pyproject.toml": PYPROJECT, "CHANGELOG.md": CHANGELOG, **(files or {})}
+    info = guard.TagInfo(SHA, annotated=bool(email), tagger_email=email)
+    return {
+        "tag_info": lambda name: info if name == "v0.3.1" else None,
+        "on_main": lambda sha: on_main and sha == SHA,
+        "file_at": lambda sha, path: files.get(path) if sha == SHA else None,
+    }
+
+
+MARKED = "UPLOAD_SENTINEL_RELEASE_TAG=v0.3.1 git push origin v0.3.1"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin v0.3.1",
+        "git push origin refs/tags/v0.3.1",
+        "git push origin HEAD:refs/tags/v0.3.1",
+        "UPLOAD_SENTINEL_RELEASE_TAG=v0.3.0 git push origin v0.3.1",
+        "UPLOAD_SENTINEL_RELEASE_TAG=v0.3.1 git push origin v0.3.1 v0.3.2",
+        "export UPLOAD_SENTINEL_RELEASE_TAG=v0.3.1; git push origin v0.3.1",
+    ],
+)
+def test_a_release_tag_without_the_matching_marker_is_refused(command):
+    block = decide(command, **release_ctx()).block
+    assert block and "maintainer asks" in block
+
+
+def test_a_marked_consistent_release_tag_is_gated_on_its_commit():
+    for command in (MARKED, "env UPLOAD_SENTINEL_RELEASE_TAG=v0.3.1 git push origin v0.3.1"):
+        d = decide(command, **release_ctx())
+        assert d.block is None
+        assert [(t.src, t.always) for t in d.gate] == [(SHA, True)]
+    noreply = "12345+someone@users.noreply.github.com"
+    assert decide(MARKED, **release_ctx(email=noreply)).block is None
+
+
+@pytest.mark.parametrize(
+    ("kw", "expect"),
+    [
+        ({"email": "someone@example.com"}, "published"),
+        ({"email": "x@users.noreply.github.com.evil.example"}, "published"),
+        ({"on_main": False}, "origin/main"),
+        ({"files": {"pyproject.toml": PYPROJECT.replace("0.3.1", "0.3.0")}}, "version"),
+        ({"files": {"pyproject.toml": "not toml ["}}, "version"),
+        ({"files": {"CHANGELOG.md": "## [0.3.1]\n"}}, "CHANGELOG"),
+        ({"files": {"CHANGELOG.md": "## [0.3.10] - 2026-12-15\n"}}, "CHANGELOG"),
+    ],
+)
+def test_an_inconsistent_release_tag_is_refused(kw, expect):
+    assert expect in decide(MARKED, **release_ctx(**kw)).block
+
+
+def test_a_marked_tag_that_does_not_exist_is_refused():
+    marked = "UPLOAD_SENTINEL_RELEASE_TAG=v9.9.9 git push origin v9.9.9"
+    assert "does not exist" in decide(marked, **release_ctx()).block
+
+
+@posix_only
+def test_the_hook_refuses_an_unmarked_release_tag(repo):
+    git(repo, "tag", "v1.0.0")
+    payload = json.dumps({"tool_input": {"command": "git push origin v1.0.0"}})
+    result = subprocess.run(
+        [sys.executable, str(GUARD), "pre-bash"],
+        input=payload,
+        capture_output=True,
+        text=True,
+        env={"CLAUDE_PROJECT_DIR": str(repo), "PATH": "/usr/bin:/bin"},
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "UPLOAD_SENTINEL_RELEASE_TAG=v1.0.0" in result.stderr
