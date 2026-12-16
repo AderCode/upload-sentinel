@@ -1,0 +1,28 @@
+{
+  "_comment": "Expected answers of the running service. 'run' is the container: 'default' uses examples/policy.yaml with no key, 'keyed' uses tests/e2e/policy.yaml and an API key. 'fixture' is a file from fixtures.py ('.body' files are whole multipart bodies, for parts curl cannot build); 'form' sends a text field instead of a file. 'auth' is the API key sent: key, bearer, wrong or none. 'failing' is the exact set of checks that fail.",
+  "cases": [
+    {"id": "clean-png", "run": "default", "fixture": "clean.png", "name": "photo.png", "type": "image/png", "status": 200, "passed": true, "failing": []},
+    {"id": "clean-jpeg", "run": "default", "fixture": "clean.jpg", "name": "photo.jpg", "type": "image/jpeg", "status": 200, "passed": true, "failing": []},
+    {"id": "clean-pdf", "run": "default", "fixture": "clean.pdf", "name": "report.pdf", "type": "application/pdf", "status": 200, "passed": true, "failing": []},
+    {"id": "text-not-allowed", "run": "default", "fixture": "clean.txt", "name": "notes.txt", "type": "text/plain", "status": 200, "passed": false, "failing": ["content_type_allowlist", "extension_allowlist"]},
+    {"id": "php-in-image", "run": "default", "fixture": "php-in.png", "name": "avatar.png", "type": "image/png", "status": 200, "passed": false, "failing": ["image_embedded_content"]},
+    {"id": "path-traversal", "run": "default", "fixture": "clean.png", "name": "../../etc/photo.png", "type": "image/png", "status": 200, "passed": false, "failing": ["allowed_characters", "dangerous_characters", "path_traversal"]},
+    {"id": "part-without-type", "run": "default", "fixture": "no-type-png.body", "status": 200, "passed": false, "failing": ["content_type_allowlist"]},
+    {"id": "empty-filename", "run": "default", "fixture": "empty-name.body", "status": 200, "passed": false, "failing": ["content_type_allowlist", "extension_allowlist", "filename_empty"]},
+    {"id": "oversized", "run": "default", "fixture": "oversized.pdf", "name": "big.pdf", "type": "application/pdf", "status": 413},
+    {"id": "no-file-part", "run": "default", "form": "not a file", "status": 422},
+    {"id": "keyed-clean-pdf", "run": "keyed", "auth": "key", "fixture": "clean.pdf", "name": "report.pdf", "type": "application/pdf", "status": 200, "passed": true, "failing": []},
+    {"id": "keyed-bearer", "run": "keyed", "auth": "bearer", "fixture": "clean.png", "name": "photo.png", "type": "image/png", "status": 200, "passed": true, "failing": []},
+    {"id": "clean-text", "run": "keyed", "auth": "key", "fixture": "clean.txt", "name": "notes.txt", "type": "text/plain", "status": 200, "passed": true, "failing": []},
+    {"id": "clean-svg", "run": "keyed", "auth": "key", "fixture": "clean.svg", "name": "icon.svg", "type": "image/svg+xml", "status": 200, "passed": true, "failing": []},
+    {"id": "renamed-executable", "run": "keyed", "auth": "key", "fixture": "renamed-exe.txt", "name": "notes.txt", "type": "text/plain", "status": 200, "passed": false, "failing": ["text_content"]},
+    {"id": "svg-script", "run": "keyed", "auth": "key", "fixture": "script.svg", "name": "logo.svg", "type": "image/svg+xml", "status": 200, "passed": false, "failing": ["svg_script"]},
+    {"id": "zip-bomb", "run": "keyed", "auth": "key", "fixture": "bomb.zip", "name": "data.zip", "type": "application/zip", "status": 200, "passed": false, "failing": ["archive_bomb"]},
+    {"id": "nested-archive", "run": "keyed", "auth": "key", "fixture": "nested.zip", "name": "data.zip", "type": "application/zip", "status": 200, "passed": false, "failing": ["archive_nesting"]},
+    {"id": "keyed-part-without-type", "run": "keyed", "auth": "key", "fixture": "no-type-png.body", "status": 200, "passed": false, "failing": ["content_type_allowlist"]},
+    {"id": "missing-key", "run": "keyed", "auth": "none", "fixture": "clean.pdf", "name": "report.pdf", "type": "application/pdf", "status": 401},
+    {"id": "missing-key-oversized", "run": "keyed", "auth": "none", "fixture": "oversized.pdf", "name": "big.pdf", "type": "application/pdf", "status": 401},
+    {"id": "wrong-key", "run": "keyed", "auth": "wrong", "fixture": "clean.pdf", "name": "report.pdf", "type": "application/pdf", "status": 401},
+    {"id": "keyed-oversized", "run": "keyed", "auth": "key", "fixture": "oversized.pdf", "name": "big.pdf", "type": "application/pdf", "status": 413}
+  ]
+}

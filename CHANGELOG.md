@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Added
+
+- CI tests the Docker image end to end: it starts the service with the example policy, and again with an API key, uploads clean and hostile files (all built at test time from harmless payloads) and checks every verdict and status code against `tests/e2e/cases.json`.
+
 ## [0.3.0] - 2026-12-14
 
 ### Upgrading from 0.2
