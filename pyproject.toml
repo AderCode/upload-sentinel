@@ -97,7 +97,7 @@ Issues = "https://github.com/AderCode/upload-sentinel/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-upload_sentinel = ["_data/*.json"]
+upload_sentinel = ["_data/*.json", "py.typed"]
 
 [tool.ruff]
 target-version = "py311"

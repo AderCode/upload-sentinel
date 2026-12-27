@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The package now ships the `py.typed` marker, so type checkers read its annotations; it declared itself typed but did not include the marker.
+
 ### Changed
 
 - **Higher minimum versions for optional dependencies,** so an install cannot settle on a release with known advisories: Pillow 13.0 (`image`), python-multipart 0.0.31 and Starlette 1.3.1 (`serve`).
