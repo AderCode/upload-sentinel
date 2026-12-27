@@ -9,6 +9,7 @@ breaking changes, which are called out here.
 
 ### Fixed
 
+- **The HTTP service reads a part's filename as UTF-8.** It read the header one byte per character, so a name with characters outside ASCII was judged as different text from the name the uploader's application holds, and the filename checks did not see those characters. A filename that is not UTF-8 now gets `422`.
 - Reading a JPEG header no longer takes time for each fill byte before a marker: a 10 MB file of them took about 2 seconds and now takes a few milliseconds. The result is unchanged.
 ### Changed
 
