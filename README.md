@@ -619,6 +619,7 @@ Examples of what fails (with the default severities):
 | `invoice[U+202E]fdp.exe` (right-to-left override) | Dangerous filename characters | HIGH |
 | 500MB file on a 10MB limit | File size enforcement | HIGH |
 | `CON.txt` (Windows reserved name) | Reserved name check | HIGH |
+| `WEB~1.CON` (the form of a Windows short name) | Reserved name check | HIGH |
 
 ## Limitations
 
@@ -635,7 +636,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
 **The built-in blocklist is a backstop, not a policy.**
-- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files, HTML-like types and query or connection files a spreadsheet opens. `.htaccess`, `.htpasswd`, `.user.ini` and `php.ini` are blocked by name.
 - The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
 - **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rdf`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 

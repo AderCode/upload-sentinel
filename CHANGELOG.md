@@ -7,6 +7,11 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **More types on the built-in list:** `.svgz`, `.hxt`, spreadsheet query and connection files (`.dqy`, `.oqy`, `.rqy`, `.odc`), `.rdp`, macOS link and script files (`.inetloc`, `.fileloc`, `.webloc`, `.scpt`, `.applescript`, `.terminal`), more packages (`.mpkg`, `.rpm`, `.ipa`, `.ear`, `.vsix`, `.xpi`, `.crx`), more code a runtime loads (`.class`, `.pyz`, `.pyzw`, `.pyo`, `.pyd`, `.dylib`, `.cjs`, `.fcgi`), and more Windows types (`.psc1`, `.theme`, `.themepack`, `.deskthemepack`, `.website`, `.mde`, `.accde`, `.wll`, `.xla`, `.job`, `.udl`). `php.ini` is blocked by name. They fail as uploads without an allowlist and as archive entries. An allowed `.svgz` gets the SVG scan.
+- **Names in the form of a Windows short (8.3) name fail `reserved_name`** (`PROGRA~1`, `WEB~1.CON`), as uploads and as archive entry names: Windows keeps such a name as a second name for a file with a longer one.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.

@@ -238,7 +238,8 @@
     ".tif"
   ],
   "svg_extensions": [
-    ".svg"
+    ".svg",
+    ".svgz"
   ],
   "html_extensions": [
     ".html",
