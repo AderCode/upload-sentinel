@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Higher minimum versions for optional dependencies,** so an install cannot settle on a release with known advisories: Pillow 13.0 (`image`), python-multipart 0.0.31 and Starlette 1.3.1 (`serve`).
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.
