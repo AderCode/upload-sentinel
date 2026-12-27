@@ -47,8 +47,8 @@ def test_odf_macros_are_found_however_names_are_spelled(entries):
 @pytest.mark.parametrize("name", ["a.fodt", "a.txt"])
 def test_a_flat_odf_with_scripts_fails(name):
     data = (
-        b'<?xml version="1.0"?><office:document ' + NS + b"><office:scripts/><office:body/>"
-        b"</office:document>"
+        b'<?xml version="1.0"?><office:document ' + NS + b"><office:scripts><office:script>"
+        b"<m/></office:script></office:scripts><office:body/></office:document>"
     )
     found = _active(data, name)
     assert len(found) == 1 and not found[0].passed

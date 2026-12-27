@@ -9,6 +9,11 @@ breaking changes, which are called out here.
 
 ### Changed
 
+- **`block_active_content` reads the XML parts of an OpenDocument package** for scripts and macro bindings (event bindings, libraries, modules), as it reads a flat OpenDocument file; a part that is not well-formed fails.
+
+### Fixed
+
+- With `block_active_content`, a flat OpenDocument file without macros no longer fails for the empty script elements LibreOffice writes in every document.
 - **`image_embedded_content` also fails a short PHP tag with code after it:** `<?=`, or `<?` and white space, followed by 16 printable bytes.
 - **`rewrite_image` scans what it produced** with the image patterns and raises `ValueError` if one remains (pixel and palette data are kept by a rewrite), so `rewrite_images` fails such an image.
 - **`block_active_content` finds an ActiveX control by what it is,** not only by the `activeX` folder: a `control` or `activeXControlBinary` relationship, an ActiveX content type, or an `ocx` element in the ActiveX namespace, under any part name.
