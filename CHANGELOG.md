@@ -7,6 +7,9 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Higher minimum versions for optional dependencies,** so an install cannot settle on a release with known advisories: Pillow 13.0 (`image`), python-multipart 0.0.31 and Starlette 1.3.1 (`serve`).
 ### Fixed
 
 - **The HTTP service reads a part's filename as UTF-8.** It read the header one byte per character, so a name with characters outside ASCII was judged as different text from the name the uploader's application holds, and the filename checks did not see those characters. A filename that is not UTF-8 now gets `422`.
