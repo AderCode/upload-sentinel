@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **`block_active_content` finds an ActiveX control by what it is,** not only by the `activeX` folder: a `control` or `activeXControlBinary` relationship, an ActiveX content type, or an `ocx` element in the ActiveX namespace, under any part name.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.

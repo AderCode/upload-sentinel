@@ -352,6 +352,13 @@
       "attachedToolbars",
       "vbaProjectSignature"
     ],
+    "control_relationship_types": [
+      "control",
+      "activeXControlBinary"
+    ],
+    "control_content_type_words": [
+      "activex"
+    ],
     "macro_content_type_words": [
       "macroenabled",
       "vbaproject",

@@ -1454,6 +1454,24 @@ def build_cases() -> None:
          pieces, AO)  # fmt: skip
     case(s, "ooxml_piece_lookalike_ok", "a name that only looks like a piece", "a.docx",
          ooxml(("word/[0].piece.xml", b"<a/>")), AO)  # fmt: skip
+    off_rels = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+    for cid, kind in (("control", off_rels + b"control"),
+                      ("control_binary", ms_rels + b"activeXControlBinary"),
+                      ("ctrlprop_ok", off_rels + b"ctrlProp")):  # fmt: skip
+        rel = b"<Relationships><Relationship Id='r1' Target='c/c1.xml' Type='" + kind
+        case(s, f"control_relationship_{cid}", f"a {kind.rsplit(b'/', 1)[1].decode()} "
+             "relationship, whatever the part is called", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/c/c1.xml", b"<c/>")), AO)  # fmt: skip
+    typed = ctypes.replace(b"</Types>", b'<Override PartName="/word/c/c1.xml" ContentType='
+                           b'"application/vnd.ms-office.activeX+xml"/></Types>')  # fmt: skip
+    case(s, "control_content_type", "an ActiveX content type, whatever the part is called",
+         "a.docx", ooxml(("word/c/c1.xml", b"<c/>"), types=typed), AO)  # fmt: skip
+    ocx = b'<q:ocx xmlns:q="http://schemas.microsoft.com/office/2006/activeX"/>'
+    case(s, "control_ocx_element", "an ocx element in the ActiveX namespace, in any part",
+         "a.docx", ooxml(("word/c/c1.xml", ocx)), AO)  # fmt: skip
+    case(s, "control_ocx_other_namespace_ok", "an ocx element in no namespace is not a control",
+         "a.docx", ooxml(("word/c/c1.xml", b"<ocx/>")), AO)  # fmt: skip
     case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
          ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
