@@ -7,6 +7,14 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **`block_active_content` reads the XML parts of an OpenDocument package** for scripts and macro bindings (event bindings, libraries, modules), as it reads a flat OpenDocument file; a part that is not well-formed fails.
+
+### Fixed
+
+- With `block_active_content`, a flat OpenDocument file without macros no longer fails for the empty script elements LibreOffice writes in every document.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.

@@ -14,7 +14,7 @@ from __future__ import annotations
 import copy
 import re
 import struct
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from upload_sentinel import _spec
 from upload_sentinel.textutil import ascii_lower, entry_name_parts, split_ext
@@ -158,8 +158,9 @@ def zip_active_content(
             parts = entry_name_parts(e.filename)
             if len(parts) > 1 and parts[0] in _ODF_SCRIPT_FOLDERS:
                 return f"it has OpenDocument macros or scripts ({e.filename!r})"
-        if kind == "odf":
-            return None
+        reason = _odf_parts_scripts(zf, entries)
+        if reason is not None or kind == "odf":
+            return reason
     for e in entries:
         parts = entry_name_parts(e.filename)
         if not parts:
@@ -234,6 +235,112 @@ class _FlatOdfStop(Exception):  # noqa: N818 - control flow
     pass
 
 
+_OOO_NS = "http://openoffice.org/2004/office"
+# What LibreOffice writes inside ``office:scripts`` in a document with no macros: the script
+# element, an event listener list and a library list, each of them empty.
+_ODF_SCRIPT_HOLDERS = frozenset(
+    {f"{_OFFICE_NS} script", f"{_OFFICE_NS} event-listeners", f"{_OOO_NS} libraries"}
+)
+
+
+class _OdfScripts:
+    """Finds scripts and macro bindings in OpenDocument XML, one parser at a time: any element
+    in the script namespace (an event binding), and anything inside ``office:scripts`` other
+    than the empty holders above (a library, a module, or text). ``attach`` sets the handlers
+    that only matter inside ``office:scripts`` when it opens and removes them when it closes."""
+
+    def __init__(self) -> None:
+        self.depth = 0  # how deep inside office:scripts the parser is; 0 outside
+
+    def start(self, parser: Any, name: str) -> bool:
+        """True if the element that starts here is a script or binding."""
+        if name.startswith(f"{_SCRIPT_NS} "):
+            return True
+        if self.depth:
+            self.depth += 1
+            return name not in _ODF_SCRIPT_HOLDERS
+        if name == f"{_OFFICE_NS} scripts":
+            self.depth = 1
+            parser.EndElementHandler = lambda _name: self._end(parser)
+            parser.CharacterDataHandler = self._text
+        return False
+
+    def _end(self, parser: Any) -> None:
+        self.depth -= 1
+        if not self.depth:
+            parser.EndElementHandler = None
+            parser.CharacterDataHandler = None
+
+    @staticmethod
+    def _text(data: str) -> None:
+        if data.strip():
+            raise _FlatOdfStop("script")
+
+
+_ODF_SCRIPTS = "it has OpenDocument scripts or macro bindings"
+
+
+def _odf_parts_scripts(zf: zipfile.ZipFile, entries: list[zipfile.ZipInfo]) -> str | None:
+    """Why an OpenDocument package's XML parts make it active, or None: the rule a flat file
+    is held to (``_OdfScripts``), for every entry named ``.xml``, each read once, in pieces,
+    never past its declared size. A part that is not well-formed, or has an internal DTD subset
+    or an entity declaration, or a package with too many elements, cannot be judged. An empty
+    part holds nothing."""
+    # DTD subsets and entity declarations are refused below, so no entity is ever expanded.
+    # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+    from xml.parsers import expat
+
+    left = _FLAT_ODF_MAX_ELEMENTS
+
+    def doctype(_name: str, _system: str | None, _public: str | None, subset: int) -> None:
+        if subset:  # a bare reference to the manifest DTD, as older files have, declares nothing
+            raise expat.ExpatError("internal DTD subset")
+
+    def refuse(*_: object) -> None:
+        raise expat.ExpatError("entity declaration")
+
+    done: set[int] = set()
+    for e in entries:
+        parts = entry_name_parts(e.filename)
+        if e.header_offset in done or not e.file_size or not parts:
+            continue
+        if not ascii_lower(parts[-1]).endswith(".xml"):
+            continue
+        done.add(e.header_offset)
+        parser = expat.ParserCreate(namespace_separator=" ")
+        scan = _OdfScripts()
+
+        def start(
+            name: str, _attrs: dict[str, str], parser: Any = parser, scan: Any = scan
+        ) -> None:
+            nonlocal left
+            left -= 1
+            if left < 0:
+                raise _FlatOdfStop("count")
+            if scan.start(parser, name):
+                raise _FlatOdfStop("script")
+
+        parser.StartElementHandler = start
+        parser.StartDoctypeDeclHandler = doctype
+        parser.EntityDeclHandler = refuse
+        read = 0
+        try:
+            with zf.open(e) as f:
+                while piece := f.read(_FLAT_ODF_PIECE):
+                    read += len(piece)
+                    if read > e.file_size:
+                        raise ValueError("entry holds more than its declared size")
+                    parser.Parse(piece, False)
+            parser.Parse(b"", True)
+        except _FlatOdfStop as stop:
+            if stop.args == ("script",):
+                return f"{_ODF_SCRIPTS} ({e.filename[:200]!r})"
+            return f"it has more than {_FLAT_ODF_MAX_ELEMENTS:,} XML elements"
+        except (expat.ExpatError, ValueError, UnicodeError):
+            return f"an XML part cannot be read ({e.filename[:200]!r})"
+    return None
+
+
 class _FlatOdfState:
     def __init__(self) -> None:
         self.root = ""
@@ -243,16 +350,18 @@ class _FlatOdfState:
 
 def flat_odf_active_content(data: bytes, ext: str) -> tuple[bool, str | None]:
     """(whether it is a flat OpenDocument file, why it counts as active or None): active if
-    it has an ``office:scripts`` element or any element in the script namespace (macros and
-    event bindings). The XML is parsed with namespaces; one that is not well-formed, declares
-    a DTD or entities, or has too many elements fails, unless it turns out not to be a flat
-    OpenDocument file at all."""
+    it has scripts or macro bindings (``_OdfScripts``): an element in the script namespace, or
+    anything inside ``office:scripts`` beyond the empty holders LibreOffice always writes. The
+    XML is parsed with namespaces; one that is not well-formed, declares a DTD or entities, or
+    has too many elements fails, unless it turns out not to be a flat OpenDocument file at
+    all."""
     # DTDs and entity declarations are refused below, so no external entity or expansion.
     # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
     from xml.parsers import expat
 
     parser = expat.ParserCreate(namespace_separator=" ")
     state = _FlatOdfState()
+    scan = _OdfScripts()
 
     def start(name: str, _attrs: dict[str, str]) -> None:
         if not state.root:
@@ -263,8 +372,8 @@ def flat_odf_active_content(data: bytes, ext: str) -> tuple[bool, str | None]:
         if state.left < 0:
             state.found = f"it has more than {_FLAT_ODF_MAX_ELEMENTS:,} XML elements"
             raise _FlatOdfStop
-        if name == f"{_OFFICE_NS} scripts" or name.startswith(f"{_SCRIPT_NS} "):
-            state.found = "it has OpenDocument scripts or macro bindings"
+        if scan.start(parser, name):
+            state.found = _ODF_SCRIPTS
             raise _FlatOdfStop
 
     def refuse(*_: object) -> None:
@@ -278,8 +387,8 @@ def flat_odf_active_content(data: bytes, ext: str) -> tuple[bool, str | None]:
         for at in range(0, len(data), _FLAT_ODF_PIECE):
             parser.Parse(data[at : at + _FLAT_ODF_PIECE], False)
         parser.Parse(b"", True)
-    except _FlatOdfStop:
-        found = state.found or None
+    except _FlatOdfStop as stop:
+        found = state.found or (_ODF_SCRIPTS if stop.args else None)  # args: text in a script
         return named or found is not None, found
     except (expat.ExpatError, ValueError, UnicodeError):
         if not named and state.root and state.root != f"{_OFFICE_NS} document":

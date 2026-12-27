@@ -1378,7 +1378,11 @@ def build_cases() -> None:
     )
     odt = [
         ("mimetype", b"application/vnd.oasis.opendocument.text"),
-        ("content.xml", b"<office:document-content/>"),
+        (
+            "content.xml",
+            b'<office:document-content xmlns:office="urn:oasis:names:tc:'
+            b'opendocument:xmlns:office:1.0"/>',
+        ),
     ]
     case(s, "docx_clean", "a plain Office document passes", "a.docx", ooxml(), AO)
     case(
@@ -1574,7 +1578,14 @@ def build_cases() -> None:
     )
     flat_macro = (
         b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:scripts>"
-        b'<office:script script:language="ooo:Basic"/></office:scripts><office:body/>'
+        b'<office:script script:language="ooo:Basic"><ooo:libraries xmlns:ooo="http://openoffice'
+        b'.org/2004/office"><ooo:library-embedded/></ooo:libraries></office:script>'
+        b"</office:scripts><office:body/></office:document>"
+    )
+    flat_holders = flat_macro.replace(b"<ooo:library-embedded/>", b"")
+    flat_binding = (
+        b"<office:document " + flat_ns + b"><office:scripts><office:event-listeners>"
+        b"<script:event-listener/></office:event-listeners></office:scripts><office:body/>"
         b"</office:document>"
     )
     flat_clean = (
@@ -1583,9 +1594,23 @@ def build_cases() -> None:
     for cid, desc, data in (
         ("flat_odf_scripts", "a flat OpenDocument file with Basic scripts, named .txt", flat_macro),
         ("flat_odf_clean_ok", "a flat OpenDocument file without scripts, named .txt", flat_clean),
+        ("flat_odf_empty_holders_ok", "the empty script holders of a file without macros",
+         flat_holders),
+        ("flat_odf_binding", "an event binding in a flat OpenDocument file", flat_binding),
     ):  # fmt: skip
         case(s, cid, desc, "a.txt", [h(data.hex())],
              pol(allowed=[".txt"], magic=False, filename=False, active=True))  # fmt: skip
+    odf_content = flat_binding.replace(b"office:document ", b"office:document-content ").replace(
+        b"</office:document>", b"</office:document-content>"
+    )
+    for cid, desc, part in (
+        ("odf_part_binding", "an event binding in a package part", odf_content),
+        ("odf_part_empty_scripts_ok", "an empty office:scripts in a package part",
+         odf_content.replace(b"<office:event-listeners><script:event-listener/>"
+                             b"</office:event-listeners>", b"")),
+        ("odf_part_unreadable", "a package part that is not well-formed", b"<a><b></a>"),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.odt", [h(make_zip([*odt, ("styles.xml", part)]).hex())], AO)
     case(
         s,
         "zip_not_a_document",
