@@ -742,7 +742,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -821,7 +821,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -979,7 +979,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -1058,7 +1058,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -1295,7 +1295,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -5126,6 +5126,401 @@
       "check": "allowed_characters",
       "passed": true,
       "severity": "info"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/short_name_0",
+   "description": "short (8.3) name form: 'WEB~1.CON'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "WEB~1.CON",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/short_name_1",
+   "description": "short (8.3) name form: 'HTACCE~1'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "HTACCE~1",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/short_name_2",
+   "description": "short (8.3) name form: 'ABCD~123.x'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "ABCD~123.x",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/short_name_3",
+   "description": "short (8.3) name form: 'notes~.txt'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "notes~.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
+     },
+     {
+      "check": "reserved_name",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "filename/short_name_4",
+   "description": "short (8.3) name form: 'ABCDE~123.x'",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "ABCDE~123.x",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "path_traversal",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "dangerous_characters",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_length",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "filename_format",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "allowed_characters",
+      "passed": false,
+      "severity": "medium"
      },
      {
       "check": "reserved_name",

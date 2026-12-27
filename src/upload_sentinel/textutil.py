@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import codecs
 import re
+import unicodedata
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -130,6 +131,41 @@ def percent_decoded_forms(name: str) -> Iterator[str]:
             return
         data = decoded
         yield data.decode("utf-8", "replace")
+
+
+# What an application that restricts names to a safe set keeps: ASCII letters and digits, ".",
+# "_" and "-". A name made only of these has no other form.
+_PLAIN = re.compile(r"[A-Za-z0-9._-]*")
+_NOT_PLAIN = re.compile(r"[^A-Za-z0-9._-]+")
+_FORM_PIECE = 4096
+
+
+def plain_form(name: str) -> str:
+    """``name`` as an application that keeps only plain characters would store it: compatibility
+    decomposed (Unicode NFKD, so a full-width or accented letter becomes its ASCII letter),
+    then with every character other than ASCII letters, digits, ``.``, ``_`` and ``-`` removed."""
+    if name.isascii():
+        return _NOT_PLAIN.sub("", name)
+    # A piece at a time: one character can decompose into eighteen, and what is kept is never
+    # longer than the name. Decomposing pieces apart gives the same plain characters, since
+    # only the order of combining marks (which are dropped) depends on a neighbour.
+    return "".join(
+        _NOT_PLAIN.sub("", unicodedata.normalize("NFKD", name[i : i + _FORM_PIECE]))
+        for i in range(0, len(name), _FORM_PIECE)
+    )
+
+
+def stored_forms(name: str) -> list[str]:
+    """The forms a base name may be stored under, each once, the name itself first: the name,
+    each of its percent-decoded forms, and the plain form of each of those. An application may
+    trim, decode or clean a name before it stores it, so the extension rules judge every form."""
+    if _PLAIN.fullmatch(name):
+        return [name]
+    forms: dict[str, None] = {}
+    for form in (name, *percent_decoded_forms(name)):
+        forms[form] = None
+        forms[plain_form(form)] = None
+    return list(forms)
 
 
 def split_ext(name: str) -> tuple[str, str]:

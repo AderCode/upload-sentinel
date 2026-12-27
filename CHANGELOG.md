@@ -10,6 +10,23 @@ breaking changes, which are called out here.
 ### Changed
 
 - **Higher minimum versions for optional dependencies,** so an install cannot settle on a release with known advisories: Pillow 13.0 (`image`), python-multipart 0.0.31 and Starlette 1.3.1 (`serve`).
+### Fixed
+
+- **The HTTP service reads a part's filename as UTF-8.** It read the header one byte per character, so a name with characters outside ASCII was judged as different text from the name the uploader's application holds, and the filename checks did not see those characters. A filename that is not UTF-8 now gets `422`.
+- Reading a JPEG header no longer takes time for each fill byte before a marker: a 10 MB file of them took about 2 seconds and now takes a few milliseconds. The result is unchanged.
+### Changed
+
+- **`block_active_content` reads the XML parts of an OpenDocument package** for scripts and macro bindings (event bindings, libraries, modules), as it reads a flat OpenDocument file; a part that is not well-formed fails.
+
+### Fixed
+
+- With `block_active_content`, a flat OpenDocument file without macros no longer fails for the empty script elements LibreOffice writes in every document.
+- **`image_embedded_content` also fails a short PHP tag with code after it:** `<?=`, or `<?` and white space, followed by 16 printable bytes.
+- **`rewrite_image` scans what it produced** with the image patterns and raises `ValueError` if one remains (pixel and palette data are kept by a rewrite), so `rewrite_images` fails such an image.
+- **`block_active_content` finds an ActiveX control by what it is,** not only by the `activeX` folder: a `control` or `activeXControlBinary` relationship, an ActiveX content type, or an `ocx` element in the ActiveX namespace, under any part name.
+- **More types on the built-in list:** `.svgz`, `.hxt`, spreadsheet query and connection files (`.dqy`, `.oqy`, `.rqy`, `.odc`), `.rdp`, macOS link and script files (`.inetloc`, `.fileloc`, `.webloc`, `.scpt`, `.applescript`, `.terminal`), more packages (`.mpkg`, `.rpm`, `.ipa`, `.ear`, `.vsix`, `.xpi`, `.crx`), more code a runtime loads (`.class`, `.pyz`, `.pyzw`, `.pyo`, `.pyd`, `.dylib`, `.cjs`, `.fcgi`), and more Windows types (`.psc1`, `.theme`, `.themepack`, `.deskthemepack`, `.website`, `.mde`, `.accde`, `.wll`, `.xla`, `.job`, `.udl`). `php.ini` is blocked by name. They fail as uploads without an allowlist and as archive entries. An allowed `.svgz` gets the SVG scan.
+- **Names in the form of a Windows short (8.3) name fail `reserved_name`** (`PROGRA~1`, `WEB~1.CON`), as uploads and as archive entry names: Windows keeps such a name as a second name for a file with a longer one.
+- **Extension checks judge every form of a name.** An application may trim, percent-decode or clean a name before storing it, so `extension_blocklist`, `double_extension`, the server-configuration names (`.htaccess`...) and `null_byte_injection` now apply to the name's percent-decoded forms as well, and the first three also to each form with Unicode compatibility characters turned into ASCII and everything but ASCII letters, digits, `.`, `_` and `-` removed. With no allowlist, an extension holding characters outside ASCII fails. Names that passed may now fail. `sanitize_filename` gives a random name to one whose cleaned form would fail.
 
 ### Added
 
