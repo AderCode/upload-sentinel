@@ -9,6 +9,8 @@ breaking changes, which are called out here.
 
 ### Changed
 
+- **`image_embedded_content` also fails a short PHP tag with code after it:** `<?=`, or `<?` and white space, followed by 16 printable bytes.
+- **`rewrite_image` scans what it produced** with the image patterns and raises `ValueError` if one remains (pixel and palette data are kept by a rewrite), so `rewrite_images` fails such an image.
 - **`block_active_content` finds an ActiveX control by what it is,** not only by the `activeX` folder: a `control` or `activeXControlBinary` relationship, an ActiveX content type, or an `ocx` element in the ActiveX namespace, under any part name.
 - **More types on the built-in list:** `.svgz`, `.hxt`, spreadsheet query and connection files (`.dqy`, `.oqy`, `.rqy`, `.odc`), `.rdp`, macOS link and script files (`.inetloc`, `.fileloc`, `.webloc`, `.scpt`, `.applescript`, `.terminal`), more packages (`.mpkg`, `.rpm`, `.ipa`, `.ear`, `.vsix`, `.xpi`, `.crx`), more code a runtime loads (`.class`, `.pyz`, `.pyzw`, `.pyo`, `.pyd`, `.dylib`, `.cjs`, `.fcgi`), and more Windows types (`.psc1`, `.theme`, `.themepack`, `.deskthemepack`, `.website`, `.mde`, `.accde`, `.wll`, `.xla`, `.job`, `.udl`). `php.ini` is blocked by name. They fail as uploads without an allowlist and as archive entries. An allowed `.svgz` gets the SVG scan.
 - **Names in the form of a Windows short (8.3) name fail `reserved_name`** (`PROGRA~1`, `WEB~1.CON`), as uploads and as archive entry names: Windows keeps such a name as a second name for a file with a longer one.
