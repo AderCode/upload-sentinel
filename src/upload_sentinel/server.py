@@ -183,12 +183,20 @@ def _filename_params(disposition: str) -> list[tuple[str, str]]:
 
 def _sent_filename(file: UploadFile) -> str | None:
     """The part's filename as the client sent it (escapes kept, no path cut off), else the
-    parsed one; None if the part names more than one filename, or one in the extended
-    ``filename*`` form, since parsers disagree on which of them counts."""
+    parsed one, read as UTF-8; None if the part names more than one filename, or one in the
+    extended ``filename*`` form, since parsers disagree on which of them counts, or if the
+    name's bytes are not UTF-8."""
     params = _filename_params(file.headers.get("content-disposition", ""))
     if len(params) > 1 or any(key != "filename" for key, _ in params):
         return None
-    return params[0][1] if params else (file.filename or "")
+    if not params:
+        return file.filename or ""
+    # A header's bytes reach here read one byte per character. Browsers and HTTP clients send
+    # the name as UTF-8, so that is how it is read; a name that is not UTF-8 has no one reading.
+    try:
+        return params[0][1].encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return None
 
 
 SERVE_POLICY_ENV = "UPLOAD_SENTINEL_SERVE_POLICY"
@@ -251,7 +259,7 @@ def create_app(
             data = await file.read()
             name = _sent_filename(file)
             if name is None:
-                raise HTTPException(status_code=422, detail="Send one filename for the file")
+                raise HTTPException(status_code=422, detail="Send one filename, in UTF-8")
             content_type = file.content_type
         if len(data) > max_upload_bytes:
             raise HTTPException(status_code=413, detail="File too large")

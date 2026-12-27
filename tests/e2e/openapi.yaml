@@ -39,7 +39,7 @@ paths:
         "413":
           description: Larger than the policy's file_size.max.
         "422":
-          description: Not exactly one file part with one filename.
+          description: Not exactly one file part with one filename in UTF-8.
 components:
   securitySchemes:
     apiKey:

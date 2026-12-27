@@ -269,7 +269,7 @@ curl -H 'X-API-Key: changeme' -F file=@resume.pdf http://localhost:8080/v1/valid
 
 - **`401`:** bad or missing API key.
 - **`413`:** the file is larger than the policy's `file_size.max` (default 10MB).
-- **`422`:** no `file` part, more than one, or a part that names its filename more than once or in the `filename*` form.
+- **`422`:** no `file` part, more than one, a part that names its filename more than once or in the `filename*` form, or a filename that is not UTF-8.
 - **An empty filename is not a `422`:** it gets `200` with a failing `filename_empty` finding.
 - **The filename checked** is the one the client sent, before the multipart parser shortens a Windows path.
 

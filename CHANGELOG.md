@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The HTTP service reads a part's filename as UTF-8.** It read the header one byte per character, so a name with characters outside ASCII was judged as different text from the name the uploader's application holds, and the filename checks did not see those characters. A filename that is not UTF-8 now gets `422`.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.
