@@ -97,13 +97,27 @@ def distinct_matches(pattern: re.Pattern[str], text: str) -> list[str]:
     return sorted(found)
 
 
+# A Windows short (8.3) name: up to six characters, "~" and digits, eight characters at most.
+# Windows keeps one as a second name for a file with a longer name, so writing to it can
+# reach that other file.
+_SHORT_NAME = re.compile(r"[^~]{1,6}~[0-9]{1,6}")
+
+
+def is_short_name(part: str) -> bool:
+    """True if the text before the first dot of ``part`` (trailing spaces ignored) has the
+    form of a Windows short name: ``PROGRA~1``, ``WEB~1.CON``."""
+    base = part.split(".", 1)[0].rstrip(" ")
+    return len(base) <= 8 and _SHORT_NAME.fullmatch(base) is not None
+
+
 def unsafe_path_component(part: str) -> bool:
     """True if one component of a path (an archive entry's folder or file name) breaks the
     rules every uploaded name must meet: no dangerous or control characters, no Windows
-    device name (by the text before its first dot, trailing spaces ignored)."""
+    device name (by the text before its first dot, trailing spaces ignored) and not the form
+    of a Windows short name."""
     if _DANGEROUS_RE.search(part):
         return True
-    return ascii_upper(part.split(".", 1)[0].rstrip(" ")) in RESERVED_NAMES
+    return ascii_upper(part.split(".", 1)[0].rstrip(" ")) in RESERVED_NAMES or is_short_name(part)
 
 
 class FilenameValidator:
@@ -318,6 +332,18 @@ class FilenameValidator:
                 details=(
                     "Windows treats this name as a device, with or without an extension, "
                     "so the file cannot be stored or opened there."
+                ),
+            )
+        if is_short_name(basename(filename)):
+            return ValidationFinding(
+                check="reserved_name",
+                severity=ValidationSeverity.HIGH,
+                message="Filename has the form of a Windows short (8.3) name",
+                owasp_reference=OWASP_REF,
+                passed=False,
+                details=(
+                    "Windows keeps a short name such as PROGRA~1 as a second name for a file "
+                    "with a longer name, so storing under one can reach that other file."
                 ),
             )
         return ValidationFinding(

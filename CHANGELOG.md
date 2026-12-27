@@ -9,6 +9,8 @@ breaking changes, which are called out here.
 
 ### Changed
 
+- **More types on the built-in list:** `.svgz`, `.hxt`, spreadsheet query and connection files (`.dqy`, `.oqy`, `.rqy`, `.odc`), `.rdp`, macOS link and script files (`.inetloc`, `.fileloc`, `.webloc`, `.scpt`, `.applescript`, `.terminal`), more packages (`.mpkg`, `.rpm`, `.ipa`, `.ear`, `.vsix`, `.xpi`, `.crx`), more code a runtime loads (`.class`, `.pyz`, `.pyzw`, `.pyo`, `.pyd`, `.dylib`, `.cjs`, `.fcgi`), and more Windows types (`.psc1`, `.theme`, `.themepack`, `.deskthemepack`, `.website`, `.mde`, `.accde`, `.wll`, `.xla`, `.job`, `.udl`). `php.ini` is blocked by name. They fail as uploads without an allowlist and as archive entries. An allowed `.svgz` gets the SVG scan.
+- **Names in the form of a Windows short (8.3) name fail `reserved_name`** (`PROGRA~1`, `WEB~1.CON`), as uploads and as archive entry names: Windows keeps such a name as a second name for a file with a longer one.
 - **Extension checks judge every form of a name.** An application may trim, percent-decode or clean a name before storing it, so `extension_blocklist`, `double_extension`, the server-configuration names (`.htaccess`...) and `null_byte_injection` now apply to the name's percent-decoded forms as well, and the first three also to each form with Unicode compatibility characters turned into ASCII and everything but ASCII letters, digits, `.`, `_` and `-` removed. With no allowlist, an extension holding characters outside ASCII fails. Names that passed may now fail. `sanitize_filename` gives a random name to one whose cleaned form would fail.
 
 ### Added

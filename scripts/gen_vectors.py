@@ -504,6 +504,11 @@ def build_cases() -> None:
                 ".ocx"):  # fmt: skip
         case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
              f"x{ext}", [t("x")], D)  # fmt: skip
+    for ext in (".svgz", ".hxt", ".dqy", ".rdp", ".inetloc", ".rpm", ".ear", ".pyz", ".cjs",
+                ".fcgi", ".themepack", ".crx", ".accde", ".udl"):  # fmt: skip
+        case(s, f"default_blocks_{ext[1:]}", f"the built-in list includes {ext}", f"x{ext}",
+             [t("x")], D)  # fmt: skip
+    case(s, "dangerous_name_php_ini", "php.ini is blocked by name", "PHP.ini", [t("x")], D)
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
     case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
     for i, name in enumerate(("shell.ph\u4e2dp", "shell.\uff50\uff48\uff50", "shell.php\u00a0",
@@ -824,6 +829,8 @@ def build_cases() -> None:
         F,
     )
     case(s, "reserved_not", "console is not reserved", "console.txt", [t("x")], F)
+    for i, name in enumerate(("WEB~1.CON", "HTACCE~1", "ABCD~123.x", "notes~.txt", "ABCDE~123.x")):
+        case(s, f"short_name_{i}", f"short (8.3) name form: {name!r}", name, [t("x")], F)
     case(s, "reserved_lpt9", "LPT9", "LPT9.pdf", PDF, F)
     for name in ("CONIN$", "conout$.txt", "COM0.txt", "lpt0"):
         case(s, f"reserved_{name.split('.')[0].lower().rstrip('$')}", f"{name} is reserved", name,
