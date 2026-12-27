@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 
 from upload_sentinel import _spec
+from upload_sentinel.validators.image_embedded import embedded_content
 
 MAX_IMAGE_PIXELS: int = _spec.rules()["limits"]["default_max_image_pixels"]
 # The formats the pixel limit reads a header for; nothing else is decoded.
@@ -22,7 +23,8 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
     turned upright as its EXIF orientation says, without any metadata (the ICC colour profile
     included, so colours in another profile may shift). TIFF output is deflate-compressed.
     Raises ``ImportError`` if Pillow is missing and ``ValueError`` if the data isn't a
-    decodable image or has more than ``max_pixels`` pixels. The size is checked from the
+    decodable image, has more than ``max_pixels`` pixels, or still holds an embedded-code
+    pattern after re-encoding (pixel and palette data are kept). The size is checked from the
     header, before decoding, without touching Pillow's process-wide ``Image.MAX_IMAGE_PIXELS``.
     """
     from PIL import Image, ImageOps
@@ -75,4 +77,10 @@ def rewrite_image(data: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> bytes:
         raise
     except Exception as e:
         raise ValueError(f"Image could not be decoded and re-encoded: {e}") from e
-    return out.getvalue()
+    clean_bytes = out.getvalue()
+    # Pixels and palette entries are the image itself and are kept, so bytes placed there are
+    # still in the output: it is scanned like an upload, and refused if a pattern remains.
+    found = embedded_content(clean_bytes)
+    if found:
+        raise ValueError(f"The re-encoded image still holds embedded content: {found[0]}")
+    return clean_bytes

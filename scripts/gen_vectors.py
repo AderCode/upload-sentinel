@@ -504,8 +504,21 @@ def build_cases() -> None:
                 ".ocx"):  # fmt: skip
         case(s, f"default_blocks_{ext[1:].replace('-', '_')}", f"the built-in list includes {ext}",
              f"x{ext}", [t("x")], D)  # fmt: skip
+    for ext in (".svgz", ".hxt", ".dqy", ".rdp", ".inetloc", ".rpm", ".ear", ".pyz", ".cjs",
+                ".fcgi", ".themepack", ".crx", ".accde", ".udl"):  # fmt: skip
+        case(s, f"default_blocks_{ext[1:]}", f"the built-in list includes {ext}", f"x{ext}",
+             [t("x")], D)  # fmt: skip
+    case(s, "dangerous_name_php_ini", "php.ini is blocked by name", "PHP.ini", [t("x")], D)
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
     case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
+    for i, name in enumerate(("shell.ph\u4e2dp", "shell.\uff50\uff48\uff50", "shell.php\u00a0",
+                              "shell%2ephp", "shell%252ephp", " .htaccess", "shell.p hp",
+                              "shell.\u1d18\u029c\u1d18", "r\u00e9sum\u00e9.txt")):  # fmt: skip
+        case(s, f"stored_form_{i}", f"every stored form of {name!r} is judged", name, [t("x")], D)
+    G = pol(allowed=[".png"], magic=False, content=False, filename=False)
+    for i, name in enumerate(("x.php\u4e2d.png", "x%2ephp.png", "x.php%2500.png", "a b.c d.png")):
+        case(s, f"stored_form_allow_{i}", f"every stored form of {name!r} is judged", name,
+             [t("x")], G)  # fmt: skip
     case(s, "double_semicolon", "an inner segment is cut at ';'", "shell.asp;.txt", [t("x")], D)
     A = pol(allowed=[".txt", ".ini"], magic=False, content=False, filename=False)
     case(
@@ -816,6 +829,8 @@ def build_cases() -> None:
         F,
     )
     case(s, "reserved_not", "console is not reserved", "console.txt", [t("x")], F)
+    for i, name in enumerate(("WEB~1.CON", "HTACCE~1", "ABCD~123.x", "notes~.txt", "ABCDE~123.x")):
+        case(s, f"short_name_{i}", f"short (8.3) name form: {name!r}", name, [t("x")], F)
     case(s, "reserved_lpt9", "LPT9", "LPT9.pdf", PDF, F)
     for name in ("CONIN$", "conout$.txt", "COM0.txt", "lpt0"):
         case(s, f"reserved_{name.split('.')[0].lower().rstrip('$')}", f"{name} is reserved", name,
@@ -1378,7 +1393,11 @@ def build_cases() -> None:
     )
     odt = [
         ("mimetype", b"application/vnd.oasis.opendocument.text"),
-        ("content.xml", b"<office:document-content/>"),
+        (
+            "content.xml",
+            b'<office:document-content xmlns:office="urn:oasis:names:tc:'
+            b'opendocument:xmlns:office:1.0"/>',
+        ),
     ]
     case(s, "docx_clean", "a plain Office document passes", "a.docx", ooxml(), AO)
     case(
@@ -1454,6 +1473,24 @@ def build_cases() -> None:
          pieces, AO)  # fmt: skip
     case(s, "ooxml_piece_lookalike_ok", "a name that only looks like a piece", "a.docx",
          ooxml(("word/[0].piece.xml", b"<a/>")), AO)  # fmt: skip
+    off_rels = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+    for cid, kind in (("control", off_rels + b"control"),
+                      ("control_binary", ms_rels + b"activeXControlBinary"),
+                      ("ctrlprop_ok", off_rels + b"ctrlProp")):  # fmt: skip
+        rel = b"<Relationships><Relationship Id='r1' Target='c/c1.xml' Type='" + kind
+        case(s, f"control_relationship_{cid}", f"a {kind.rsplit(b'/', 1)[1].decode()} "
+             "relationship, whatever the part is called", "a.docx",
+             ooxml(("word/_rels/document.xml.rels", rel + b"'/></Relationships>"),
+                   ("word/c/c1.xml", b"<c/>")), AO)  # fmt: skip
+    typed = ctypes.replace(b"</Types>", b'<Override PartName="/word/c/c1.xml" ContentType='
+                           b'"application/vnd.ms-office.activeX+xml"/></Types>')  # fmt: skip
+    case(s, "control_content_type", "an ActiveX content type, whatever the part is called",
+         "a.docx", ooxml(("word/c/c1.xml", b"<c/>"), types=typed), AO)  # fmt: skip
+    ocx = b'<q:ocx xmlns:q="http://schemas.microsoft.com/office/2006/activeX"/>'
+    case(s, "control_ocx_element", "an ocx element in the ActiveX namespace, in any part",
+         "a.docx", ooxml(("word/c/c1.xml", ocx)), AO)  # fmt: skip
+    case(s, "control_ocx_other_namespace_ok", "an ocx element in no namespace is not a control",
+         "a.docx", ooxml(("word/c/c1.xml", b"<ocx/>")), AO)  # fmt: skip
     case(s, "macrosheets_folder", "a part in a macrosheets folder", "a.docx",
          ooxml(("xl/macrosheets/sheet1.xml", b"<m/>")), AO)  # fmt: skip
     case(
@@ -1574,7 +1611,14 @@ def build_cases() -> None:
     )
     flat_macro = (
         b'<?xml version="1.0"?><office:document ' + flat_ns + b"><office:scripts>"
-        b'<office:script script:language="ooo:Basic"/></office:scripts><office:body/>'
+        b'<office:script script:language="ooo:Basic"><ooo:libraries xmlns:ooo="http://openoffice'
+        b'.org/2004/office"><ooo:library-embedded/></ooo:libraries></office:script>'
+        b"</office:scripts><office:body/></office:document>"
+    )
+    flat_holders = flat_macro.replace(b"<ooo:library-embedded/>", b"")
+    flat_binding = (
+        b"<office:document " + flat_ns + b"><office:scripts><office:event-listeners>"
+        b"<script:event-listener/></office:event-listeners></office:scripts><office:body/>"
         b"</office:document>"
     )
     flat_clean = (
@@ -1583,9 +1627,23 @@ def build_cases() -> None:
     for cid, desc, data in (
         ("flat_odf_scripts", "a flat OpenDocument file with Basic scripts, named .txt", flat_macro),
         ("flat_odf_clean_ok", "a flat OpenDocument file without scripts, named .txt", flat_clean),
+        ("flat_odf_empty_holders_ok", "the empty script holders of a file without macros",
+         flat_holders),
+        ("flat_odf_binding", "an event binding in a flat OpenDocument file", flat_binding),
     ):  # fmt: skip
         case(s, cid, desc, "a.txt", [h(data.hex())],
              pol(allowed=[".txt"], magic=False, filename=False, active=True))  # fmt: skip
+    odf_content = flat_binding.replace(b"office:document ", b"office:document-content ").replace(
+        b"</office:document>", b"</office:document-content>"
+    )
+    for cid, desc, part in (
+        ("odf_part_binding", "an event binding in a package part", odf_content),
+        ("odf_part_empty_scripts_ok", "an empty office:scripts in a package part",
+         odf_content.replace(b"<office:event-listeners><script:event-listener/>"
+                             b"</office:event-listeners>", b"")),
+        ("odf_part_unreadable", "a package part that is not well-formed", b"<a><b></a>"),
+    ):  # fmt: skip
+        case(s, cid, desc, "a.odt", [h(make_zip([*odt, ("styles.xml", part)]).hex())], AO)
     case(
         s,
         "zip_not_a_document",
@@ -2711,6 +2769,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
+    for cid, code in (("echo", "<?=`$_GET[0]`;?>padding"), ("space", "<? system($_GET[0]); ?>"),
+                      ("newline", "<?\nsystem($_GET[0]);\n?>")):  # fmt: skip
+        case(s, f"short_tag_{cid}", "a short PHP tag with code after it", "a.jpg",
+             JPG + [t(code)], C)  # fmt: skip
+    case(s, "short_tag_run_too_short_ok", "15 printable bytes after the tag is not a match",
+         "a.jpg", JPG + [t("<?=" + "a" * 15), h("00")], C)  # fmt: skip
+    case(s, "short_tag_xml_declaration_ok", "an XML declaration is not a short tag", "a.jpg",
+         JPG + [t('<?xml version="1.0" encoding="UTF-8"?>')], C)  # fmt: skip
     case(
         s,
         "asp",

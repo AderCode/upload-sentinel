@@ -13,10 +13,19 @@ import re
 import uuid
 
 from upload_sentinel import _spec
-from upload_sentinel.textutil import ascii_lower, ascii_upper, basename, split_ext, utf8_len
+from upload_sentinel.textutil import (
+    ascii_lower,
+    ascii_upper,
+    basename,
+    split_ext,
+    stored_forms,
+    type_ext,
+    utf8_len,
+)
 from upload_sentinel.validators.extension import (
     DANGEROUS_EXTENSIONS,
     cut_at_separator,
+    dangerous_inner_extensions,
     is_dangerous_name,
 )
 
@@ -142,9 +151,23 @@ def sanitize_filename(
         before, stem = stem, final_round(stem)
         if stem == before:
             break
-    if not stem or "%00" in stem or final_round(stem) != stem:
+    if not stem or "%00" in stem or final_round(stem) != stem or _hides_a_form(stem, ext):
         return _truncate_utf8(generate_filename(ext), max_length).rstrip(".")
     return f"{stem}{ext}"
+
+
+def _hides_a_form(stem: str, ext: str) -> bool:
+    """True if a form the name may be stored under (``stored_forms``) breaks an extension rule
+    that the name itself keeps: such a name is not worth keeping and gets a random one."""
+    name = stem + ext
+    if not ext and not type_ext(name).isascii():
+        return True
+    for form in stored_forms(name)[1:]:
+        if dangerous_inner_extensions(form) or is_dangerous_name(form):
+            return True
+        if not ext and cut_at_separator(type_ext(form)) in DANGEROUS_EXTENSIONS:
+            return True
+    return False
 
 
 def _defused(stem: str, replacement: str) -> str:
