@@ -238,7 +238,8 @@
     ".tif"
   ],
   "svg_extensions": [
-    ".svg"
+    ".svg",
+    ".svgz"
   ],
   "html_extensions": [
     ".html",
@@ -352,6 +353,13 @@
       "attachedToolbars",
       "vbaProjectSignature"
     ],
+    "control_relationship_types": [
+      "control",
+      "activeXControlBinary"
+    ],
+    "control_content_type_words": [
+      "activex"
+    ],
     "macro_content_type_words": [
       "macroenabled",
       "vbaproject",
@@ -410,6 +418,17 @@
       "description": "Server-side include command"
     }
   ],
+  "image_embedded_short_tags": {
+    "description": "PHP code after a short tag",
+    "tags": [
+      "<?=",
+      "<? ",
+      "<?\t",
+      "<?\n",
+      "<?\r"
+    ],
+    "printable_run": 16
+  },
   "svg_threats": [
     {
       "pattern": "javascript:",
