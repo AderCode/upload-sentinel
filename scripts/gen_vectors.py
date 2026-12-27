@@ -2711,6 +2711,14 @@ def build_cases() -> None:
         C,
     )
     case(s, "js_uri", "javascript: URI", "a.jpg", JPG + [t("javascript:alert(1)")], C)
+    for cid, code in (("echo", "<?=`$_GET[0]`;?>padding"), ("space", "<? system($_GET[0]); ?>"),
+                      ("newline", "<?\nsystem($_GET[0]);\n?>")):  # fmt: skip
+        case(s, f"short_tag_{cid}", "a short PHP tag with code after it", "a.jpg",
+             JPG + [t(code)], C)  # fmt: skip
+    case(s, "short_tag_run_too_short_ok", "15 printable bytes after the tag is not a match",
+         "a.jpg", JPG + [t("<?=" + "a" * 15), h("00")], C)  # fmt: skip
+    case(s, "short_tag_xml_declaration_ok", "an XML declaration is not a short tag", "a.jpg",
+         JPG + [t('<?xml version="1.0" encoding="UTF-8"?>')], C)  # fmt: skip
     case(
         s,
         "asp",

@@ -410,6 +410,17 @@
       "description": "Server-side include command"
     }
   ],
+  "image_embedded_short_tags": {
+    "description": "PHP code after a short tag",
+    "tags": [
+      "<?=",
+      "<? ",
+      "<?\t",
+      "<?\n",
+      "<?\r"
+    ],
+    "printable_run": 16
+  },
   "svg_threats": [
     {
       "pattern": "javascript:",

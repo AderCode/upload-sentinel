@@ -631,6 +631,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 **SVG and image scans are pattern matching, not parsing.**
 - The SVG scan fails event handlers, script and embedding elements (`<script>`, `<foreignObject>`, `<iframe>`...) under any namespace prefix, `javascript:`/`vbscript:` URIs even when spelled with character references, external `href`s, XSLT style sheets, entity declarations, and encodings it cannot read.
 - **It errs towards failing,** so harmless SVGs can fail: text such as ` onset=` in a `<text>` element, or, in an SVG that animates an `href` between `#` fragments, another animation's `by=` value (any `to`, `from`, `by` or `values` that is not a fragment).
+- **The image scan looks for a few markers,** not for every way to write code: `<script`, `javascript:`, `<html`, `<?php`, a server-side include, and a short PHP tag (`<?=` or `<?` and white space) followed by 16 printable bytes. Code written to avoid those markers passes, so never let a server execute or include an uploaded image.
 - **It is not a parser.** Reject user-supplied SVG, sanitise it with a real sanitiser, or serve it as a download or from a sandboxed origin.
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
@@ -692,6 +693,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - This does not prove the rest of the file is a valid image.
 
 **Image rewriting is optional** and needs Pillow (`pip install 'upload-sentinel[image]'`). Turning it on without Pillow stops start-up rather than skipping the check.
+- **Rewriting keeps the picture, so it keeps pixel and palette bytes.** `rewrite_image` scans its output with the image patterns and raises `ValueError` if one is still there, rather than return it.
 - `rewrite_image` keeps only the first frame or page, turns the image upright as its EXIF orientation says, and drops all metadata, ICC colour profiles included, so colours may shift (see [Rewrite Images](#rewrite-images)).
 
 For how these limits line up with OWASP ASVS file-handling requirements, see [docs/asvs-mapping.md](docs/asvs-mapping.md).

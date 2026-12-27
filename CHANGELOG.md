@@ -7,6 +7,11 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Changed
+
+- **`image_embedded_content` also fails a short PHP tag with code after it:** `<?=`, or `<?` and white space, followed by 16 printable bytes.
+- **`rewrite_image` scans what it produced** with the image patterns and raises `ValueError` if one remains (pixel and palette data are kept by a rewrite), so `rewrite_images` fails such an image.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.

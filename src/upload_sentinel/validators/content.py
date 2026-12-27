@@ -58,6 +58,7 @@ from upload_sentinel.validators.extension import (
 )
 from upload_sentinel.validators.filename import quoted as _quoted
 from upload_sentinel.validators.filename import unsafe_path_component
+from upload_sentinel.validators.image_embedded import embedded_content
 from upload_sentinel.validators.image_header import image_size
 from upload_sentinel.validators.magic_bytes import SIGNATURES, signature_match
 from upload_sentinel.validators.pdf_active import pdf_active_content, set_qpdf_limits
@@ -368,9 +369,6 @@ _IMAGE_EXTS = frozenset(_RULES["image_extensions"])
 _SVG_EXTS = frozenset(_RULES["svg_extensions"])
 _HTML_EXTS = frozenset(_RULES["html_extensions"])
 
-_IMAGE_PATTERNS = [
-    (p["pattern"].encode("ascii"), p["description"]) for p in _RULES["image_embedded_patterns"]
-]
 _SVG_THREATS = [(p["pattern"].encode("ascii"), p["description"]) for p in _RULES["svg_threats"]]
 
 # href / xlink:href in SVG. Only in-document fragment refs ("#id") are harmless. The
@@ -1537,18 +1535,15 @@ class ContentValidator:
         """Check images for embedded content and their pixel count (from the header, never by
         decoding), and optionally check they re-encode."""
         findings: list[ValidationFinding] = []
-        lowered = data.lower()  # bytes.lower() is ASCII-only
-
-        for pattern, desc in _IMAGE_PATTERNS:
-            if pattern in lowered:
-                findings.append(
-                    _fail(
-                        "image_embedded_content",
-                        ValidationSeverity.HIGH,
-                        f"Suspicious content detected in image: {desc}",
-                        "Image file contains embedded code that could execute in certain contexts.",
-                    )
+        for desc in embedded_content(data):
+            findings.append(
+                _fail(
+                    "image_embedded_content",
+                    ValidationSeverity.HIGH,
+                    f"Suspicious content detected in image: {desc}",
+                    "Image file contains embedded code that could execute in certain contexts.",
                 )
+            )
 
         size = image_size(ext, data)
         if size is None:
