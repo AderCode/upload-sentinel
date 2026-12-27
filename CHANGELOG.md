@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading a JPEG header no longer takes time for each fill byte before a marker: a 10 MB file of them took about 2 seconds and now takes a few milliseconds. The result is unchanged.
+
 ### Added
 
 - A nightly fuzzing workflow and `scripts/fuzz.py`, a mutation fuzzer that looks for crashes, slow inputs and memory spikes. Its reports name only the seed and iteration; `--replay` rebuilds the input locally.
