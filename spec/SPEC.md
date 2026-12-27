@@ -48,6 +48,8 @@ These are deliberately independent of language, locale and platform path librari
   dot). So `.bashrc` has no extension, `a.` has stem `a` and no extension, `shell.php.` has
   extension `.php`, `archive.tar.gz` has stem `archive.tar` and extension `.gz`.
 - **`type_ext(name)`** — the extension that decides what a file is treated as: `split_ext(name).ext`, except that when that is `""` and `name` with trailing `.` and space removed starts with `.` and is longer than one character, it is that stripped name ASCII-lowercased (`.php` has type extension `.php`, `.bashrc` has `.bashrc`). Servers and browsers may treat `.php` as PHP, so every rule below uses it except the allowlist, which uses `split_ext` (a name with no ordinary extension is never allowed).
+- **`plain_form(name)`** — the name as an application that keeps only plain characters would store it: apply Unicode compatibility decomposition (NFKD), then remove every character other than ASCII letters, ASCII digits, `.`, `_` and `-`. So a full-width or accented letter becomes its ASCII letter, and white space, `%` and every other character are dropped.
+- **`stored_forms(name)`** — the forms a base name may be stored under, each once, in this order: the name; then, for the name and for each of its **percent-decoded forms** (§4.4) in turn, that form and its `plain_form`. A name made only of ASCII letters, digits, `.`, `_` and `-` has one form, itself. An application may trim, decode or clean a name before it stores it, so the extension rules (§4.1) judge every form. Archive entry names have one form, the stored one.
 - **Length** of a filename is its length in UTF-8 **bytes**. (Corpus inputs contain no lone
   surrogates.)
 - **Substring matching** on file content works on raw bytes after ASCII-lowercasing the bytes.
@@ -118,15 +120,15 @@ files is significant where noted.
 `name = basename(filename)`; `clean = name` with every `\x00` removed and then every `%00` removed in one left-to-right pass (so `%%0000` leaves `%00`);
 `ext = split_ext(clean).ext` and `text = type_ext(clean)`. `cut(e)` is `e` up to (not including) its first `;` or `:`, which IIS and NTFS
 streams treat as the end of a name; it is used only where it makes a check stricter, never for the allowlist.
-`dangerous_name` is true iff `clean`, with trailing `.` and space removed and ASCII-lowercased, is in the
+`forms = stored_forms(clean)` (§2). `dangerous_name` is true iff some form, with trailing `.` and space removed and ASCII-lowercased, is in the
 `names` of `dangerous_extensions.json` (server configuration files such as `.htaccess`).
 
 | Finding | When | Failed severity |
 |---|---|---|
-| `null_byte_injection` | if `check_null_bytes`; always emitted; checks the **full** filename for `\x00` or `%00` | critical |
-| `double_extension` | if `check_double_extensions`; always emitted. Split `clean` on every `.` (keep empty segments) into `parts`. If `len(parts) <= 2`: passed (info). Else extensions = `"." + asciilower(p)` for `parts[1:]`; if `cut()` of any except the last is in the dangerous list: failed. Otherwise passed (low). | critical |
+| `null_byte_injection` | if `check_null_bytes`; always emitted; failed if the **full** filename, or one of its percent-decoded forms (§4.4), contains `\x00` or `%00` | critical |
+| `double_extension` | if `check_double_extensions`; always emitted. Each of `forms` is split on every `.` (keep empty segments) into `parts`. If every form has `len(parts) <= 2`: passed (info). Else, per form, extensions = `"." + asciilower(p)` for `parts[1:]`; if `cut()` of any except the form's last is in the dangerous list: failed. Otherwise passed (low). | critical |
 | `extension_allowlist` | allowlist mode; passed iff `ext` (uncut) is in the (ASCII-lowercased) allowlist and not `dangerous_name` | critical |
-| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(text)` is not in it and not `dangerous_name` | high |
+| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(type_ext(f))` is not in it for every `f` in `forms`, `text` is ASCII (a list of ASCII extensions cannot judge any other), and not `dangerous_name` | high |
 
 ### 4.2 Content-Type
 `ext = type_ext(basename(filename))`. If no content type: with an allowlist configured, one `content_type_allowlist` finding, failed (high), since a missing type cannot be in it; otherwise one `content_type` finding, passed (low).
@@ -154,7 +156,7 @@ In order:
 | `filename_length` | failed iff UTF-8 byte length `> max_length` | high |
 | `filename_format` | failed if, for `name = basename`, `stem = split_ext(name).stem`: stem starts with `.`, ` ` or `-`; stem ends with ` `; stem contains `..`; or `name` ends with `.` or ` ` | medium |
 | `allowed_characters` | failed if any character is outside the safe set (default: `A-Z a-z 0-9 - _ . space`; or exactly the characters of `allowed_chars`). `allowed_chars` is a literal set, not a regex. | medium |
-| `reserved_name` | `stem = asciiupper(basename.split(".")[0])` with trailing spaces removed; failed if in `reserved_names` | high |
+| `reserved_name` | `stem = asciiupper(basename.split(".")[0])` with trailing spaces removed; failed if in `reserved_names`, or if `stem` is a **short name**: at most 8 characters, made of 1 to 6 characters other than `~`, then `~`, then 1 to 6 ASCII digits (the form of a Windows 8.3 name such as `PROGRA~1`, which Windows keeps as a second name for a file with a longer name) | high |
 
 ### 4.5 Magic bytes
 `ext = type_ext(basename(filename))`. Emits exactly one `magic_bytes` finding:
@@ -177,7 +179,7 @@ An implementation that cannot complete these checks on an input (any internal er
 | `archive_size` | only if the sum `> max_decompress_size` | high |
 | `archive_dangerous_contents` | only if, for some entry, with `base` = the file name (see **Entry names**) of its name with `\x00` and `%00` removed as in §4.1: `cut(type_ext(base))` is in the dangerous list, `base` is a dangerous name, or `base` has a dangerous extension before its last one (the `double_extension` rule of §4.1) | high |
 | `archive_path_traversal` | only if some entry is unsafe: starts with `/` (after turning `\` into `/`), starts with a drive letter and `:`, or has a path component (split on `/` and `\`) that is a parent reference (§4.4: only `.` and spaces, at least two `.`) | critical |
-| `archive_unsafe_names` | only if, for some entry, some component of its name (split on `/` and `\`, empty parts skipped) has a character in `dangerous_filename_chars` or in `dangerous_filename_control_ranges`, or is a reserved name (`asciiupper` of the text before its first `.`, trailing spaces removed, is in `reserved_names`); or the entry holds data (a declared uncompressed size above 0) and has no file name (see **Entry names**) | high |
+| `archive_unsafe_names` | only if, for some entry, some component of its name (split on `/` and `\`, empty parts skipped) has a character in `dangerous_filename_chars` or in `dangerous_filename_control_ranges`, or is a reserved name (`asciiupper` of the text before its first `.`, trailing spaces removed, is in `reserved_names` or is a short name, as in §4.4); or the entry holds data (a declared uncompressed size above 0) and has no file name (see **Entry names**) | high |
 | `archive_symlink` | only if some entry is marked as a link by anything an extractor might read, in the central directory or its local header: its Unix mode `(external_attr >> 16) & 0o170000 == 0o120000` (whatever the "created by" system byte says); the Windows reparse-point attribute `external_attr & 0x400`; an extra field block `0x756E` (ASi Unix) that is shorter than 14 bytes, whose mode (u16 at 4) is a link, whose link size (u32 at 6) is not 0, or that is longer than 14 bytes; or a block `0x000D` (PKWARE Unix) longer than 12 bytes. Extra field blocks are a u16 id and a u16 size then that many bytes; an extra field the blocks do not fill exactly also counts as a link | high |
 | `archive_type_mismatch` | only if some entry *at a level that was read* has a `type_ext` (of its file name, see **Entry names**; a directory entry with no data is skipped) with signatures that is not in `archive_entry_signature_exempt`, and its decompressed bytes match none of them by the rule of §4.5 (an empty entry matches none); or has a `type_ext` in `text_content.extensions` and its decompressed bytes fail the **Text** rules below | high |
 | `archive_nesting` | only if some entry *at a level that was read* is an archive that was not opened: its first bytes match `uninspected_archive_signatures`, or it is a ZIP (starts with `PK\x03\x04`, or has an end record as defined above) at level `max_archive_depth` | high |

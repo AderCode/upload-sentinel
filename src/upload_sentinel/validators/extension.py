@@ -16,7 +16,14 @@ from typing import TYPE_CHECKING
 
 from upload_sentinel import _spec
 from upload_sentinel.models import UploadInput, ValidationFinding, ValidationSeverity
-from upload_sentinel.textutil import ascii_lower, basename, split_ext, type_ext
+from upload_sentinel.textutil import (
+    ascii_lower,
+    basename,
+    percent_decoded_forms,
+    split_ext,
+    stored_forms,
+    type_ext,
+)
 from upload_sentinel.validators.filename import listed, quoted
 
 if TYPE_CHECKING:
@@ -93,14 +100,18 @@ class ExtensionValidator:
         # Clean null bytes for subsequent checks; only the base name has an extension
         clean_name = basename(filename).replace("\x00", "").replace("%00", "")
 
+        # An application may trim, decode or clean the name before storing it: every such form
+        # is judged, the name as sent first.
+        forms = stored_forms(clean_name)
+
         # Check for double extensions
         if self.check_double_extensions:
-            findings.append(self._check_double_extensions(clean_name))
+            findings.append(self._check_double_extensions(clean_name, forms))
 
         # Check extension against allowlist/blocklist
         _, ext = split_ext(clean_name)  # the allowlist's; the blocklist uses type_ext
 
-        dangerous_name = is_dangerous_name(clean_name)
+        dangerous_name = any(is_dangerous_name(form) for form in forms)
         if self.allowed is not None:
             # Allowlist mode (recommended by OWASP); the extension is compared uncut
             passed = ext in self.allowed and not dangerous_name
@@ -122,7 +133,11 @@ class ExtensionValidator:
         else:
             # Blocklist mode (weaker, but better than nothing)
             ext = type_ext(clean_name)
-            passed = cut_at_separator(ext) not in self.blocked and not dangerous_name
+            blocked = next(
+                (e for e in map(type_ext, forms) if cut_at_separator(e) in self.blocked), None
+            )
+            unreadable = not ext.isascii()  # a list of ASCII extensions cannot judge it
+            passed = blocked is None and not dangerous_name and not unreadable
             findings.append(
                 ValidationFinding(
                     check="extension_blocklist",
@@ -132,7 +147,11 @@ class ExtensionValidator:
                         if passed
                         else "File name configures a server (e.g. .htaccess) and is blocked"
                         if dangerous_name
-                        else f"Extension '{ext}' is in the blocklist (known dangerous extension)"
+                        else f"Extension '{quoted(blocked)}' is in the blocklist "
+                        "(known dangerous extension)"
+                        if blocked is not None
+                        else "Extension has characters outside ASCII, which the blocklist "
+                        "cannot judge"
                     ),
                     owasp_reference=OWASP_REF,
                     passed=passed,
@@ -149,7 +168,10 @@ class ExtensionValidator:
 
     def _check_null_bytes(self, filename: str) -> ValidationFinding:
         """Detect null-byte injection in filenames (e.g., file.php%00.jpg)."""
-        has_null = "\x00" in filename or "%00" in filename
+        # In the name, or in a form a server that percent-decodes it would see.
+        has_null = any(
+            "\x00" in form or "%00" in form for form in (filename, *percent_decoded_forms(filename))
+        )
         return ValidationFinding(
             check="null_byte_injection",
             severity=ValidationSeverity.CRITICAL if has_null else ValidationSeverity.INFO,
@@ -162,13 +184,13 @@ class ExtensionValidator:
             passed=not has_null,
         )
 
-    def _check_double_extensions(self, filename: str) -> ValidationFinding:
-        """Detect double extensions (e.g., file.jpg.php, file.php.jpg).
+    def _check_double_extensions(self, filename: str, forms: list[str]) -> ValidationFinding:
+        """Detect double extensions (e.g., file.jpg.php, file.php.jpg) in any form of the name.
 
-        The name is split on every ``.`` (keeping empty segments); the first segment
+        Each form is split on every ``.`` (keeping empty segments); the first segment
         is the stem, the rest are extensions.
         """
-        if filename.count(".") <= 1:
+        if all(form.count(".") <= 1 for form in forms):
             return ValidationFinding(
                 check="double_extension",
                 severity=ValidationSeverity.INFO,
@@ -178,7 +200,7 @@ class ExtensionValidator:
             )
 
         # Check if any non-final extension is dangerous
-        dangerous_found = dangerous_inner_extensions(filename)
+        dangerous_found = sorted({e for form in forms for e in dangerous_inner_extensions(form)})
 
         if dangerous_found:
             return ValidationFinding(
