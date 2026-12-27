@@ -48,6 +48,8 @@ These are deliberately independent of language, locale and platform path librari
   dot). So `.bashrc` has no extension, `a.` has stem `a` and no extension, `shell.php.` has
   extension `.php`, `archive.tar.gz` has stem `archive.tar` and extension `.gz`.
 - **`type_ext(name)`** — the extension that decides what a file is treated as: `split_ext(name).ext`, except that when that is `""` and `name` with trailing `.` and space removed starts with `.` and is longer than one character, it is that stripped name ASCII-lowercased (`.php` has type extension `.php`, `.bashrc` has `.bashrc`). Servers and browsers may treat `.php` as PHP, so every rule below uses it except the allowlist, which uses `split_ext` (a name with no ordinary extension is never allowed).
+- **`plain_form(name)`** — the name as an application that keeps only plain characters would store it: apply Unicode compatibility decomposition (NFKD), then remove every character other than ASCII letters, ASCII digits, `.`, `_` and `-`. So a full-width or accented letter becomes its ASCII letter, and white space, `%` and every other character are dropped.
+- **`stored_forms(name)`** — the forms a base name may be stored under, each once, in this order: the name; then, for the name and for each of its **percent-decoded forms** (§4.4) in turn, that form and its `plain_form`. A name made only of ASCII letters, digits, `.`, `_` and `-` has one form, itself. An application may trim, decode or clean a name before it stores it, so the extension rules (§4.1) judge every form. Archive entry names have one form, the stored one.
 - **Length** of a filename is its length in UTF-8 **bytes**. (Corpus inputs contain no lone
   surrogates.)
 - **Substring matching** on file content works on raw bytes after ASCII-lowercasing the bytes.
@@ -118,15 +120,15 @@ files is significant where noted.
 `name = basename(filename)`; `clean = name` with every `\x00` removed and then every `%00` removed in one left-to-right pass (so `%%0000` leaves `%00`);
 `ext = split_ext(clean).ext` and `text = type_ext(clean)`. `cut(e)` is `e` up to (not including) its first `;` or `:`, which IIS and NTFS
 streams treat as the end of a name; it is used only where it makes a check stricter, never for the allowlist.
-`dangerous_name` is true iff `clean`, with trailing `.` and space removed and ASCII-lowercased, is in the
+`forms = stored_forms(clean)` (§2). `dangerous_name` is true iff some form, with trailing `.` and space removed and ASCII-lowercased, is in the
 `names` of `dangerous_extensions.json` (server configuration files such as `.htaccess`).
 
 | Finding | When | Failed severity |
 |---|---|---|
-| `null_byte_injection` | if `check_null_bytes`; always emitted; checks the **full** filename for `\x00` or `%00` | critical |
-| `double_extension` | if `check_double_extensions`; always emitted. Split `clean` on every `.` (keep empty segments) into `parts`. If `len(parts) <= 2`: passed (info). Else extensions = `"." + asciilower(p)` for `parts[1:]`; if `cut()` of any except the last is in the dangerous list: failed. Otherwise passed (low). | critical |
+| `null_byte_injection` | if `check_null_bytes`; always emitted; failed if the **full** filename, or one of its percent-decoded forms (§4.4), contains `\x00` or `%00` | critical |
+| `double_extension` | if `check_double_extensions`; always emitted. Each of `forms` is split on every `.` (keep empty segments) into `parts`. If every form has `len(parts) <= 2`: passed (info). Else, per form, extensions = `"." + asciilower(p)` for `parts[1:]`; if `cut()` of any except the form's last is in the dangerous list: failed. Otherwise passed (low). | critical |
 | `extension_allowlist` | allowlist mode; passed iff `ext` (uncut) is in the (ASCII-lowercased) allowlist and not `dangerous_name` | critical |
-| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(text)` is not in it and not `dangerous_name` | high |
+| `extension_blocklist` | blocklist mode; blocked set = dangerous list ∪ custom blocked; passed iff `cut(type_ext(f))` is not in it for every `f` in `forms`, `text` is ASCII (a list of ASCII extensions cannot judge any other), and not `dangerous_name` | high |
 
 ### 4.2 Content-Type
 `ext = type_ext(basename(filename))`. If no content type: with an allowlist configured, one `content_type_allowlist` finding, failed (high), since a missing type cannot be in it; otherwise one `content_type` finding, passed (low).
