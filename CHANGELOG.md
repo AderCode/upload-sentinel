@@ -7,6 +7,10 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The package now ships the `py.typed` marker, so type checkers read its annotations; it declared itself typed but did not include the marker.
+
 ### Changed
 
 - **Extension checks judge every form of a name.** An application may trim, percent-decode or clean a name before storing it, so `extension_blocklist`, `double_extension`, the server-configuration names (`.htaccess`...) and `null_byte_injection` now apply to the name's percent-decoded forms as well, and the first three also to each form with Unicode compatibility characters turned into ASCII and everything but ASCII letters, digits, `.`, `_` and `-` removed. With no allowlist, an extension holding characters outside ASCII fails. Names that passed may now fail. `sanitize_filename` gives a random name to one whose cleaned form would fail.
