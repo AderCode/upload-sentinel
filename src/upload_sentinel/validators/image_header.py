@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import struct
+from typing import cast
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _JPEG_SOF = frozenset(
@@ -25,6 +26,7 @@ _JPEG_SOS = 0xDA
 # The next marker in scan data: FF (any fill FFs) and a byte that is not 00, D0-D7 or FF.
 # Starting only at the first FF of a run, so a long run of FF is crossed once, not once per byte.
 _JPEG_NEXT_MARKER = re.compile(rb"(?<!\xff)\xff++([^\x00\xd0-\xd7\xff])")
+_JPEG_FILL = re.compile(rb"\xff*+")
 _MAX_GIF_BLOCKS = 100_000
 _MAX_JPEG_SEGMENTS = 10_000
 _MAX_WEBP_CHUNKS = 100_000
@@ -109,8 +111,8 @@ def _jpeg(data: bytes) -> tuple[int, int]:
     for _ in range(_MAX_JPEG_SEGMENTS):
         if _u(data, p, "B") != 0xFF:
             raise _UnreadableError
-        while _u(data, p, "B") == 0xFF:  # fill bytes
-            p += 1
+        # Fill bytes, crossed in one step however many (the pattern matches at every position).
+        p = cast("re.Match[bytes]", _JPEG_FILL.match(data, p)).end()
         marker = _u(data, p, "B")
         p += 1
         if marker == _JPEG_SOS:

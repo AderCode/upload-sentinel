@@ -7,6 +7,9 @@ breaking changes, which are called out here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading a JPEG header no longer takes time for each fill byte before a marker: a 10 MB file of them took about 2 seconds and now takes a few milliseconds. The result is unchanged.
 ### Changed
 
 - **`block_active_content` reads the XML parts of an OpenDocument package** for scripts and macro bindings (event bindings, libraries, modules), as it reads a flat OpenDocument file; a part that is not well-formed fails.
