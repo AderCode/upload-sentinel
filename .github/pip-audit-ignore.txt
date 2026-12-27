@@ -3,3 +3,4 @@
 # affect Upload Sentinel. A line without a reason fails the job. Remove the line once the
 # dependency is fixed. Example:
 #   GHSA-xxxx-xxxx-xxxx only reachable through an API this project never calls
+CVE-2026-137940 Pillow's ImageMath divide and modulo only; this project never calls ImageMath (it reads headers, decodes and re-encodes). No fixed Pillow release yet (13.0.0 is the newest); remove once there is one

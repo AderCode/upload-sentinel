@@ -742,7 +742,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -821,7 +821,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -979,7 +979,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -1058,7 +1058,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
@@ -1295,7 +1295,7 @@
      {
       "check": "double_extension",
       "passed": true,
-      "severity": "info"
+      "severity": "low"
      },
      {
       "check": "extension_blocklist",
