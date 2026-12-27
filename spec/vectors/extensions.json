@@ -1830,6 +1830,786 @@
    }
   },
   {
+   "id": "extensions/default_blocks_svgz",
+   "description": "the built-in list includes .svgz",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.svgz",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_hxt",
+   "description": "the built-in list includes .hxt",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.hxt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_dqy",
+   "description": "the built-in list includes .dqy",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.dqy",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_rdp",
+   "description": "the built-in list includes .rdp",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.rdp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_inetloc",
+   "description": "the built-in list includes .inetloc",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.inetloc",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_rpm",
+   "description": "the built-in list includes .rpm",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.rpm",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_ear",
+   "description": "the built-in list includes .ear",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.ear",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_pyz",
+   "description": "the built-in list includes .pyz",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.pyz",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_cjs",
+   "description": "the built-in list includes .cjs",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.cjs",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_fcgi",
+   "description": "the built-in list includes .fcgi",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.fcgi",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_themepack",
+   "description": "the built-in list includes .themepack",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.themepack",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_crx",
+   "description": "the built-in list includes .crx",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.crx",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_accde",
+   "description": "the built-in list includes .accde",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.accde",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/default_blocks_udl",
+   "description": "the built-in list includes .udl",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.udl",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/dangerous_name_php_ini",
+   "description": "php.ini is blocked by name",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "PHP.ini",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "extensions/dangerous_name",
    "description": ".htaccess is blocked by name",
    "policy": {
@@ -1924,6 +2704,702 @@
       "check": "extension_blocklist",
       "passed": false,
       "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_0",
+   "description": "every stored form of 'shell.ph中p' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.ph中p",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_1",
+   "description": "every stored form of 'shell.ｐｈｐ' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.ｐｈｐ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_2",
+   "description": "every stored form of 'shell.php\\xa0' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.php ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_3",
+   "description": "every stored form of 'shell%2ephp' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell%2ephp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_4",
+   "description": "every stored form of 'shell%252ephp' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell%252ephp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_5",
+   "description": "every stored form of ' .htaccess' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": " .htaccess",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_6",
+   "description": "every stored form of 'shell.p hp' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.p hp",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_7",
+   "description": "every stored form of 'shell.ᴘʜᴘ' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "shell.ᴘʜᴘ",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": false,
+      "severity": "high"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_8",
+   "description": "every stored form of 'résumé.txt' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "résumé.txt",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_blocklist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_allow_0",
+   "description": "every stored form of 'x.php中.png' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".png"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.php中.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_allow_1",
+   "description": "every stored form of 'x%2ephp.png' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".png"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x%2ephp.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_allow_2",
+   "description": "every stored form of 'x.php%2500.png' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".png"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "x.php%2500.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "double_extension",
+      "passed": false,
+      "severity": "critical"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "extensions/stored_form_allow_3",
+   "description": "every stored form of 'a b.c d.png' is judged",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".png"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "check": false
+     }
+    }
+   },
+   "input": {
+    "filename": "a b.c d.png",
+    "content_type": null,
+    "data": [
+     {
+      "text": "x"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "low"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
      },
      {
       "check": "file_size",
@@ -3368,8 +4844,8 @@
      },
      {
       "check": "double_extension",
-      "passed": true,
-      "severity": "low"
+      "passed": false,
+      "severity": "critical"
      },
      {
       "check": "extension_allowlist",

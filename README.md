@@ -607,6 +607,7 @@ Examples of what fails (with the default severities):
 | `shell.php` where only images are allowed | Extension allowlist | CRITICAL |
 | `payload.php.jpg` (double extension) | Double extension detection | CRITICAL |
 | `shell.php%00.jpg` (null byte injection) | Null byte detection | CRITICAL |
+| `shell%2ephp`, or `shell.php` with a no-break space after it (names that become `shell.php` once an application decodes or cleans them) | Extension checks on every form of the name | HIGH |
 | PHP code in a `.png` file | Magic bytes mismatch | HIGH |
 | SVG with `<script>` tags | SVG script detection | CRITICAL |
 | Zip bomb (high compression ratio) | Archive bomb detection | CRITICAL |
@@ -619,6 +620,7 @@ Examples of what fails (with the default severities):
 | `invoice[U+202E]fdp.exe` (right-to-left override) | Dangerous filename characters | HIGH |
 | 500MB file on a 10MB limit | File size enforcement | HIGH |
 | `CON.txt` (Windows reserved name) | Reserved name check | HIGH |
+| `WEB~1.CON` (the form of a Windows short name) | Reserved name check | HIGH |
 
 ## Limitations
 
@@ -636,7 +638,8 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - It does not look at CSS (`@import`, `url(...)`) or at XHTML elements inside the SVG (`<meta http-equiv>`, `<img src>`); a browser rendering the SVG as a page can still fetch or navigate through them.
 
 **The built-in blocklist is a backstop, not a policy.**
-- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files and HTML-like types.
+- **A name is judged under each form it may be stored as:** the name sent, its percent-decoded forms, and each of those with Unicode compatibility characters turned into ASCII and everything but ASCII letters, digits, `.`, `_` and `-` removed. So a harmless name can fail: `notes.py (1).txt` reads as `notes.py1.txt` and passes, but `backup.sh~.txt` reads as `backup.sh.txt` and fails `double_extension`. With no allowlist, an extension with characters outside ASCII fails too, since the list cannot judge it.
+- With no allowlist, [`spec/data/dangerous_extensions.json`](spec/data/dangerous_extensions.json) blocks server-side scripts, files that Windows, macOS, Linux or Android can launch or install (disk images and app packages included), macro-enabled Office files, HTML-like types and query or connection files a spreadsheet opens. `.htaccess`, `.htpasswd`, `.user.ini` and `php.ini` are blocked by name.
 - The same list applies to entries inside ZIP-based files, so a `.docx` that embeds a macro-enabled workbook fails `archive_dangerous_contents`.
 - **XML-family files are neither blocked nor scanned for script:** `.xml`, `.xsl`, `.xslt`, `.rdf`, `.rss`, `.atom`, `.mml` and `.kml` are not on the list, because Office and OpenDocument packages are made of them. The SVG scan runs only on `.svg` names, so an SVG uploaded as `.xml` is not scanned either. A browser that opens one served from your origin as XML can run script in it. Use an allowlist, and serve uploads as downloads or from another origin.
 
@@ -669,7 +672,7 @@ Upload Sentinel is one layer of defence, not a complete one. A pass means no cri
 - When on, it fails:
   - **PDF:** any object using one of the names in `active_content.pdf_names` ([`spec/data/rules.json`](spec/data/rules.json)): JavaScript (`/JavaScript`, `/JS`), launch actions (`/Launch`), embedded files (`/EmbeddedFile`, `/EmbeddedFiles`, `/EF`, `/FileAttachment`), `/GoToE`, `/RichMedia`, XFA forms (`/XFA`), additional actions (`/AA`), and form submit and import actions (`/SubmitForm`, `/ImportData`). Every object is read with pikepdf, object streams included. An encrypted or damaged PDF, one using LZW, or one too large to read within the archive limits, fails too.
   - **Not flagged in a PDF:** links and navigation (`/URI`, `/GoTo`, `/GoToR`) and `/OpenAction` itself; an open action that runs JavaScript fails through `/JS`.
-  - **Office:** VBA macro projects and their signatures (found by part name, relationship or content type), Excel 4.0 macro and dialog sheets, attached toolbars, ActiveX, embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails, and so does a part stored in interleaved pieces.
+  - **Office:** VBA macro projects and their signatures (found by part name, relationship or content type), Excel 4.0 macro and dialog sheets, attached toolbars, ActiveX controls (found by folder, relationship, content type or the control's own `ocx` element), embedded OLE objects, embedded macro-enabled documents, templates or objects loaded from elsewhere (external template, OLE object, subdocument and frame relationships), DDE and DDEAUTO fields in Word, and DDE links in Excel. Its XML parts are read with an XML parser; one that is not well-formed or declares a DTD fails, and so does a part stored in interleaved pieces.
   - **OpenDocument:** `Basic` and `Scripts` folders at the top of the package, and scripts or macro bindings in a flat (single XML file) OpenDocument file.
   - **RTF:** embedded objects (any `\obj...` control word), and nothing else. A file or Office part is RTF if it is named `.rtf` or starts as Word accepts RTF (`{\rt`, after any white space or byte order marks).
   - **Legacy binary Office** (`.doc`, `.xls`, `.ppt`, or any file that starts with the OLE compound file signature): always, since it cannot check them.

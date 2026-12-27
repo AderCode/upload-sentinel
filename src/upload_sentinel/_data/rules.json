@@ -238,7 +238,8 @@
     ".tif"
   ],
   "svg_extensions": [
-    ".svg"
+    ".svg",
+    ".svgz"
   ],
   "html_extensions": [
     ".html",
@@ -351,6 +352,13 @@
       "dialogsheet",
       "attachedToolbars",
       "vbaProjectSignature"
+    ],
+    "control_relationship_types": [
+      "control",
+      "activeXControlBinary"
+    ],
+    "control_content_type_words": [
+      "activex"
     ],
     "macro_content_type_words": [
       "macroenabled",

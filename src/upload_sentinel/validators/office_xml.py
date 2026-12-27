@@ -36,6 +36,10 @@ _SHEET_NS = frozenset({_T + "spreadsheetml/2006/main", _S + "spreadsheetml/main"
 _REMOTE_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["external_relationship_types"])
 _MACRO_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["macro_relationship_types"])
 _MACRO_TYPE_WORDS = re.compile("|".join(map(re.escape, _RULES["macro_content_type_words"])))
+_CONTROL_TYPES = tuple("/" + ascii_lower(t) for t in _RULES["control_relationship_types"])
+_CONTROL_TYPE_WORDS = re.compile("|".join(map(re.escape, _RULES["control_content_type_words"])))
+# An ActiveX control's own part: its root element, in the ActiveX namespace only.
+_OCX = "http://schemas.microsoft.com/office/2006/activeX ocx"
 
 
 def _names(namespaces: frozenset[str], local: str) -> frozenset[str]:
@@ -49,7 +53,7 @@ _INSTR = _names(_WORD_NS, "instr")
 _DDE_LINK = _names(_SHEET_NS, "ddeLink")
 _FLD_CHAR = _names(_WORD_NS, "fldChar")
 _FLD_CHAR_TYPE = _names(_WORD_NS, "fldCharType")
-_WATCHED = _RELATIONSHIP | _INSTR_TEXT | _DDE_LINK | _FLD_CHAR
+_WATCHED = _RELATIONSHIP | _INSTR_TEXT | _DDE_LINK | _FLD_CHAR | {_OCX}
 _DEFAULT = _names(_TYPES_NS, "Default")
 _OVERRIDE = _names(_TYPES_NS, "Override")
 # Element and attribute names are never written with character references, and entities are
@@ -57,7 +61,7 @@ _OVERRIDE = _names(_TYPES_NS, "Override")
 # Where such a name can start a tag ("<" or a prefix's ":" before it, white space, "/" or ">"
 # after) or be an attribute name (white space or ":" before it, "=" after).
 _TRIGGER = re.compile(
-    rb"(?<=[<:])(?:Relationship|instrText|ddeLink|fldChar)(?=[\s/>])|(?<=[\s:])instr(?=\s*=)"
+    rb"(?<=[<:])(?:Relationship|instrText|ddeLink|fldChar|ocx)(?=[\s/>])|(?<=[\s:])instr(?=\s*=)"
 )
 # Elements handed to Python per package, at most: far more fields and relationships than a
 # real document has, and a bound on the work a crafted one can cause. Past it the package
@@ -174,6 +178,10 @@ class _Scan:
                 raise _Found(f"it loads a template or object from elsewhere ({self.shown})")
             if kind.endswith(_MACRO_TYPES):
                 raise _Found(f"it has a macro project or macro sheet ({self.shown})")
+            if kind.endswith(_CONTROL_TYPES):
+                raise _Found(f"it has an ActiveX control ({self.shown})")
+        elif name == _OCX:
+            raise _Found(f"it has an ActiveX control ({self.shown})")
         elif name in _INSTR_TEXT:
             self.instr_depth += 1
             self.parser.CharacterDataHandler = self.text
@@ -191,6 +199,8 @@ class _Scan:
         """For ``[Content_Types].xml``: no macro type, and the map of content types."""
         if any(_MACRO_TYPE_WORDS.search(ascii_lower(v)) for v in attrs.values()):
             raise _Found("it declares a macro-enabled, VBA project or macro sheet content type")
+        if any(_CONTROL_TYPE_WORDS.search(ascii_lower(v)) for v in attrs.values()):
+            raise _Found("it declares an ActiveX content type")
         if name in _DEFAULT:
             self.defaults[ascii_lower(attrs.get("Extension", ""))] = attrs.get("ContentType")
         elif name in _OVERRIDE:

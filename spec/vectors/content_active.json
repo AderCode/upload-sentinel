@@ -3747,6 +3747,438 @@
    }
   },
   {
+   "id": "content_active/control_relationship_control",
+   "description": "a control relationship, whatever the part is called",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b030414000000080000002150559af198740000009b0000001c000000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c7355ce310ec3200c40d1abb0798b930e1d2ac8d4a56b950b20d70424c0081c29bd7dd774fcd3fbf6cdd96b923a626a63b5d734af8f83be80d97cdf591d10d2329d2583d9be8d1d44d5f6401c14b9f83149e37a961ca417af6392bea38490889f4247e1aa789be73bf6ab882455bb64c0d5e2ffcb0f504b030414000000080000002150bac8550206000000040000000d000000776f72642f632f63312e786d6cb349d6b70300504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b0102140314000000080000002150559af198740000009b0000001c0000000000000000000000800136010000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c73504b0102140314000000080000002150bac8550206000000040000000d00000000000000000000008001e4010000776f72642f632f63312e786d6c504b0506000000000400040005010000150200000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/control_relationship_control_binary",
+   "description": "a activeXControlBinary relationship, whatever the part is called",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b03041400000008000000215012135a25750000009b0000001c000000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c7355ceb10ec2201080e15761bbadd73a3818e8a093abe9e04a4e1012e0c87131f6ed5debf84fdf6f1fa178cddc46ca7dacf698e6fe72200b98cdcb3ba803425aa66f2d60b6bd070749b55f1007a550fd986a26e1c15127e28a1c63a680a7793ea31c11f4a4f9139e376e2a5caeb979d901578bff2f3f504b030414000000080000002150bac8550206000000040000000d000000776f72642f632f63312e786d6cb349d6b70300504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b010214031400000008000000215012135a25750000009b0000001c0000000000000000000000800136010000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c73504b0102140314000000080000002150bac8550206000000040000000d00000000000000000000008001e5010000776f72642f632f63312e786d6c504b0506000000000400040005010000160200000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/control_relationship_ctrlprop_ok",
+   "description": "a ctrlProp relationship, whatever the part is called",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b030414000000080000002150cbe172a8760000009c0000001c000000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c7355ce310ec3200c40d1abb0b1c549870e1564ead2adaa7201e49a80041819574a6fdf351dfff4be7b51099ab98d94fb58dd39cde3edad2cd66c4176526f1170998e5aacd9be9dbc4daafd063030510d63e24eeda825b2d4a06362d98163cc4877c64fa5a67099e72bc8590454294fe16e6175f03ff303504b030414000000080000002150bac8550206000000040000000d000000776f72642f632f63312e786d6cb349d6b70300504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b0102140314000000080000002150cbe172a8760000009c0000001c0000000000000000000000800136010000776f72642f5f72656c732f646f63756d656e742e786d6c2e72656c73504b0102140314000000080000002150bac8550206000000040000000d00000000000000000000008001e6010000776f72642f632f63312e786d6c504b0506000000000400040005010000170200000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/control_content_type",
+   "description": "an ActiveX content type, whatever the part is called",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b030414000000080000002150ee4e365788000000f0000000130000005b436f6e74656e745f54797065735d2e786d6c8d8fb10ec2300c447fa5ea8a48c4deb2b0030303abe5b828526c478909e5ef5185da11319fdebbbbe1f6ce548fc3a55129315077856267601a7bffd2127c507c3289b99953df9d548cc41668ec21e714112caaf826c1692699394d5a18acee759a22d2c62fb65c14a9d6280f4e6e4b18a2ec16bdffb1033d1efed8c06baf03b4d8e8be8afdf7e807504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b030414000000080000002150bac8550206000000040000000d000000776f72642f632f63312e786d6cb349d6b70300504b0102140314000000080000002150ee4e365788000000f00000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001b9000000776f72642f646f63756d656e742e786d6c504b0102140314000000080000002150bac8550206000000040000000d0000000000000000000000800149010000776f72642f632f63312e786d6c504b05060000000003000300bb0000007a0100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/control_ocx_element",
+   "description": "an ocx element in the ActiveX namespace, in any part",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b030414000000080000002150003be9b845000000430000000d000000776f72642f632f63312e786d6cb329b4ca4fae50a8c8cdc92bb62ab455ca282929b0d2d72f4ece48cd4d2cd6cbcd4c2eca2fce4f2bd14bcecfd5cf4f4bcb4c4ed537323030d34f4c2ec92c4b8d50d2b70300504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b0102140314000000080000002150003be9b845000000430000000d0000000000000000000000800136010000776f72642f632f63312e786d6c504b05060000000003000300bb000000a60100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": false,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": false,
+      "severity": "high"
+     }
+    ]
+   }
+  },
+  {
+   "id": "content_active/control_ocx_other_namespace_ok",
+   "description": "an ocx element in no namespace is not a control",
+   "policy": {
+    "version": "1",
+    "rules": {
+     "extensions": {
+      "allowed": [
+       ".docx",
+       ".xlsx",
+       ".odt",
+       ".rtf",
+       ".doc",
+       ".zip"
+      ]
+     },
+     "filename": {
+      "check": false
+     },
+     "magic_bytes": {
+      "enabled": false
+     },
+     "content": {
+      "block_active_content": true
+     }
+    }
+   },
+   "input": {
+    "filename": "a.docx",
+    "content_type": null,
+    "data": [
+     {
+      "hex": "504b03041400000008000000215093f8348c7500000097000000130000005b436f6e74656e745f54797065735d2e786d6c3d8e310ac3300c00bf12bc96da1f70b2746f3bf403c2568ac0928cec26e9ef8b29643eeeb8f8fa566c4b7c6c684619a72758bf03e3ecc2ae9643d6f46194ee0f2e6ebaa974943ea4d941ad85127452099b64af15e5e0b2aa31f476d575a584a73f6ad534616b246f2efe240c2497910f4b0cff9f1f504b03041400000008000000215039a96ee2610000007700000011000000776f72642f646f63756d656e742e786d6c45cd310e80200c40d1ab180f608d830341ee828068425b4231e8ed8d8371fa79d3d74d79762706aadd858944b5a5df6bcd0a40dc1ed0cac039d08569e382b6cac02542e3e2736117440e8a98601ac719d01ed41bddd4cafe7e9bc168f808ffca3c504b0304140000000800000021502ac2147908000000060000000d000000776f72642f632f63312e786d6cb3c94faed0b70300504b010214031400000008000000215093f8348c75000000970000001300000000000000000000008001000000005b436f6e74656e745f54797065735d2e786d6c504b010214031400000008000000215039a96ee261000000770000001100000000000000000000008001a6000000776f72642f646f63756d656e742e786d6c504b01021403140000000800000021502ac2147908000000060000000d0000000000000000000000800136010000776f72642f632f63312e786d6c504b05060000000003000300bb000000690100000000"
+     }
+    ]
+   },
+   "expect": {
+    "passed": true,
+    "findings": [
+     {
+      "check": "null_byte_injection",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "double_extension",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "extension_allowlist",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "file_size",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "archive_bomb",
+      "passed": true,
+      "severity": "info"
+     },
+     {
+      "check": "active_content",
+      "passed": true,
+      "severity": "info"
+     }
+    ]
+   }
+  },
+  {
    "id": "content_active/macrosheets_folder",
    "description": "a part in a macrosheets folder",
    "policy": {
