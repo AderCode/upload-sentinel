@@ -506,6 +506,14 @@ def build_cases() -> None:
              f"x{ext}", [t("x")], D)  # fmt: skip
     case(s, "dangerous_name", ".htaccess is blocked by name", ".htaccess", [t("x")], D)
     case(s, "cut_blocklist", "blocklist cuts at ';'", "shell.php;x", [t("x")], D)
+    for i, name in enumerate(("shell.ph\u4e2dp", "shell.\uff50\uff48\uff50", "shell.php\u00a0",
+                              "shell%2ephp", "shell%252ephp", " .htaccess", "shell.p hp",
+                              "shell.\u1d18\u029c\u1d18", "r\u00e9sum\u00e9.txt")):  # fmt: skip
+        case(s, f"stored_form_{i}", f"every stored form of {name!r} is judged", name, [t("x")], D)
+    G = pol(allowed=[".png"], magic=False, content=False, filename=False)
+    for i, name in enumerate(("x.php\u4e2d.png", "x%2ephp.png", "x.php%2500.png", "a b.c d.png")):
+        case(s, f"stored_form_allow_{i}", f"every stored form of {name!r} is judged", name,
+             [t("x")], G)  # fmt: skip
     case(s, "double_semicolon", "an inner segment is cut at ';'", "shell.asp;.txt", [t("x")], D)
     A = pol(allowed=[".txt", ".ini"], magic=False, content=False, filename=False)
     case(
